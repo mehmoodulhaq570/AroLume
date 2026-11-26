@@ -1,0 +1,3 @@
+# Drive D: is nearly full, so build output lives on C:.
+[build]
+target-dir = "C:/Users/mehmo/.cargo-target/claude-terminal"
