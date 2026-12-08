@@ -4,7 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-export type ToolStatus = "running" | "done" | "error";
+export type ToolStatus = "running" | "done" | "error" | "denied";
 
 export type Item =
   | { kind: "user"; key: string; text: string }
@@ -24,6 +24,24 @@ export type Item =
 
 export type Status = "idle" | "starting" | "ready" | "busy" | "exited";
 
+/** A permission rule change the CLI suggests, e.g. "allow `git status` in this project". */
+export type PermissionSuggestion = Record<string, any> & { type: string };
+
+/** The CLI asking whether a tool may run. */
+export interface PermissionRequest {
+  requestId: string;
+  toolName: string;
+  displayName: string;
+  input: Record<string, any>;
+  description: string | null;
+  suggestions: PermissionSuggestion[];
+  toolUseId: string | null;
+}
+
+export type PermissionDecision =
+  | { behavior: "allow"; always?: boolean }
+  | { behavior: "deny"; message?: string };
+
 export interface ClaudeState {
   status: Status;
   gen: number;
@@ -34,6 +52,7 @@ export interface ClaudeState {
   costUsd: number;
   stderrTail: string[];
   msgId: string | null;
+  pending: PermissionRequest[];
 }
 
 const initial: ClaudeState = {
@@ -46,6 +65,7 @@ const initial: ClaudeState = {
   costUsd: 0,
   stderrTail: [],
   msgId: null,
+  pending: [],
 };
 
 type Action =
@@ -54,6 +74,7 @@ type Action =
   | { type: "events"; events: { gen: number; data: any }[] }
   | { type: "exit"; gen: number }
   | { type: "user"; text: string }
+  | { type: "answered"; requestId: string; deniedToolId: string | null }
   | { type: "notice"; text: string; tone: "info" | "error" };
 
 let keySeq = 0;
@@ -190,7 +211,7 @@ function applyEvent(s: ClaudeState, data: any): ClaudeState {
         if (it) {
           items = updateItem(items, it.key, (x) => ({
             ...x,
-            status: b.is_error ? "error" : "done",
+            status: x.status === "denied" ? "denied" : b.is_error ? "error" : "done",
             result: toolResultText(b.content),
           }));
         }
@@ -211,10 +232,26 @@ function applyEvent(s: ClaudeState, data: any): ClaudeState {
       return {
         ...s,
         status: "ready",
+        pending: [],
         costUsd: s.costUsd + (data.total_cost_usd ?? 0),
         sessionId: data.session_id ?? s.sessionId,
         items: [...items, ...extra],
       };
+    }
+
+    case "control_request": {
+      const r = data.request ?? {};
+      if (r.subtype !== "can_use_tool") return s; // answered with an error by the listener
+      const req: PermissionRequest = {
+        requestId: data.request_id,
+        toolName: r.tool_name,
+        displayName: r.display_name ?? r.tool_name,
+        input: r.input ?? {},
+        description: r.description ?? null,
+        suggestions: Array.isArray(r.permission_suggestions) ? r.permission_suggestions : [],
+        toolUseId: r.tool_use_id ?? null,
+      };
+      return { ...s, pending: [...s.pending, req] };
     }
 
     case "_stderr":
@@ -244,6 +281,7 @@ function reducer(s: ClaudeState, a: Action): ClaudeState {
       return {
         ...s,
         status: "exited",
+        pending: [],
         items: [
           ...s.items,
           {
@@ -261,6 +299,12 @@ function reducer(s: ClaudeState, a: Action): ClaudeState {
         status: "busy",
         items: [...s.items, { kind: "user", key: nextKey("u"), text: a.text }],
       };
+    case "answered": {
+      const pending = s.pending.filter((p) => p.requestId !== a.requestId);
+      const t = a.deniedToolId ? s.items.find((x) => x.kind === "tool" && x.toolId === a.deniedToolId) : undefined;
+      const items = t ? updateItem(s.items, t.key, (x) => ({ ...x, status: "denied" })) : s.items;
+      return { ...s, pending, items };
+    }
     case "notice":
       return { ...s, items: [...s.items, { kind: "notice", key: nextKey("n"), text: a.text, tone: a.tone }] };
   }
@@ -282,6 +326,14 @@ export function useClaude() {
       if (events.length) dispatch({ type: "events", events });
     };
     const unEvent = listen<{ gen: number; data: any }>("claude://event", (e) => {
+      const d = e.payload.data;
+      if (d?.type === "control_request" && d.request?.subtype !== "can_use_tool" && e.payload.gen === genRef.current) {
+        // Never leave the CLI waiting on a request we can't handle.
+        invoke("control_response", {
+          requestId: d.request_id,
+          error: `Claude Terminal does not support "${d.request?.subtype}" yet`,
+        }).catch(() => {});
+      }
       queue.current.push(e.payload);
       if (frame.current === null) frame.current = requestAnimationFrame(flush);
     });
@@ -324,5 +376,27 @@ export function useClaude() {
     }
   }, []);
 
-  return { state, start, send, interrupt };
+  /** Answer a permission prompt. "Always" applies the CLI's own suggested rules. */
+  const respond = useCallback(async (req: PermissionRequest, decision: PermissionDecision) => {
+    dispatch({
+      type: "answered",
+      requestId: req.requestId,
+      deniedToolId: decision.behavior === "deny" ? req.toolUseId : null,
+    });
+    const response =
+      decision.behavior === "allow"
+        ? {
+            behavior: "allow",
+            updatedInput: req.input,
+            ...(decision.always && req.suggestions.length ? { updatedPermissions: req.suggestions } : {}),
+          }
+        : { behavior: "deny", message: decision.message?.trim() || "The user denied this. Ask how they want to proceed." };
+    try {
+      await invoke("control_response", { requestId: req.requestId, response });
+    } catch (e) {
+      dispatch({ type: "notice", text: String(e), tone: "error" });
+    }
+  }, []);
+
+  return { state, start, send, interrupt, respond };
 }

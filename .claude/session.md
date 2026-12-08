@@ -3,29 +3,48 @@
 ## Goal
 A desktop terminal app for Claude Code with a UI like the VS Code extension. Light on RAM, unlike Warp or Electron apps.
 
+## Start here next time
+- Next task: step 3, tool cards with full red/green diffs for Edit/Write/MultiEdit in the chat (today diffs only show inside the permission card).
+- Run: `npm run tauri dev` (first Rust build ~7 min, then ~1 min).
+- Repo: https://github.com/mehmoodulhaq570/claude-terminal (private). Only the first commit is pushed. Step 4 and the terminal are not committed yet.
+
 ## Decisions
 - Personal use first, ship later. Keep auth and packaging easy to change.
 - Tauri 2 (Rust) + React + TypeScript. Electron dropped for RAM.
-- Rust spawns `claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages` and emits each line as `claude://event`. No Node sidecar.
-- The UI picks a generation number per process so late events from an old process are ignored.
+- Rust spawns `claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --permission-prompt-tool stdio` and emits each stdout line as `claude://event`. No Node sidecar.
+- The UI picks a generation number per Claude process so late events from an old process are ignored.
 - The CLI sends `system/init` only after the first message, so a session is "ready" as soon as the process spawns.
+- Build order changed by the user: terminal (step 7) was done before diffs (step 3).
 - System fonts (Segoe UI, Cascadia Mono) instead of web fonts.
 - Rust build output goes to C:\Users\mehmo\.cargo-target\claude-terminal (D: is nearly full). Set in src-tauri/.cargo/config.toml.
 
 ## Done
 - Design mockup: https://claude.ai/artifact/T6p3VQen59fjErD1e4wWXT, source in `design/`.
-- Steps 0-2: scaffold, layout, live streaming chat. Tested in the real app: Read tool row, bold markdown, second turn in the same session.
-- Memory (dev build): app 5 MB + WebView2 ~133 MB private. claude CLI ~236 MB on top.
+- Steps 0-2: scaffold, layout, live streaming chat. Tested in the real app.
+- Step 4: permission cards.
+  - CLI sends `control_request` {subtype: can_use_tool, tool_name, input, permission_suggestions, tool_use_id}.
+  - We answer `control_response` {subtype: success, request_id, response: {behavior: allow, updatedInput, updatedPermissions?} | {behavior: deny, message}}.
+  - Other control_request subtypes get an error reply so the CLI never hangs.
+  - Tested: allow once, deny with a note, always allow (rule saved to .claude/settings.local.json).
+- Step 7: terminal panel.
+  - `src-tauri/src/pty.rs` uses portable-pty (ConPTY); events `pty://data` / `pty://exit`.
+  - Exit is detected with child.wait(), because the ConPTY output pipe stays open after the shell quits.
+  - The UI picks a fresh pty id per xterm mount (StrictMode safe). Each tab keeps the folder it opened in.
+  - Tested: pwsh 7.7, Git Bash with colors and Unicode, Ctrl+` toggle while typing, exit marks the tab ended, no leaked processes.
+- Memory (dev build): app 5 MB + WebView2 ~133 MB private. claude CLI ~236 MB on top. One pwsh tab ~37 MB.
 
 ## Left to do
 - Step 3: tool cards and diffs for Edit/Write.
-- Step 4: permission buttons. Right now tools that need permission are denied (print mode default). Likely `--permission-prompt-tool stdio` + control_request `can_use_tool`; verify.
 - Step 5: @file mentions, model and mode pickers.
 - Step 6: session list and resume (`--resume <id>` is already wired in start_session).
-- Step 7: PowerShell panel (xterm.js + portable-pty).
+- AskUserQuestion and ExitPlanMode arrive as can_use_tool and show the generic card. They need their own UI (answers go in updatedInput).
 - Subagent output (events with parent_tool_use_id) is ignored for now.
-- Interrupt (Stop / Esc) is wired but not yet tested in the app.
-- No tests yet.
+- Stop / Esc (interrupt) is wired but not tested in the app.
+- No automated tests yet.
+- Later, for shipping: installer, auto-update, login handling.
+
+## Open questions
+- None right now.
 
 ## Testing notes
 - Drive the app with CDP, never SendKeys: run with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`, then use a script against http://127.0.0.1:9222. SendKeys once typed into another window.

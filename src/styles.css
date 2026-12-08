@@ -36,6 +36,10 @@ button { font: inherit; color: inherit; }
 .folder { display: flex; align-items: center; gap: 8px; height: 28px; max-width: 100%; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--raised); color: var(--text-2); font: 12px var(--mono); cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .folder:hover { background: var(--hover); }
 
+.title-btn { height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 500; cursor: pointer; }
+.title-btn:hover { background: var(--raised); color: var(--text); }
+.title-btn.on { border-color: var(--border); background: var(--raised); color: var(--text); }
+
 .body { flex: 1; display: flex; min-height: 0; }
 
 /* Sidebar */
@@ -89,12 +93,34 @@ button { font: inherit; color: inherit; }
 .tool-arg { font: 12px var(--mono); color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
 .tool-meta { margin-left: auto; flex: none; font-size: 12px; color: var(--faint); }
 .tool-error .tool-meta { color: var(--err); }
+.tool-denied .dot { background: var(--faint); }
 .tool-out { margin: 4px 0 8px 26px; max-height: 280px; overflow: auto; background: #121316; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font: 12px/1.55 var(--mono); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 @keyframes pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .tool-running .dot { animation: none; } }
 
 .thinking summary { cursor: pointer; color: var(--faint); font-size: 13px; }
 .thinking-body { margin-top: 6px; padding-left: 12px; border-left: 2px solid var(--border); color: var(--muted); font-size: 13px; white-space: pre-wrap; }
+
+/* Permission card */
+.tool-awaiting .dot { background: #f0b45a; }
+.tool-awaiting .tool-meta { color: #f0b45a; }
+.perm { border: 1px solid var(--accent); border-radius: 12px; background: var(--panel); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.perm-title { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.perm-code { margin: 0; max-height: 320px; overflow: auto; font: 12.5px/1.55 var(--mono); background: #121316; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.perm-diff { padding: 6px 0; }
+.perm-diff div { padding: 0 12px; }
+.perm-diff .del { background: #3a1f22; color: #ffb4b4; }
+.perm-diff .add { background: #1d3326; color: #a6ecb9; }
+.perm-path { font: 12.5px var(--mono); color: var(--text-2); overflow-wrap: anywhere; }
+.perm-desc { margin: 0; font-size: 13px; color: var(--muted); }
+.perm-actions { display: flex; flex-direction: column; gap: 6px; }
+.perm-btn { min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 12px; border: 1px solid #34373f; border-radius: 8px; background: transparent; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; }
+.perm-btn:hover { background: var(--raised); }
+.perm-btn:focus-visible, .perm-why:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.perm-btn.primary { border: 0; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.perm-btn kbd { font: 500 11px var(--mono); opacity: .7; }
+.perm-why { height: 34px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); padding: 0 10px; font: 13px var(--font); }
+.perm-why::placeholder { color: var(--faint); }
 
 .notice { font-size: 13px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--muted); white-space: pre-wrap; }
 .notice-error { border-color: #5a2e33; color: #ffb4b4; }
@@ -115,3 +141,23 @@ button { font: inherit; color: inherit; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: #34373f; border-radius: 5px; border: 2px solid var(--bg); }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* Terminal panel */
+.term-panel { position: relative; flex: none; flex-direction: column; border-top: 1px solid #2a2c32; background: #121316; min-height: 120px; }
+.term-resize { position: absolute; top: -3px; left: 0; right: 0; height: 6px; cursor: ns-resize; z-index: 2; }
+.term-resize:hover { background: var(--accent); opacity: .5; }
+.term-tabs { height: 34px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px; border-bottom: 1px solid #23252a; }
+.term-tab { display: flex; align-items: center; height: 26px; border-radius: 5px; color: var(--muted); }
+.term-tab.active { background: var(--raised); color: var(--text); }
+.term-tab.exited .term-tab-name { text-decoration: line-through; color: var(--faint); }
+.term-tab-name { height: 26px; padding: 0 4px 0 10px; border: 0; background: transparent; color: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.term-tab-close, .term-icon { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer; }
+.term-tab-close:hover, .term-icon:hover { background: var(--hover); color: var(--text); }
+.term-add { position: relative; }
+.term-menu { position: absolute; top: 30px; left: 0; z-index: 5; min-width: 160px; padding: 4px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--panel); box-shadow: 0 8px 24px rgba(0,0,0,.4); display: flex; flex-direction: column; }
+.term-menu button { text-align: left; padding: 8px 10px; border: 0; border-radius: 5px; background: transparent; font-size: 13px; cursor: pointer; }
+.term-menu button:hover { background: var(--hover); }
+.term-spacer { flex: 1; }
+.term-body { flex: 1; min-height: 0; padding: 6px 0 0 12px; }
+.xterm-host { width: 100%; height: 100%; }
+.xterm .xterm-viewport { background-color: #121316 !important; }

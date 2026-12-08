@@ -1,9 +1,17 @@
 import { useEffect, useRef } from "react";
-import type { Item, Status } from "../claude/useClaude";
+import type { Item, PermissionDecision, PermissionRequest, Status } from "../claude/useClaude";
 import { Markdown } from "./Markdown";
 import { ToolRow } from "./ToolRow";
+import { PermissionCard } from "./PermissionCard";
 
-export function Chat({ items, status }: { items: Item[]; status: Status }) {
+interface Props {
+  items: Item[];
+  status: Status;
+  pending: PermissionRequest[];
+  onAnswer: (req: PermissionRequest, d: PermissionDecision) => void;
+}
+
+export function Chat({ items, status, pending, onAnswer }: Props) {
   const scroller = useRef<HTMLElement>(null);
   const stick = useRef(true);
 
@@ -15,10 +23,11 @@ export function Chat({ items, status }: { items: Item[]; status: Status }) {
   useEffect(() => {
     const el = scroller.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [items]);
+  }, [items, pending]);
 
   const last = items[items.length - 1];
-  const waiting = status === "busy" && (!last || last.kind === "user" || (last.kind === "tool" && last.status !== "running"));
+  const awaiting = new Set(pending.map((p) => p.toolUseId));
+  const waiting = status === "busy" && pending.length === 0 && (!last || last.kind === "user" || (last.kind === "tool" && last.status !== "running"));
 
   return (
     <section className="chat" aria-label="Conversation" ref={scroller} onScroll={onScroll}>
@@ -44,11 +53,14 @@ export function Chat({ items, status }: { items: Item[]; status: Status }) {
                 </details>
               );
             case "tool":
-              return <ToolRow key={it.key} tool={it} />;
+              return <ToolRow key={it.key} tool={it} awaiting={awaiting.has(it.toolId)} />;
             case "notice":
               return <div key={it.key} className={`notice notice-${it.tone}`}>{it.text}</div>;
           }
         })}
+        {pending.map((req) => (
+          <PermissionCard key={req.requestId} req={req} onAnswer={onAnswer} />
+        ))}
         {waiting ? <div className="working" aria-live="polite">Working…</div> : null}
       </div>
     </section>

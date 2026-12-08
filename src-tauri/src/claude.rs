@@ -71,6 +71,10 @@ pub fn start_session(
         "stream-json",
         "--verbose",
         "--include-partial-messages",
+        // Permission prompts come to us as `control_request` / `can_use_tool`
+        // on stdout; we answer with `control_response` on stdin.
+        "--permission-prompt-tool",
+        "stdio",
     ]);
     if let Some(m) = model.filter(|m| !m.is_empty()) {
         cmd.args(["--model", &m]);
@@ -141,6 +145,22 @@ pub fn send_message(state: State<'_, ClaudeState>, text: String) -> Result<(), S
         &state,
         json!({ "type": "user", "message": { "role": "user", "content": text } }),
     )
+}
+
+/// Answer a `control_request` from the CLI (for example a permission prompt).
+/// Pass `response` for success, or `error` to refuse a request we don't support.
+#[tauri::command]
+pub fn control_response(
+    state: State<'_, ClaudeState>,
+    request_id: String,
+    response: Option<Value>,
+    error: Option<String>,
+) -> Result<(), String> {
+    let body = match error {
+        Some(err) => json!({ "subtype": "error", "request_id": request_id, "error": err }),
+        None => json!({ "subtype": "success", "request_id": request_id, "response": response.unwrap_or(json!({})) }),
+    };
+    write_line(&state, json!({ "type": "control_response", "response": body }))
 }
 
 /// Ask Claude to stop the current turn. The session stays open.

@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useClaude } from "./claude/useClaude";
 import { Chat } from "./components/Chat";
 import { Composer } from "./components/Composer";
+import { TerminalPanel } from "./components/TerminalPanel";
 
 const FOLDER_KEY = "lastFolder";
 
@@ -26,8 +27,22 @@ function saveFolder(f: string) {
 const folderName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
 
 export default function App() {
-  const { state, start, send, interrupt } = useClaude();
+  const { state, start, send, interrupt, respond } = useClaude();
   const [folder, setFolder] = useState<string | null>(loadFolder);
+  const [termOpen, setTermOpen] = useState(false);
+
+  // Ctrl+` shows or hides the terminal, even while a terminal has focus.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && (e.key === "`" || e.code === "Backquote")) {
+        e.preventDefault();
+        e.stopPropagation();
+        setTermOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
 
   // A folder given on the command line wins over the last one used.
   useEffect(() => {
@@ -60,7 +75,8 @@ export default function App() {
   // Esc stops the current turn.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && state.status === "busy") interrupt();
+      const inTerminal = (e.target as HTMLElement | null)?.closest?.(".term-panel");
+      if (e.key === "Escape" && state.status === "busy" && !inTerminal) interrupt();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -82,6 +98,15 @@ export default function App() {
             {folder ?? "Open a folder"}
           </button>
         </div>
+        <button
+          className={`title-btn${termOpen ? " on" : ""}`}
+          onClick={() => setTermOpen((o) => !o)}
+          aria-pressed={termOpen}
+          title="Terminal (Ctrl+`)"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><polyline points="7 9 10 12 7 15" /><line x1="12" y1="15" x2="16" y2="15" /></svg>
+          Terminal
+        </button>
       </header>
 
       <div className="body">
@@ -105,7 +130,7 @@ export default function App() {
         <main className="main">
           {folder ? (
             <>
-              <Chat items={state.items} status={state.status} />
+              <Chat items={state.items} status={state.status} pending={state.pending} onAnswer={respond} />
               <Composer
                 status={state.status}
                 model={state.model}
@@ -121,6 +146,7 @@ export default function App() {
               <button className="btn-primary" onClick={pickFolder}>Choose folder</button>
             </div>
           )}
+          <TerminalPanel open={termOpen} cwd={folder} onClose={() => setTermOpen(false)} />
         </main>
       </div>
     </div>

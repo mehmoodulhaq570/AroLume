@@ -11,23 +11,25 @@ function summary(t: Tool): string {
   return "";
 }
 
-function meta(t: Tool): string {
+function meta(t: Tool, awaiting: boolean): string {
+  if (awaiting) return "Waiting for you";
   if (t.status === "running") return "Running…";
   if (t.status === "error") return "Failed";
+  if (t.status === "denied") return "Denied";
   if (!t.result) return "";
   const lines = t.result.split("\n").length;
   return lines > 1 ? `${lines} lines` : "";
 }
 
 /** One tool call. Click to see its output. Full cards and diffs come in step 3. */
-export function ToolRow({ tool }: { tool: Tool }) {
+export function ToolRow({ tool, awaiting = false }: { tool: Tool; awaiting?: boolean }) {
   return (
-    <details className={`tool tool-${tool.status}`}>
+    <details className={`tool tool-${awaiting ? "awaiting" : tool.status}`}>
       <summary>
         <span className="dot" aria-hidden="true" />
         <span className="tool-name">{tool.name}</span>
         <span className="tool-arg">{summary(tool)}</span>
-        <span className="tool-meta">{meta(tool)}</span>
+        <span className="tool-meta">{meta(tool, awaiting)}</span>
       </summary>
       {tool.result ? <pre className="tool-out">{tool.result}</pre> : null}
     </details>
