@@ -7,6 +7,9 @@
 - Chat with Claude Code in a chosen folder. Replies stream in as they are written.
 - Markdown in replies, with links opening in the browser.
 - Tool calls shown as rows with status. Click a row to see its output.
+- Model picker (Default, Opus, Sonnet, Haiku) under the message box. It can be changed until the first message.
+- Permission mode picker (Ask before edits, Accept edits, Plan mode). It changes the running session.
+- Type @ in the message box to pick a file from the project folder.
 - Edit, MultiEdit and Write show a red/green diff in the chat, with +/- line counts. The permission card uses the same diff.
 - Thinking shown as a collapsed section.
 - Stop button and Esc to stop the current turn.

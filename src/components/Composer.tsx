@@ -1,9 +1,48 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import type { Status } from "../claude/useClaude";
+import { invoke } from "@tauri-apps/api/core";
+import type { PermissionMode, Status } from "../claude/useClaude";
+
+const MODELS = [
+  { value: "", label: "Default model" },
+  { value: "opus", label: "Opus" },
+  { value: "sonnet", label: "Sonnet" },
+  { value: "haiku", label: "Haiku" },
+];
+const MODES: { value: PermissionMode; label: string }[] = [
+  { value: "default", label: "Ask before edits" },
+  { value: "acceptEdits", label: "Accept edits" },
+  { value: "plan", label: "Plan mode" },
+];
+
+/** The @word right before the caret, if any. */
+function mentionAt(text: string, caret: number) {
+  const m = /(^|\s)@([^\s@]*)$/.exec(text.slice(0, caret));
+  return m ? { start: caret - m[2].length - 1, query: m[2] } : null;
+}
+
+function rank(files: string[], query: string): string[] {
+  const q = query.toLowerCase();
+  const scored: [number, string][] = [];
+  for (const f of files) {
+    const l = f.toLowerCase();
+    const base = l.slice(l.lastIndexOf("/") + 1);
+    const i = l.indexOf(q);
+    if (i < 0) continue;
+    scored.push([base.startsWith(q) ? 0 : base.includes(q) ? 1 : 2, f]);
+  }
+  scored.sort((a, b) => a[0] - b[0] || a[1].length - b[1].length);
+  return scored.slice(0, 8).map((x) => x[1]);
+}
 
 interface Props {
   status: Status;
   model: string | null;
+  modelPick: string;
+  canPickModel: boolean;
+  onModel: (m: string) => void;
+  mode: PermissionMode;
+  onMode: (m: PermissionMode) => void;
+  cwd: string | null;
   contextTokens: number;
   onSend: (text: string) => void;
   onStop: () => void;
@@ -11,8 +50,13 @@ interface Props {
 
 const fmtTokens = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 
-export function Composer({ status, model, contextTokens, onSend, onStop }: Props) {
+export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, cwd, contextTokens, onSend, onStop }: Props) {
   const [text, setText] = useState("");
+  const [caret, setCaret] = useState(0);
+  const [index, setIndex] = useState(0);
+  const [dismissed, setDismissed] = useState<number | null>(null);
+  const [files, setFiles] = useState<string[]>([]);
+  const loaded = useRef<string | null>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
   const busy = status === "busy";
   const canSend = status === "ready" && text.trim().length > 0;
@@ -24,6 +68,29 @@ export function Composer({ status, model, contextTokens, onSend, onStop }: Props
     el.style.height = "auto";
     el.style.height = Math.min(el.scrollHeight, 240) + "px";
   }, [text]);
+
+  const mention = mentionAt(text, caret);
+  const choices = mention && mention.start !== dismissed ? rank(files, mention.query) : [];
+  const menuOpen = choices.length > 0;
+
+  // Load the file list the first time @ is typed in a folder.
+  if (mention && cwd && loaded.current !== cwd) {
+    loaded.current = cwd;
+    invoke<string[]>("list_files", { root: cwd }).then(setFiles).catch(() => setFiles([]));
+  }
+
+  const pick = (file: string) => {
+    if (!mention) return;
+    const next = text.slice(0, mention.start) + "@" + file + " " + text.slice(caret);
+    const pos = mention.start + file.length + 2;
+    setText(next);
+    setCaret(pos);
+    setIndex(0);
+    requestAnimationFrame(() => {
+      ref.current?.focus();
+      ref.current?.setSelectionRange(pos, pos);
+    });
+  };
 
   const submit = () => {
     if (!canSend) return;
@@ -40,6 +107,25 @@ export function Composer({ status, model, contextTokens, onSend, onStop }: Props
           submit();
         }}
       >
+        {menuOpen ? (
+          <ul className="mention" role="listbox" aria-label="Files">
+            {choices.map((f, n) => (
+              <li
+                key={f}
+                role="option"
+                aria-selected={n === index}
+                className={n === index ? "on" : ""}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pick(f);
+                }}
+              >
+                <span className="mention-name">{f.slice(f.lastIndexOf("/") + 1)}</span>
+                <span className="mention-dir">{f.includes("/") ? f.slice(0, f.lastIndexOf("/")) : ""}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <label className="sr" htmlFor="prompt">Message Claude</label>
         <textarea
           id="prompt"
@@ -49,8 +135,32 @@ export function Composer({ status, model, contextTokens, onSend, onStop }: Props
           autoFocus
           placeholder={status === "exited" ? "Session ended. Start a new session." : "Ask Claude…  (Enter to send, Shift+Enter for a new line)"}
           disabled={status === "exited" || status === "idle"}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setCaret(e.target.selectionStart);
+            setIndex(0);
+            setDismissed(null);
+          }}
+          onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onKeyDown={(e) => {
+            if (menuOpen) {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setIndex((i) => (i + (e.key === "ArrowDown" ? 1 : choices.length - 1)) % choices.length);
+                return;
+              }
+              if (e.key === "Enter" || e.key === "Tab") {
+                e.preventDefault();
+                pick(choices[Math.min(index, choices.length - 1)]);
+                return;
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setDismissed(mention!.start);
+                return;
+              }
+            }
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               submit();
@@ -58,7 +168,29 @@ export function Composer({ status, model, contextTokens, onSend, onStop }: Props
           }}
         />
         <div className="composer-bar">
-          <span className="pill">{model ?? "…"}</span>
+          <select
+            className="pill pick"
+            aria-label="Model"
+            title={model ? `Running: ${model}` : "Model"}
+            value={modelPick}
+            disabled={!canPickModel || status === "busy"}
+            onChange={(e) => onModel(e.target.value)}
+          >
+            {MODELS.map((m) => (
+              <option key={m.value} value={m.value}>{m.label}</option>
+            ))}
+          </select>
+          <select
+            className={`pill pick${mode !== "default" ? " on" : ""}`}
+            aria-label="Permission mode"
+            value={mode}
+            onChange={(e) => onMode(e.target.value as PermissionMode)}
+          >
+            {MODES.map((m) => (
+              <option key={m.value} value={m.value}>{m.label}</option>
+            ))}
+          </select>
+          <span className="muted">{model ?? ""}</span>
           <span className="muted grow-left">
             {contextTokens > 0 ? `${fmtTokens(contextTokens)} tokens in context` : ""}
           </span>

@@ -15,6 +15,8 @@ pub fn run() {
             claude::stop_session,
             claude::initial_folder,
             claude::control_response,
+            claude::set_permission_mode,
+            claude::list_files,
             pty::pty_shells,
             pty::pty_spawn,
             pty::pty_write,

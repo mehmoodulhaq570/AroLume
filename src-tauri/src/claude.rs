@@ -58,6 +58,7 @@ pub fn start_session(
     cwd: String,
     model: Option<String>,
     resume: Option<String>,
+    permission_mode: Option<String>,
 ) -> Result<(), String> {
     let mut slot = state.running.lock().map_err(|e| e.to_string())?;
     *slot = None; // drops and kills the old process
@@ -78,6 +79,9 @@ pub fn start_session(
     ]);
     if let Some(m) = model.filter(|m| !m.is_empty()) {
         cmd.args(["--model", &m]);
+    }
+    if let Some(m) = permission_mode.filter(|m| matches!(m.as_str(), "default" | "acceptEdits" | "plan")) {
+        cmd.args(["--permission-mode", &m]);
     }
     if let Some(id) = resume.filter(|id| !id.is_empty()) {
         cmd.args(["--resume", &id]);
@@ -171,6 +175,51 @@ pub fn interrupt(state: State<'_, ClaudeState>) -> Result<(), String> {
         &state,
         json!({ "type": "control_request", "request_id": id, "request": { "subtype": "interrupt" } }),
     )
+}
+
+/// Change the permission mode of the running session without restarting it.
+#[tauri::command]
+pub fn set_permission_mode(state: State<'_, ClaudeState>, mode: String) -> Result<(), String> {
+    if !matches!(mode.as_str(), "default" | "acceptEdits" | "plan") {
+        return Err(format!("Unknown mode: {mode}"));
+    }
+    let id = format!("mode-{}", state.generation.load(Ordering::SeqCst));
+    write_line(
+        &state,
+        json!({ "type": "control_request", "request_id": id, "request": { "subtype": "set_permission_mode", "mode": mode } }),
+    )
+}
+
+/// Files under `root` for the @ menu, as relative paths with forward slashes.
+/// Skips build and dependency folders. Stops at 5000 files.
+#[tauri::command]
+pub fn list_files(root: String) -> Vec<String> {
+    const SKIP: [&str; 8] = [".git", "node_modules", "target", "dist", "build", ".next", "__pycache__", ".venv"];
+    let root = std::path::PathBuf::from(root);
+    let mut out = Vec::new();
+    let mut stack = vec![(root.clone(), 0u32)];
+    while let Some((dir, depth)) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+        for entry in rd.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            let Ok(ft) = entry.file_type() else { continue };
+            if ft.is_dir() {
+                if depth < 8 && !SKIP.contains(&name.as_str()) {
+                    stack.push((entry.path(), depth + 1));
+                }
+            } else if ft.is_file() {
+                if let Ok(rel) = entry.path().strip_prefix(&root) {
+                    out.push(rel.to_string_lossy().replace('\\', "/"));
+                }
+                if out.len() >= 5000 {
+                    out.sort();
+                    return out;
+                }
+            }
+        }
+    }
+    out.sort();
+    out
 }
 
 /// Kill the running session, if any.

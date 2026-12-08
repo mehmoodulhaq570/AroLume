@@ -42,6 +42,8 @@ export type PermissionDecision =
   | { behavior: "allow"; always?: boolean }
   | { behavior: "deny"; message?: string };
 
+export type PermissionMode = "default" | "acceptEdits" | "plan";
+
 export interface ClaudeState {
   status: Status;
   gen: number;
@@ -348,11 +350,11 @@ export function useClaude() {
     };
   }, []);
 
-  const start = useCallback(async (cwd: string, opts: { model?: string; resume?: string } = {}) => {
+  const start = useCallback(async (cwd: string, opts: { model?: string; resume?: string; mode?: PermissionMode } = {}) => {
     const gen = ++genRef.current;
     dispatch({ type: "starting", gen });
     try {
-      await invoke("start_session", { sessionGen: gen, cwd, model: opts.model, resume: opts.resume });
+      await invoke("start_session", { sessionGen: gen, cwd, model: opts.model, resume: opts.resume, permissionMode: opts.mode });
       dispatch({ type: "spawned", gen });
     } catch (e) {
       dispatch({ type: "notice", text: String(e), tone: "error" });
@@ -371,6 +373,14 @@ export function useClaude() {
   const interrupt = useCallback(async () => {
     try {
       await invoke("interrupt");
+    } catch (e) {
+      dispatch({ type: "notice", text: String(e), tone: "error" });
+    }
+  }, []);
+
+  const setMode = useCallback(async (mode: PermissionMode) => {
+    try {
+      await invoke("set_permission_mode", { mode });
     } catch (e) {
       dispatch({ type: "notice", text: String(e), tone: "error" });
     }
@@ -398,5 +408,5 @@ export function useClaude() {
     }
   }, []);
 
-  return { state, start, send, interrupt, respond };
+  return { state, start, send, interrupt, respond, setMode };
 }

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
-import { useClaude } from "./claude/useClaude";
+import { useClaude, type PermissionDecision, type PermissionMode, type PermissionRequest } from "./claude/useClaude";
 import { Chat } from "./components/Chat";
 import { Composer } from "./components/Composer";
 import { TerminalPanel } from "./components/TerminalPanel";
@@ -27,7 +27,16 @@ function saveFolder(f: string) {
 const folderName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
 
 export default function App() {
-  const { state, start, send, interrupt, respond } = useClaude();
+  const { state, start: startRaw, send, interrupt, respond: respondRaw, setMode: setModeLive } = useClaude();
+  const [modelPick, setModelPick] = useState("");
+  const [mode, setMode] = useState<PermissionMode>("default");
+  // Refs keep `start` stable, so changing the mode never restarts the session by itself.
+  const picks = useRef({ model: "", mode: "default" as PermissionMode });
+  picks.current = { model: modelPick, mode };
+  const start = useCallback(
+    (cwd: string) => startRaw(cwd, { model: picks.current.model || undefined, mode: picks.current.mode }),
+    [startRaw],
+  );
   const [folder, setFolder] = useState<string | null>(loadFolder);
   const [termOpen, setTermOpen] = useState(false);
 
@@ -66,6 +75,35 @@ export default function App() {
       else setFolder(picked);
     }
   }, [folder, start]);
+
+  const pickModel = useCallback(
+    (m: string) => {
+      setModelPick(m);
+      picks.current.model = m;
+      if (folder) start(folder);
+    },
+    [folder, start],
+  );
+
+  const pickMode = useCallback(
+    (m: PermissionMode) => {
+      setMode(m);
+      setModeLive(m);
+    },
+    [setModeLive],
+  );
+
+  // "Allow all edits this session" changes the mode inside the CLI; keep the picker in step.
+  const respond = useCallback(
+    (req: PermissionRequest, d: PermissionDecision) => {
+      if (d.behavior === "allow" && d.always) {
+        const m = req.suggestions.find((x) => x.type === "setMode")?.mode;
+        if (m === "acceptEdits" || m === "plan" || m === "default") setMode(m);
+      }
+      return respondRaw(req, d);
+    },
+    [respondRaw],
+  );
 
   const newSession = useCallback(() => {
     if (folder) start(folder);
@@ -134,6 +172,12 @@ export default function App() {
               <Composer
                 status={state.status}
                 model={state.model}
+                modelPick={modelPick}
+                canPickModel={!state.items.some((i) => i.kind === "user")}
+                onModel={pickModel}
+                mode={mode}
+                onMode={pickMode}
+                cwd={folder}
                 contextTokens={state.contextTokens}
                 onSend={send}
                 onStop={interrupt}

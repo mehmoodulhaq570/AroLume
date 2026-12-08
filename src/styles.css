@@ -139,6 +139,16 @@ button { font: inherit; color: inherit; }
 .composer-bar { display: flex; align-items: center; gap: 8px; }
 .pill { height: 26px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 6px; border: 1px solid #34373f; color: var(--text-2); font-size: 12px; font-weight: 500; }
 .grow-left { margin-left: auto; }
+.pick { background: transparent; cursor: pointer; font-family: inherit; }
+.pick:disabled { opacity: .5; cursor: default; }
+.pick.on { color: var(--accent); border-color: var(--accent); }
+.pick option { background: #1b1c20; color: var(--text); }
+.composer { position: relative; }
+.mention { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); margin: 0; padding: 4px; list-style: none; background: #1b1c20; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.4); z-index: 5; }
+.mention li { display: flex; gap: 10px; align-items: baseline; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.mention li.on, .mention li:hover { background: var(--hover); }
+.mention-name { font-family: var(--mono); color: var(--text); }
+.mention-dir { font-size: 12px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .send { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 .send:disabled { background: var(--hover); color: var(--faint); cursor: default; }
 
