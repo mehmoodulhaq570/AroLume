@@ -7,6 +7,7 @@
 - Chat with Claude Code in a chosen folder. Replies stream in as they are written.
 - Markdown in replies, with links opening in the browser.
 - Tool calls shown as rows with status. Click a row to see its output.
+- Edit, MultiEdit and Write show a red/green diff in the chat, with +/- line counts. The permission card uses the same diff.
 - Thinking shown as a collapsed section.
 - Stop button and Esc to stop the current turn.
 - Model name and context size under the message box.

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { DiffView, toHunks } from "./DiffView";
 import type { PermissionDecision, PermissionRequest, PermissionSuggestion } from "../claude/useClaude";
 
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
@@ -42,23 +43,12 @@ function Preview({ req }: { req: PermissionRequest }) {
       </>
     );
   }
-  if (req.toolName === "Edit" && typeof i.old_string === "string") {
+  const hunks = toHunks(req.toolName, i);
+  if (hunks) {
     return (
       <>
         <div className="perm-path">{i.file_path}</div>
-        <pre className="perm-code perm-diff">
-          {i.old_string.split("\n").map((l: string, n: number) => <div key={`o${n}`} className="del">- {l}</div>)}
-          {String(i.new_string ?? "").split("\n").map((l: string, n: number) => <div key={`n${n}`} className="add">+ {l}</div>)}
-        </pre>
-      </>
-    );
-  }
-  if (req.toolName === "Write" && typeof i.content === "string") {
-    const lines = i.content.split("\n");
-    return (
-      <>
-        <div className="perm-path">{i.file_path} <span className="muted">· new content, {lines.length} lines</span></div>
-        <pre className="perm-code">{lines.slice(0, 30).join("\n")}{lines.length > 30 ? "\n…" : ""}</pre>
+        <DiffView hunks={hunks} max={120} />
       </>
     );
   }

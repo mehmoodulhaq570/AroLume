@@ -107,10 +107,14 @@ button { font: inherit; color: inherit; }
 .perm { border: 1px solid var(--accent); border-radius: 12px; background: var(--panel); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .perm-title { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .perm-code { margin: 0; max-height: 320px; overflow: auto; font: 12.5px/1.55 var(--mono); background: #121316; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
-.perm-diff { padding: 6px 0; }
-.perm-diff div { padding: 0 12px; }
-.perm-diff .del { background: #3a1f22; color: #ffb4b4; }
-.perm-diff .add { background: #1d3326; color: #a6ecb9; }
+.diff { max-height: 320px; overflow: auto; font: 12.5px/1.55 var(--mono); background: #121316; border: 1px solid var(--border); border-radius: 8px; padding: 6px 0; }
+.diff-hunk + .diff-hunk { border-top: 1px dashed var(--border); margin-top: 4px; padding-top: 4px; }
+.dl { display: flex; padding: 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
+.dl-sign { flex: none; width: 1.4ch; user-select: none; }
+.dl.del { background: #3a1f22; color: #ffb4b4; }
+.dl.add { background: #1d3326; color: #a6ecb9; }
+.dl.gap { color: var(--faint); }
+.tool-diff { margin: 4px 0 8px 26px; }
 .perm-path { font: 12.5px var(--mono); color: var(--text-2); overflow-wrap: anywhere; }
 .perm-desc { margin: 0; font-size: 13px; color: var(--muted); }
 .perm-actions { display: flex; flex-direction: column; gap: 6px; }

@@ -4,9 +4,9 @@
 A desktop terminal app for Claude Code with a UI like the VS Code extension. Light on RAM, unlike Warp or Electron apps.
 
 ## Start here next time
-- Next task: step 3, tool cards with full red/green diffs for Edit/Write/MultiEdit in the chat (today diffs only show inside the permission card).
+- Next task: step 5 (plan sent to user, waiting for go-ahead). Step 3 is tested but not committed.
 - Run: `npm run tauri dev` (first Rust build ~7 min, then ~1 min).
-- Repo: https://github.com/mehmoodulhaq570/claude-terminal (private). Only the first commit is pushed. Step 4 and the terminal are not committed yet.
+- Repo: https://github.com/mehmoodulhaq570/claude-terminal (private). Only the first commit is pushed. Step 4 and the terminal are committed locally (1a357df), not pushed. Step 3 is uncommitted.
 
 ## Decisions
 - Personal use first, ship later. Keep auth and packaging easy to change.
@@ -31,10 +31,10 @@ A desktop terminal app for Claude Code with a UI like the VS Code extension. Lig
   - Exit is detected with child.wait(), because the ConPTY output pipe stays open after the shell quits.
   - The UI picks a fresh pty id per xterm mount (StrictMode safe). Each tab keeps the folder it opened in.
   - Tested: pwsh 7.7, Git Bash with colors and Unicode, Ctrl+` toggle while typing, exit marks the tab ended, no leaked processes.
+- Step 3: `DiffView.tsx` (shared by ToolRow and PermissionCard). Edit/MultiEdit/Write rows open with a diff and +N −M. Typecheck passes. Tested in the real app: chat row shows +1 −1 diff, permission card shows the same diff.
 - Memory (dev build): app 5 MB + WebView2 ~133 MB private. claude CLI ~236 MB on top. One pwsh tab ~37 MB.
 
 ## Left to do
-- Step 3: tool cards and diffs for Edit/Write.
 - Step 5: @file mentions, model and mode pickers.
 - Step 6: session list and resume (`--resume <id>` is already wired in start_session).
 - AskUserQuestion and ExitPlanMode arrive as can_use_tool and show the generic card. They need their own UI (answers go in updatedInput).
