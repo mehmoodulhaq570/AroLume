@@ -1,5 +1,6 @@
 mod claude;
 mod pty;
+mod sessions;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -17,6 +18,8 @@ pub fn run() {
             claude::control_response,
             claude::set_permission_mode,
             claude::list_files,
+            sessions::list_sessions,
+            sessions::load_session,
             pty::pty_shells,
             pty::pty_spawn,
             pty::pty_write,

@@ -77,6 +77,7 @@ type Action =
   | { type: "exit"; gen: number }
   | { type: "user"; text: string }
   | { type: "answered"; requestId: string; deniedToolId: string | null }
+  | { type: "history"; gen: number; items: Item[]; sessionId: string }
   | { type: "notice"; text: string; tone: "info" | "error" };
 
 let keySeq = 0;
@@ -90,6 +91,46 @@ function toolResultText(content: any): string {
       .join("\n");
   }
   return "";
+}
+
+/** Chat items for a stored session. Thinking is left out; tool results are matched by id. */
+export function historyItems(lines: any[]): Item[] {
+  const items: Item[] = [];
+  const tools = new Map<string, Extract<Item, { kind: "tool" }>>();
+  for (const line of lines) {
+    const content = line?.message?.content;
+    const blocks: any[] = typeof content === "string" ? [{ type: "text", text: content }] : Array.isArray(content) ? content : [];
+    for (const b of blocks) {
+      if (b?.type === "text" && typeof b.text === "string" && b.text.trim()) {
+        if (line.type === "user") {
+          if (b.text.trim().startsWith("<")) continue;
+          items.push({ kind: "user", key: nextKey("u"), text: b.text.trim() });
+        } else {
+          items.push({ kind: "text", key: nextKey("t"), text: b.text, streaming: false });
+        }
+      } else if (b?.type === "tool_use" && line.type === "assistant") {
+        const t: Extract<Item, { kind: "tool" }> = {
+          kind: "tool",
+          key: nextKey("tool"),
+          toolId: String(b.id ?? ""),
+          name: String(b.name ?? "Tool"),
+          partialInput: "",
+          input: b.input ?? null,
+          status: "done",
+          result: null,
+        };
+        tools.set(t.toolId, t);
+        items.push(t);
+      } else if (b?.type === "tool_result") {
+        const t = tools.get(String(b.tool_use_id ?? ""));
+        if (t) {
+          t.result = toolResultText(b.content) || null;
+          if (b.is_error) t.status = "error";
+        }
+      }
+    }
+  }
+  return items;
 }
 
 function updateItem(items: Item[], key: string, fn: (it: any) => Item): Item[] {
@@ -268,6 +309,8 @@ function reducer(s: ClaudeState, a: Action): ClaudeState {
   switch (a.type) {
     case "starting":
       return { ...initial, status: "starting", gen: a.gen };
+    case "history":
+      return a.gen === s.gen ? { ...s, items: a.items, sessionId: a.sessionId } : s;
     case "spawned":
       // The CLI sends its init event only after the first message, so the
       // session is ready as soon as the process is running.
@@ -353,6 +396,14 @@ export function useClaude() {
   const start = useCallback(async (cwd: string, opts: { model?: string; resume?: string; mode?: PermissionMode } = {}) => {
     const gen = ++genRef.current;
     dispatch({ type: "starting", gen });
+    if (opts.resume) {
+      try {
+        const lines = await invoke<any[]>("load_session", { cwd, id: opts.resume });
+        dispatch({ type: "history", gen, items: historyItems(lines), sessionId: opts.resume });
+      } catch (e) {
+        dispatch({ type: "notice", text: `Could not load the old messages: ${e}`, tone: "error" });
+      }
+    }
     try {
       await invoke("start_session", { sessionGen: gen, cwd, model: opts.model, resume: opts.resume, permissionMode: opts.mode });
       dispatch({ type: "spawned", gen });

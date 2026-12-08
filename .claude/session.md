@@ -4,7 +4,7 @@
 A desktop terminal app for Claude Code with a UI like the VS Code extension. Light on RAM, unlike Warp or Electron apps.
 
 ## Start here next time
-- Next task: step 6, session list and resume. Step 5 is tested but not committed. Step 3 is committed (2ca8b1d).
+- Next task: pick from Left to do (AskUserQuestion/ExitPlanMode UI, subagent output, Esc test, automated tests). Step 5 committed (7896333). Step 6 is tested but not committed.
 - Run: `npm run tauri dev` (first Rust build ~7 min, then ~1 min).
 - Repo: https://github.com/mehmoodulhaq570/claude-terminal (private). Only the first commit is pushed. Step 4 and the terminal are committed locally (1a357df), not pushed. Step 3 is uncommitted.
 
@@ -33,10 +33,10 @@ A desktop terminal app for Claude Code with a UI like the VS Code extension. Lig
   - Tested: pwsh 7.7, Git Bash with colors and Unicode, Ctrl+` toggle while typing, exit marks the tab ended, no leaked processes.
 - Step 3: `DiffView.tsx` (shared by ToolRow and PermissionCard). Edit/MultiEdit/Write rows open with a diff and +N −M. Typecheck passes. Tested in the real app: chat row shows +1 −1 diff, permission card shows the same diff.
 - Step 5: model select (restarts session with --model, only before first message), mode select (set_permission_mode control request, no restart; also passed as --permission-mode on restart), @ menu (Rust list_files, skips .git/node_modules/target etc, 5000 files max). Tested in the real app: @ menu picks a file, Haiku pick answers as claude-haiku-5-5, mode change gives no error. NOT checked: that a live mode change actually changes behaviour (plan mode blocking edits).
+- Step 6: `src-tauri/src/sessions.rs` (list_sessions, load_session; reads CLAUDE_CONFIG_DIR or ~/.claude, folder key = path with non-alphanumerics as `-`). `historyItems()` in useClaude.ts turns stored lines into chat items. Sidebar lists past sessions (30 max, refreshed when status becomes ready/exited). Tested in the real app: list, resume with tool rows and diff, Claude remembers the old conversation. History has no thinking blocks and no subagent output.
 - Memory (dev build): app 5 MB + WebView2 ~133 MB private. claude CLI ~236 MB on top. One pwsh tab ~37 MB.
 
 ## Left to do
-- Step 6: session list and resume (`--resume <id>` is already wired in start_session).
 - AskUserQuestion and ExitPlanMode arrive as can_use_tool and show the generic card. They need their own UI (answers go in updatedInput).
 - Subagent output (events with parent_tool_use_id) is ignored for now.
 - Stop / Esc (interrupt) is wired but not tested in the app.

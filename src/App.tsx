@@ -24,6 +24,14 @@ function saveFolder(f: string) {
   }
 }
 
+function ago(secs: number): string {
+  const m = Math.max(0, Math.round((Date.now() / 1000 - secs) / 60));
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  if (m < 60 * 24) return `${Math.round(m / 60)} h ago`;
+  return `${Math.round(m / 60 / 24)} d ago`;
+}
+
 const folderName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
 
 export default function App() {
@@ -75,6 +83,20 @@ export default function App() {
       else setFolder(picked);
     }
   }, [folder, start]);
+
+  const [past, setPast] = useState<{ id: string; title: string; modified: number }[]>([]);
+  // Refresh the list when a folder opens and after each turn, once the CLI has written the file.
+  useEffect(() => {
+    if (!folder || (state.status !== "ready" && state.status !== "exited")) return;
+    invoke<typeof past>("list_sessions", { cwd: folder }).then(setPast).catch(() => setPast([]));
+  }, [folder, state.status]);
+
+  const resume = useCallback(
+    (id: string) => {
+      if (folder) startRaw(folder, { model: picks.current.model || undefined, mode: picks.current.mode, resume: id });
+    },
+    [folder, startRaw],
+  );
 
   const pickModel = useCallback(
     (m: string) => {
@@ -160,7 +182,15 @@ export default function App() {
                 <span className="session-title">{title}</span>
                 <span className="session-sub">{folderName(folder)}</span>
               </div>
-              <p className="side-hint">Past sessions will show here (step 6).</p>
+              {past.filter((p) => p.id !== state.sessionId).length ? <div className="side-label">Past</div> : null}
+              {past
+                .filter((p) => p.id !== state.sessionId)
+                .map((p) => (
+                  <button key={p.id} className="session past" onClick={() => resume(p.id)} title={p.title}>
+                    <span className="session-title">{p.title}</span>
+                    <span className="session-sub">{ago(p.modified)}</span>
+                  </button>
+                ))}
             </>
           ) : null}
         </aside>

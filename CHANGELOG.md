@@ -7,6 +7,7 @@
 - Chat with Claude Code in a chosen folder. Replies stream in as they are written.
 - Markdown in replies, with links opening in the browser.
 - Tool calls shown as rows with status. Click a row to see its output.
+- Past sessions for the folder are listed in the sidebar. Click one to resume it. Its messages and tool rows show again (thinking is left out).
 - Model picker (Default, Opus, Sonnet, Haiku) under the message box. It can be changed until the first message.
 - Permission mode picker (Ask before edits, Accept edits, Plan mode). It changes the running session.
 - Type @ in the message box to pick a file from the project folder.
