@@ -1,4 +1,6 @@
-type Line = { kind: "add" | "del" | "ctx" | "gap"; text: string };
+import { useState } from "react";
+
+type Line = { kind: "add" | "del" | "ctx" | "gap"; text: string; n?: number };
 export type Hunk = { lines: Line[]; added: number; removed: number };
 
 export const DIFF_TOOLS = new Set(["Edit", "Write", "MultiEdit"]);
@@ -18,7 +20,8 @@ function hunk(oldStr: string, newStr: string): Hunk {
   if (s > CONTEXT) lines.push({ kind: "gap", text: "…" });
   for (const t of a.slice(Math.max(0, s - CONTEXT), s)) lines.push({ kind: "ctx", text: t });
   for (const t of a.slice(s, a.length - e)) lines.push({ kind: "del", text: t });
-  for (const t of b.slice(s, b.length - e)) lines.push({ kind: "add", text: t });
+  // A new file starts at line 1, so its numbers are real. Edits do not know where they sit in the file.
+  b.slice(s, b.length - e).forEach((t, i) => lines.push({ kind: "add", text: t, n: oldStr === "" ? s + i + 1 : undefined }));
   const tail = a.slice(a.length - e);
   for (const t of tail.slice(0, CONTEXT)) lines.push({ kind: "ctx", text: t });
   if (tail.length > CONTEXT) lines.push({ kind: "gap", text: "…" });
@@ -46,7 +49,29 @@ export function diffCounts(hunks: Hunk[]) {
 
 const sign = { add: "+", del: "-", ctx: " ", gap: " " } as const;
 
-export function DiffView({ hunks, max = 400 }: { hunks: Hunk[]; max?: number }) {
+/** "src/a/b.ts" relative to the project folder; other paths stay as they are. */
+export function relPath(p: string, cwd: string | null | undefined): string {
+  if (!cwd) return p;
+  const norm = (x: string) => x.replace(/\\/g, "/");
+  const a = norm(p);
+  const root = norm(cwd).replace(/\/$/, "") + "/";
+  return a.toLowerCase().startsWith(root.toLowerCase()) ? a.slice(root.length) : p;
+}
+
+export function DiffCounts({ added, removed }: { added: number; removed: number }) {
+  return (
+    <span className="diff-counts">
+      <span className="plus">+{added}</span> <span className="minus">−{removed}</span>
+    </span>
+  );
+}
+
+/** Red/green lines. Long diffs start short with a "Show N more lines" button. */
+export function DiffView({ hunks, initial = 12, max = 400 }: { hunks: Hunk[]; initial?: number; max?: number }) {
+  const [all, setAll] = useState(false);
+  const total = hunks.reduce((n, h) => n + h.lines.length, 0);
+  const limit = all ? max : Math.min(initial, max);
+  const numbered = hunks.some((h) => h.lines.some((l) => l.n !== undefined));
   let shown = 0;
   let hidden = 0;
   return (
@@ -54,13 +79,14 @@ export function DiffView({ hunks, max = 400 }: { hunks: Hunk[]; max?: number }) 
       {hunks.map((h, hi) => (
         <div key={hi} className="diff-hunk">
           {h.lines.map((l, li) => {
-            if (shown >= max) {
+            if (shown >= limit) {
               hidden++;
               return null;
             }
             shown++;
             return (
               <div key={li} className={`dl ${l.kind}`}>
+                {numbered ? <span className="dl-num" aria-hidden="true">{l.n ?? ""}</span> : null}
                 <span className="dl-sign" aria-hidden="true">{sign[l.kind]}</span>
                 {l.text || " "}
               </div>
@@ -68,7 +94,11 @@ export function DiffView({ hunks, max = 400 }: { hunks: Hunk[]; max?: number }) 
           })}
         </div>
       ))}
-      {hidden ? <div className="dl gap">… {hidden} more lines</div> : null}
+      {hidden && !all && total > initial ? (
+        <button type="button" className="diff-more" onClick={() => setAll(true)}>Show {hidden} more lines</button>
+      ) : hidden ? (
+        <div className="dl gap">… {hidden} more lines</div>
+      ) : null}
     </div>
   );
 }

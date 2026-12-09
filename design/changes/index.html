@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Changes panel mockup</title>
+<style>
+:root{--bg:#16171a;--side:#1b1c20;--panel:#1f2126;--raised:#22242a;--hover:#2a2d35;--border:#2e3138;--text:#e6e7ea;--muted:#9a9ea8;--faint:#8b909a;--accent:#6aa5ff;--ok:#4cc38a;--err:#ff8a8a;--warn:#e5b567;
+--font:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:#0e0f11;color:var(--text);font:13px/1.5 var(--font);padding:32px}
+h1{font-size:18px;margin:0 0 4px}p.sub{color:var(--muted);margin:0 0 28px}
+h2{font-size:14px;margin:36px 0 4px}p.note{color:var(--muted);margin:0 0 12px;max-width:900px}
+.win{width:1180px;height:560px;background:var(--bg);border:1px solid var(--border);border-radius:10px;display:flex;flex-direction:column;overflow:hidden}
+.title{height:36px;background:var(--side);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 12px;gap:10px;color:var(--muted)}
+.title b{color:var(--text);font-weight:600}.sp{flex:1}
+.btn{background:var(--raised);border:1px solid var(--border);border-radius:6px;padding:2px 10px;color:var(--text);font-size:12px;display:inline-flex;gap:6px;align-items:center}
+.btn.on{border-color:var(--accent);color:var(--accent)}
+.badge{background:var(--accent);color:#0f1115;border-radius:9px;padding:0 6px;font-size:11px;font-weight:700}
+.body{flex:1;display:flex;min-height:0}
+.nav{width:190px;background:var(--side);border-right:1px solid var(--border);padding:10px;color:var(--muted);font-size:12px}
+.nav div{padding:5px 8px;border-radius:6px}.nav .a{background:var(--hover);color:var(--text)}
+.chat{flex:1;padding:18px 22px;overflow:hidden;display:flex;flex-direction:column;gap:12px;min-width:0}
+.me{align-self:flex-end;background:var(--raised);border:1px solid var(--border);border-radius:10px;padding:6px 12px;max-width:70%}
+.tool{font-family:var(--mono);font-size:12px;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:4px 10px;background:var(--panel)}
+.tool b{color:var(--text);font-weight:500}
+.card{border:1px solid var(--border);border-radius:8px;background:var(--panel);overflow:hidden}
+.card .hd{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border)}
+.card .hd .t{font-weight:600}.card .row{display:flex;align-items:center;gap:8px;padding:5px 12px;font-size:12.5px}
+.card .row:hover{background:var(--hover)}
+.f{font-family:var(--mono);font-size:12px}.dir{color:var(--faint)}
+.add{color:var(--ok);font-family:var(--mono);font-size:12px}.del{color:var(--err);font-family:var(--mono);font-size:12px}
+.st{width:16px;text-align:center;font-weight:700;font-family:var(--mono);font-size:12px}
+.M{color:var(--warn)}.A{color:var(--ok)}.D{color:var(--err)}.U{color:var(--ok)}
+.composer{margin-top:auto;border:1px solid var(--border);border-radius:10px;background:var(--panel);padding:10px 12px;color:var(--faint)}
+.scm{width:310px;background:var(--side);border-left:1px solid var(--border);display:flex;flex-direction:column;font-size:12.5px}
+.scm .top{padding:8px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.scm .top .t{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.seg{display:flex;margin:10px 12px 4px;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.seg div{flex:1;text-align:center;padding:3px 0;color:var(--muted);font-size:12px}.seg .on{background:var(--hover);color:var(--text)}
+.grp{padding:8px 12px 2px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;display:flex;gap:6px;align-items:center}
+.grp .n{margin-left:auto;background:var(--hover);border-radius:9px;padding:0 7px}
+.item{display:flex;align-items:center;gap:7px;padding:3px 12px;cursor:default}
+.item:hover,.item.sel{background:var(--hover)}.item.sel{box-shadow:inset 2px 0 var(--accent)}
+.item .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .acts{display:none;gap:4px;color:var(--muted)}.item:hover .acts{display:flex}
+.new{font-size:10px;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 4px}
+.foot{margin-top:auto;border-top:1px solid var(--border);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.msg{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:6px 8px;color:var(--faint)}
+.primary{background:var(--accent);color:#0f1115;border-radius:6px;text-align:center;padding:5px;font-weight:600}
+.branch{color:var(--muted)}
+.diff{flex:1;display:flex;flex-direction:column;min-width:0}
+.diff .hd{padding:8px 14px;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:center;background:var(--side)}
+.code{font-family:var(--mono);font-size:12px;overflow:hidden}
+.ln{display:flex}.ln i{width:38px;text-align:right;padding-right:8px;color:#5d616b;font-style:normal;flex:none}
+.ln span{padding:0 10px;white-space:pre;flex:1}
+.ln.a{background:rgba(76,195,138,.13)}.ln.a span::before{content:"+ ";color:var(--ok)}
+.ln.d{background:rgba(255,138,138,.13)}.ln.d span::before{content:"- ";color:var(--err)}
+.ln.c span::before{content:"  "}.ln.h{color:var(--faint);background:var(--panel)}
+ul.k{color:var(--muted);max-width:900px;margin:8px 0 0;padding-left:18px}
+</style></head><body>
+<h1>Changed files panel (like VS Code Source Control)</h1>
+<p class="sub">Mockup only. Three boards: (1) panel beside the chat, (2) summary card in the chat, (3) click a file to see its diff.</p>
+
+<h2>1. Changes panel on the right, opened from the title bar</h2>
+<p class="note">The title bar gets a "Changes" button with a count. The panel lists every file that differs from git HEAD, grouped like VS Code. Files Claude touched in this session get a small "Claude" tag so you can tell its edits from yours.</p>
+<div class="win">
+  <div class="title"><b>claude-terminal</b><span>D:\Projects\…\claude-terminal</span><span class="sp"></span>
+    <span class="btn on">⎇ Changes <span class="badge">7</span></span><span class="btn">Terminal <span style="color:var(--faint)">Ctrl+`</span></span></div>
+  <div class="body">
+    <div class="nav"><div style="margin-bottom:6px">Today</div><div class="a">Add changes panel</div><div>Fix reload exit</div><div style="margin:10px 0 6px">Earlier</div><div>Session list</div><div>Model picker</div></div>
+    <div class="chat">
+      <div class="me">add a git changes panel</div>
+      <div class="tool">Read <b>src/App.tsx</b></div>
+      <div class="tool">Edit <b>src/components/Chip.tsx</b> &nbsp;<span class="add">+42</span> <span class="del">−0</span></div>
+      <div class="tool">Edit <b>src/styles.css</b> &nbsp;<span class="add">+58</span> <span class="del">−3</span></div>
+      <div>Done. The panel reads <span class="f">git status</span> and refreshes after each edit.</div>
+      <div class="composer">Message Claude…</div>
+    </div>
+    <div class="scm">
+      <div class="top"><span class="t">Changes</span><span class="sp"></span><span>⟳</span><span>✕</span></div>
+      <div class="seg"><div class="on">Working tree</div><div>This session</div></div>
+      <div class="grp">⎇ main <span class="n">7</span></div>
+      <div class="grp" style="padding-top:10px">Staged <span class="n">1</span></div>
+      <div class="item"><span class="st A">A</span><span class="nm f">gitinfo.rs <span class="dir">src-tauri/src</span></span></div>
+      <div class="grp" style="padding-top:10px">Changes <span class="n">6</span></div>
+      <div class="item sel"><span class="st M">M</span><span class="nm f">App.tsx <span class="dir">src</span></span><span class="new">Claude</span><span class="acts">↶ +</span></div>
+      <div class="item"><span class="st M">M</span><span class="nm f">Composer.tsx <span class="dir">src/components</span></span><span class="new">Claude</span></div>
+      <div class="item"><span class="st M">M</span><span class="nm f">styles.css <span class="dir">src</span></span><span class="new">Claude</span></div>
+      <div class="item"><span class="st M">M</span><span class="nm f">lib.rs <span class="dir">src-tauri/src</span></span></div>
+      <div class="item"><span class="st M">M</span><span class="nm f">CHANGELOG.md</span></div>
+      <div class="item"><span class="st U">U</span><span class="nm f">Chip.tsx <span class="dir">src/components</span></span><span class="new">Claude</span></div>
+      <div class="foot">
+        <div class="branch">+104 −11 across 7 files</div>
+        <div class="msg">Commit message (optional)</div>
+        <div class="primary">Commit staged…</div>
+      </div>
+    </div>
+  </div>
+</div>
+<ul class="k">
+<li><b>M</b> modified (amber), <b>A</b> added, <b>U</b> untracked (green), <b>D</b> deleted (red). Same letters as VS Code.</li>
+<li>Hover a row: undo file (↶) and stage (+) buttons appear. Undo asks first.</li>
+<li>"Working tree" shows everything git sees. "This session" shows only files Claude edited since you opened this chat.</li>
+<li>Committing is a button you press yourself. Claude never commits on its own.</li>
+</ul>
+
+<h2>2. Summary card at the end of a reply</h2>
+<p class="note">When Claude finishes a turn that edited files, the chat shows one card listing them. You see what changed without opening the panel. Clicking a file opens its diff (board 3).</p>
+<div class="win" style="height:330px">
+  <div class="body"><div class="chat" style="padding:18px 80px">
+    <div>I added the panel and wired it to <span class="f">git_info</span>.</div>
+    <div class="card">
+      <div class="hd"><span class="t">4 files changed</span><span class="add">+104</span><span class="del">−11</span><span style="flex:1"></span><span class="btn">Open Changes</span><span class="btn">Undo all</span></div>
+      <div class="row"><span class="st M">M</span><span class="f">src/App.tsx</span><span style="flex:1"></span><span class="add">+12</span><span class="del">−2</span></div>
+      <div class="row"><span class="st M">M</span><span class="f">src/styles.css</span><span style="flex:1"></span><span class="add">+58</span><span class="del">−3</span></div>
+      <div class="row"><span class="st U">U</span><span class="f">src/components/Chip.tsx</span><span style="flex:1"></span><span class="add">+42</span><span class="del">−0</span></div>
+      <div class="row"><span class="st M">M</span><span class="f">CHANGELOG.md</span><span style="flex:1"></span><span class="add">+2</span><span class="del">−0</span></div>
+    </div>
+  </div></div>
+</div>
+
+<h2>3. Click a file: diff against git HEAD</h2>
+<p class="note">The diff opens in place of the chat, with a back button. Same red/green style as the diffs already in the chat, plus line numbers and previous/next change buttons.</p>
+<div class="win">
+  <div class="title"><b>claude-terminal</b><span class="sp"></span><span class="btn on">⎇ Changes <span class="badge">7</span></span></div>
+  <div class="body">
+    <div class="diff">
+      <div class="hd"><span class="btn">← Chat</span><span class="st M">M</span><span class="f">src/App.tsx</span><span class="add">+12</span><span class="del">−2</span><span style="flex:1"></span><span class="btn">↑ Prev</span><span class="btn">↓ Next</span><span class="btn">Undo file</span></div>
+      <div class="code">
+        <div class="ln h"><i></i><span>@@ -41,6 +41,16 @@ export default function App()</span></div>
+        <div class="ln c"><i>41</i><span>  const [cwd, setCwd] = useState("");</span></div>
+        <div class="ln c"><i>42</i><span>  const [mode, setMode] = useState("default");</span></div>
+        <div class="ln d"><i>43</i><span>  const [branch, setBranch] = useState("");</span></div>
+        <div class="ln a"><i>43</i><span>  const [git, setGit] = useState&lt;GitInfo | null&gt;(null);</span></div>
+        <div class="ln a"><i>44</i><span>  const [showChanges, setShowChanges] = useState(false);</span></div>
+        <div class="ln c"><i>45</i><span></span></div>
+        <div class="ln a"><i>46</i><span>  useEffect(() =&gt; { refreshGit(); }, [turnDone]);</span></div>
+        <div class="ln c"><i>47</i><span>  return (</span></div>
+        <div class="ln h"><i></i><span>@@ -88,3 +98,9 @@</span></div>
+        <div class="ln c"><i>88</i><span>    &lt;TitleBar</span></div>
+        <div class="ln d"><i>89</i><span>      branch={branch}</span></div>
+        <div class="ln a"><i>99</i><span>      git={git} onChanges={() =&gt; setShowChanges(v =&gt; !v)}</span></div>
+        <div class="ln c"><i>100</i><span>    /&gt;</span></div>
+      </div>
+    </div>
+    <div class="scm">
+      <div class="top"><span class="t">Changes</span></div>
+      <div class="grp" style="padding-top:10px">Changes <span class="n">6</span></div>
+      <div class="item sel"><span class="st M">M</span><span class="nm f">App.tsx <span class="dir">src</span></span></div>
+      <div class="item"><span class="st M">M</span><span class="nm f">Composer.tsx <span class="dir">src/components</span></span></div>
+      <div class="item"><span class="st M">M</span><span class="nm f">styles.css <span class="dir">src</span></span></div>
+    </div>
+  </div>
+</div>
+
+<h2>How it would work</h2>
+<ul class="k">
+<li>Data: a Rust command runs <span class="f">git status --porcelain=v1</span> and <span class="f">git diff --numstat</span>. Your uncommitted <span class="f">gitinfo.rs</span> already has the start of this.</li>
+<li>Refresh: after every Edit, Write or Bash tool result, and when the window gets focus. No polling, so RAM stays low.</li>
+<li>Diff: <span class="f">git diff HEAD -- file</span>, shown with the existing DiffView component.</li>
+<li>Not a git folder: the button is hidden.</li>
+</ul>
+</body></html>

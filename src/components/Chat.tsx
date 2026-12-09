@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Item, PermissionDecision, PermissionRequest, Status } from "../claude/useClaude";
 import { Markdown } from "./Markdown";
-import { ToolRow } from "./ToolRow";
+import { LOOKUP_TOOLS, ToolGroup, ToolRow, type Tool } from "./ToolRow";
 import { PermissionCard } from "./PermissionCard";
 import { PlanCard } from "./PlanCard";
 import { QuestionCard } from "./QuestionCard";
@@ -11,9 +11,29 @@ interface Props {
   status: Status;
   pending: PermissionRequest[];
   onAnswer: (req: PermissionRequest, d: PermissionDecision) => void;
+  folderName: string;
+  cwd: string | null;
+  onStarter: (text: string) => void;
 }
 
+const STARTERS = [
+  { title: "Explain this project", sub: "Walk through the files and how they fit.", prompt: "Explain this project: what it does, the main files and how they fit together." },
+  { title: "Find and fix a bug", sub: "Describe it, Claude tracks it down.", prompt: "I want to find and fix a bug. Ask me what is going wrong, then track it down." },
+  { title: "Write tests", sub: "Claude picks what to cover.", prompt: "Look at this project and write tests for the most important code. Tell me your plan first." },
+];
+
 /** ExitPlanMode can arrive with no plan text; Claude has just written it to a file under `plans/`. */
+function ClaudeLabel() {
+  return (
+    <div className="claude-label">
+      <span className="claude-mark">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5" /><line x1="12" y1="19" x2="20" y2="19" /></svg>
+      </span>
+      Claude
+    </div>
+  );
+}
+
 function lastPlanFile(items: Item[]): string {
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i];
@@ -24,7 +44,7 @@ function lastPlanFile(items: Item[]): string {
   return "";
 }
 
-export function Chat({ items, status, pending, onAnswer }: Props) {
+export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStarter }: Props) {
   const scroller = useRef<HTMLElement>(null);
   const stick = useRef(true);
 
@@ -42,42 +62,86 @@ export function Chat({ items, status, pending, onAnswer }: Props) {
   const awaiting = new Set(pending.map((p) => p.toolUseId));
   const waiting = status === "busy" && pending.length === 0 && (!last || last.kind === "user" || (last.kind === "tool" && last.status !== "running"));
 
+  // One block per item; two or more lookups in a row become one line. A "Claude" label opens each reply.
+  const blocks: { key: string; label: boolean; node: React.ReactNode }[] = [];
+  let afterUser = true;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    if (it.kind === "user") {
+      blocks.push({ key: it.key, label: false, node: <div className="bubble">{it.text}</div> });
+      afterUser = true;
+      continue;
+    }
+    if (it.kind === "notice") {
+      blocks.push({ key: it.key, label: false, node: <div className={`notice notice-${it.tone}`}>{it.text}</div> });
+      continue;
+    }
+    const label = afterUser;
+    afterUser = false;
+    if (it.kind === "text") {
+      blocks.push({ key: it.key, label, node: <Markdown text={it.text} /> });
+    } else if (it.kind === "thinking") {
+      blocks.push({
+        key: it.key,
+        label,
+        node: (
+          <details className="thinking">
+            <summary>{it.streaming ? "Thinking…" : "Thought"}</summary>
+            <div className="thinking-body">{it.text}</div>
+          </details>
+        ),
+      });
+    } else {
+      const lookup = (x: Item) => x.kind === "tool" && LOOKUP_TOOLS.has(x.name) && !awaiting.has(x.toolId);
+      if (lookup(it)) {
+        const run: Tool[] = [it as Tool];
+        while (i + 1 < items.length && lookup(items[i + 1])) run.push(items[++i] as Tool);
+        if (run.length > 1) {
+          blocks.push({ key: run[0].key, label, node: <ToolGroup tools={run} cwd={cwd} /> });
+          continue;
+        }
+      }
+      blocks.push({ key: it.key, label, node: <ToolRow tool={it} awaiting={awaiting.has(it.toolId)} cwd={cwd} /> });
+    }
+  }
+
   return (
     <section className="chat" aria-label="Conversation" ref={scroller} onScroll={onScroll}>
       <div className="chat-inner">
         {items.length === 0 && status !== "starting" ? (
           <div className="empty">
-            <h2>What should we work on?</h2>
-            <p>Claude can read and change files in this folder.</p>
+            <div className="empty-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5" /><line x1="12" y1="19" x2="20" y2="19" /></svg>
+            </div>
+            <h2>What should we work on in {folderName}?</h2>
+            <p>Claude can read and change files in this folder. You approve each change.</p>
+            <div className="starters">
+              {STARTERS.map((s) => (
+                <button key={s.title} className="starter" onClick={() => onStarter(s.prompt)}>
+                  <span className="starter-title">{s.title}</span>
+                  <span className="starter-sub">{s.sub}</span>
+                </button>
+              ))}
+            </div>
+            <div className="tips">
+              <kbd>Enter</kbd> send · <kbd>Shift+Enter</kbd> new line · <kbd>@</kbd> add a file · <kbd>Esc</kbd> stop
+            </div>
           </div>
         ) : null}
         {status === "starting" ? <div className="empty"><p>Starting Claude…</p></div> : null}
-        {items.map((it) => {
-          switch (it.kind) {
-            case "user":
-              return <div key={it.key} className="bubble">{it.text}</div>;
-            case "text":
-              return <Markdown key={it.key} text={it.text} />;
-            case "thinking":
-              return (
-                <details key={it.key} className="thinking">
-                  <summary>{it.streaming ? "Thinking…" : "Thought"}</summary>
-                  <div className="thinking-body">{it.text}</div>
-                </details>
-              );
-            case "tool":
-              return <ToolRow key={it.key} tool={it} awaiting={awaiting.has(it.toolId)} />;
-            case "notice":
-              return <div key={it.key} className={`notice notice-${it.tone}`}>{it.text}</div>;
-          }
-        })}
+        {blocks.map((b) => (
+          <div key={b.key} className="turn-part">
+            {b.label ? <ClaudeLabel /> : null}
+            {b.node}
+          </div>
+        ))}
         {pending.map((req) => (
           req.toolName === "AskUserQuestion" ? (
             <QuestionCard key={req.requestId} req={req} onAnswer={onAnswer} />
           ) : req.toolName === "ExitPlanMode" ? (
             <PlanCard key={req.requestId} req={req} onAnswer={onAnswer} fallbackPlan={lastPlanFile(items)} />
           ) : (
-            <PermissionCard key={req.requestId} req={req} onAnswer={onAnswer} />
+            <PermissionCard key={req.requestId} req={req} onAnswer={onAnswer} cwd={cwd} />
           )
         ))}
         {waiting ? <div className="working" aria-live="polite">Working…</div> : null}

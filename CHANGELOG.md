@@ -2,11 +2,23 @@
 
 ## [Unreleased]
 
+### Added
+- Changes panel: a title bar button opens a list of files that differ from git HEAD (staged and unstaged, +/- counts). Files Claude edited in the chat get a "Claude" tag.
+
 ### Fixed
 - After a page reload in dev, the old process's exit was shown as "Claude stopped" on the new session.
 - Diffs of whole files no longer end with an empty added line.
 
 ### Added
+- Message box: model and permission mode are now small pills with a menu, a context meter shows tokens used out of 200k, and the send button is bigger.
+- Tool rows are cards with plain verbs (Read, Edited, Ran) and paths relative to the project. Several reads and searches in a row show as one line. Failures show "Didn't work" in calm colours.
+- Edit, MultiEdit and Write diffs are cards with the file name, +N −M and "Show N more lines". New files show line numbers.
+- A small "Claude" label above each reply.
+- Permission card: the buttons sit in one row with the "tell Claude why" box beside them. The title names the file and shows +N −M.
+- Sidebar: blue New session button, past sessions grouped as Today and Earlier with short times.
+- Terminal tabs show a status dot and the folder. Status bar at the bottom shows the git branch, changed files, running terminals, tokens and model.
+- New empty session screen: icon, "What should we work on in <folder>?", three starter prompts you can click, and a line of key tips.
+- Title bar shows the folder name in bold with a shortened path next to it. Hover for the full path. The Terminal button shows its Ctrl+` shortcut.
 - Desktop app built with Tauri 2 and React.
 - Chat with Claude Code in a chosen folder. Replies stream in as they are written.
 - Markdown in replies, with links opening in the browser.

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { PermissionMode, Status } from "../claude/useClaude";
+import { Chip } from "./Chip";
 
 const MODELS = [
   { value: "", label: "Default model" },
@@ -46,6 +47,17 @@ interface Props {
   contextTokens: number;
   onSend: (text: string) => void;
   onStop: () => void;
+}
+
+export const CONTEXT_MAX = 200_000;
+
+/** "claude-sonnet-5-5" -> "Sonnet 5.5" */
+export function prettyModel(id: string): string {
+  const m = /^claude-(?:(\d+)-(\d+)-)?([a-z]+)(?:-(\d+)(?:-(\d+))?)?/.exec(id);
+  if (!m) return id;
+  const name = m[3][0].toUpperCase() + m[3].slice(1);
+  const ver = m[4] ? (m[5] ? `${m[4]}.${m[5]}` : m[4]) : m[1] ? (m[2] ? `${m[1]}.${m[2]}` : m[1]) : "";
+  return ver ? `${name} ${ver}` : name;
 }
 
 const fmtTokens = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
@@ -168,32 +180,31 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
           }}
         />
         <div className="composer-bar">
-          <select
-            className="pill pick"
-            aria-label="Model"
-            title={model ? `Running: ${model}` : "Model"}
+          <Chip
+            label="Model"
             value={modelPick}
-            disabled={!canPickModel || status === "busy"}
-            onChange={(e) => onModel(e.target.value)}
-          >
-            {MODELS.map((m) => (
-              <option key={m.value} value={m.value}>{m.label}</option>
-            ))}
-          </select>
-          <select
-            className={`pill pick${mode !== "default" ? " on" : ""}`}
-            aria-label="Permission mode"
+            options={MODELS}
+            onChange={onModel}
+            disabled={!canPickModel || busy}
+            title={model ? `Running: ${model}` : "Model"}
+            text={modelPick === "" && model ? prettyModel(model) : undefined}
+            icon={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z" /></svg>}
+          />
+          <Chip
+            label="Permission mode"
             value={mode}
-            onChange={(e) => onMode(e.target.value as PermissionMode)}
-          >
-            {MODES.map((m) => (
-              <option key={m.value} value={m.value}>{m.label}</option>
-            ))}
-          </select>
-          <span className="muted">{model ?? ""}</span>
-          <span className="muted grow-left">
-            {contextTokens > 0 ? `${fmtTokens(contextTokens)} tokens in context` : ""}
-          </span>
+            options={MODES}
+            onChange={onMode}
+            tone={mode !== "default" ? "accent" : "plain"}
+            icon={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={mode === "default" ? "var(--ok)" : "currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>}
+          />
+          <span className="grow-left" />
+          {contextTokens > 0 ? (
+            <span className="meter" title={`${contextTokens.toLocaleString()} tokens in context`}>
+              <span className="meter-bar"><span className="meter-fill" style={{ width: `${Math.min(100, (contextTokens / CONTEXT_MAX) * 100)}%` }} /></span>
+              {fmtTokens(contextTokens)} / {fmtTokens(CONTEXT_MAX)}
+            </span>
+          ) : null}
           {busy ? (
             <button type="button" className="send" aria-label="Stop" title="Stop (Esc)" onClick={onStop}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" /></svg>

@@ -141,15 +141,20 @@ interface Props {
   open: boolean;
   cwd: string | null;
   onClose: () => void;
+  onCount?: (running: number) => void;
 }
 
 /** Bottom panel with shell tabs. Hidden, not unmounted, so shells keep running. */
-export function TerminalPanel({ open, cwd, onClose }: Props) {
+export function TerminalPanel({ open, cwd, onClose, onCount }: Props) {
   const [shells, setShells] = useState<Shell[]>([]);
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [active, setActive] = useState<number | null>(null);
   const [menu, setMenu] = useState(false);
   const [height, setHeight] = useState(loadHeight);
+
+  useEffect(() => {
+    onCount?.(tabs.filter((t) => !t.exited).length);
+  }, [tabs, onCount]);
 
   useEffect(() => {
     invoke<Shell[]>("pty_shells").then(setShells).catch(() => setShells([]));
@@ -203,7 +208,11 @@ export function TerminalPanel({ open, cwd, onClose }: Props) {
       <div className="term-tabs">
         {tabs.map((t) => (
           <div key={t.key} className={`term-tab${t.key === active ? " active" : ""}${t.exited ? " exited" : ""}`}>
-            <button className="term-tab-name" onClick={() => setActive(t.key)}>{t.shell.name}</button>
+            <button className="term-tab-name" onClick={() => setActive(t.key)}>
+              <span className={`tdot${t.exited ? " off" : ""}`} aria-hidden="true" />
+              {t.shell.name}
+              {t.cwd ? <span className="term-tab-dir">{t.cwd.split(/[\\/]/).filter(Boolean).pop()}</span> : null}
+            </button>
             <button className="term-tab-close" aria-label={`Close ${t.shell.name}`} onClick={() => closeTab(t.key)}>
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg>
             </button>
@@ -223,6 +232,7 @@ export function TerminalPanel({ open, cwd, onClose }: Props) {
           ) : null}
         </div>
         <span className="term-spacer" />
+        <span className="term-hint">Opens in the project folder</span>
         <button className="term-icon" aria-label="Hide terminal" title="Hide (Ctrl+`)" onClick={onClose}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
         </button>

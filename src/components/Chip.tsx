@@ -1,0 +1,85 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+interface Option<T extends string> {
+  value: T;
+  label: string;
+}
+
+interface Props<T extends string> {
+  label: string;
+  icon?: ReactNode;
+  value: T;
+  options: Option<T>[];
+  onChange: (v: T) => void;
+  disabled?: boolean;
+  title?: string;
+  /** Text shown on the chip instead of the selected option's label. */
+  text?: string;
+  tone?: "plain" | "accent";
+}
+
+/** A small pill that opens a list above it. Replaces the native select. */
+export function Chip<T extends string>({ label, icon, value, options, onChange, disabled, title, text, tone = "plain" }: Props<T>) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const current = options.find((o) => o.value === value);
+
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", down);
+    window.addEventListener("keydown", key, true);
+    return () => {
+      window.removeEventListener("mousedown", down);
+      window.removeEventListener("keydown", key, true);
+    };
+  }, [open]);
+
+  return (
+    <div className="chip-wrap" ref={root}>
+      <button
+        type="button"
+        className={`chip${tone === "accent" ? " accent" : ""}`}
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        title={title}
+        disabled={disabled}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {icon}
+        {text ?? current?.label}
+        {disabled ? null : (
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+        )}
+      </button>
+      {open ? (
+        <ul className="chip-menu" role="listbox" aria-label={label}>
+          {options.map((o) => (
+            <li
+              key={o.value}
+              role="option"
+              aria-selected={o.value === value}
+              className={o.value === value ? "on" : ""}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                onChange(o.value);
+                setOpen(false);
+              }}
+            >
+              {o.label}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}

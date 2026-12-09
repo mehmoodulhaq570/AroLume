@@ -3,8 +3,10 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { useClaude, type PermissionDecision, type PermissionMode, type PermissionRequest } from "./claude/useClaude";
 import { Chat } from "./components/Chat";
-import { Composer } from "./components/Composer";
+import { Composer, prettyModel } from "./components/Composer";
 import { TerminalPanel } from "./components/TerminalPanel";
+import { ChangesPanel, type Change } from "./components/ChangesPanel";
+import { relPath } from "./components/DiffView";
 
 const FOLDER_KEY = "lastFolder";
 
@@ -24,15 +26,25 @@ function saveFolder(f: string) {
   }
 }
 
-function ago(secs: number): string {
+function shortAgo(secs: number): string {
   const m = Math.max(0, Math.round((Date.now() / 1000 - secs) / 60));
-  if (m < 1) return "just now";
-  if (m < 60) return `${m} min ago`;
-  if (m < 60 * 24) return `${Math.round(m / 60)} h ago`;
-  return `${Math.round(m / 60 / 24)} d ago`;
+  if (m < 1) return "now";
+  if (m < 60) return `${m}m`;
+  if (m < 60 * 24) return `${Math.round(m / 60)}h`;
+  return new Date(secs * 1000).toLocaleDateString("en", { month: "short", day: "numeric" });
 }
 
+const isToday = (secs: number) => new Date(secs * 1000).toDateString() === new Date().toDateString();
+
 const folderName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
+
+// Parent folders only, shortened in the middle: D:\Projects\...\foo\bar -> D:\Projects\…\foo
+function shortPath(p: string): string {
+  const parts = p.split(/[\\/]/).filter(Boolean);
+  const parent = parts.slice(0, -1);
+  if (parent.length <= 2) return parent.join("\\");
+  return `${parent[0]}\\…\\${parent[parent.length - 1]}`;
+}
 
 export default function App() {
   const { state, start: startRaw, send, interrupt, respond: respondRaw, setMode: setModeLive } = useClaude();
@@ -47,6 +59,10 @@ export default function App() {
   );
   const [folder, setFolder] = useState<string | null>(loadFolder);
   const [termOpen, setTermOpen] = useState(false);
+  const [termCount, setTermCount] = useState(0);
+  const [changesOpen, setChangesOpen] = useState(false);
+  const [changes, setChanges] = useState<Change[]>([]);
+  const [git, setGit] = useState<{ branch: string; changed: number } | null>(null);
 
   // Ctrl+` shows or hides the terminal, even while a terminal has focus.
   useEffect(() => {
@@ -90,6 +106,31 @@ export default function App() {
     if (!folder || (state.status !== "ready" && state.status !== "exited")) return;
     invoke<typeof past>("list_sessions", { cwd: folder }).then(setPast).catch(() => setPast([]));
   }, [folder, state.status]);
+
+  // Branch and changed files for the status bar, refreshed after each turn.
+  useEffect(() => {
+    if (!folder || (state.status !== "ready" && state.status !== "exited")) return;
+    invoke<{ branch: string; changed: number } | null>("git_info", { cwd: folder }).then(setGit).catch(() => setGit(null));
+  }, [folder, state.status]);
+
+  const refreshChanges = useCallback(() => {
+    if (!folder) return;
+    invoke<Change[] | null>("git_changes", { cwd: folder }).then((c) => setChanges(c ?? [])).catch(() => setChanges([]));
+  }, [folder]);
+  // Refresh after each turn and whenever a file-editing tool finishes.
+  const doneEdits = state.items.filter((i) => i.kind === "tool" && i.status !== "running" && ["Edit", "Write", "MultiEdit"].includes(i.name)).length;
+  useEffect(() => {
+    if (changesOpen && git) refreshChanges();
+  }, [changesOpen, git, doneEdits, refreshChanges]);
+  useEffect(() => {
+    if (!changesOpen) return;
+    window.addEventListener("focus", refreshChanges);
+    return () => window.removeEventListener("focus", refreshChanges);
+  }, [changesOpen, refreshChanges]);
+  const touched = new Set<string>();
+  for (const i of state.items)
+    if (i.kind === "tool" && ["Edit", "Write", "MultiEdit"].includes(i.name) && typeof i.input?.file_path === "string")
+      touched.add(relPath(i.input.file_path, folder).replace(/\\/g, "/"));
 
   const resume = useCallback(
     (id: string) => {
@@ -146,6 +187,7 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [state.status, interrupt]);
 
+  const others = past.filter((p) => p.id !== state.sessionId);
   const firstUser = state.items.find((i) => i.kind === "user");
   const title = firstUser && firstUser.kind === "user" ? firstUser.text : "New session";
 
@@ -153,15 +195,33 @@ export default function App() {
     <div className="app">
       <header className="titlebar">
         <div className="brand">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5" /><line x1="12" y1="19" x2="20" y2="19" /></svg>
+          <span className="brand-mark">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--on-accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="5 16 11 11 5 6" /><line x1="13" y1="18" x2="19" y2="18" /></svg>
+          </span>
           <span>Claude Terminal</span>
         </div>
         <div className="titlebar-center">
-          <button className="folder" onClick={pickFolder} title="Change folder">
+          <button className="folder" onClick={pickFolder} title={folder ? `${folder}\nClick to change folder` : "Choose a folder"}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
-            {folder ?? "Open a folder"}
+            {folder ? (
+              <>
+                <span className="folder-name">{folderName(folder)}</span>
+                <span className="folder-path">{shortPath(folder)}</span>
+              </>
+            ) : (
+              "Open a folder"
+            )}
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
           </button>
         </div>
+        <div className="titlebar-right">
+        {git ? (
+          <button className={`title-btn${changesOpen ? " on" : ""}`} onClick={() => setChangesOpen((o) => !o)} aria-pressed={changesOpen} title="Changed files">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="6" y1="3" x2="6" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" /></svg>
+            Changes
+            {git.changed ? <span className="chg-badge">{git.changed}</span> : null}
+          </button>
+        ) : null}
         <button
           className={`title-btn${termOpen ? " on" : ""}`}
           onClick={() => setTermOpen((o) => !o)}
@@ -170,7 +230,9 @@ export default function App() {
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><polyline points="7 9 10 12 7 15" /><line x1="12" y1="15" x2="16" y2="15" /></svg>
           Terminal
+          <kbd>Ctrl+`</kbd>
         </button>
+        </div>
       </header>
 
       <div className="body">
@@ -181,20 +243,26 @@ export default function App() {
           </button>
           {folder ? (
             <>
-              <div className="side-label">Current</div>
               <div className="session active">
+                <span className="sdot" aria-hidden="true" />
                 <span className="session-title">{title}</span>
-                <span className="session-sub">{folderName(folder)}</span>
               </div>
-              {past.filter((p) => p.id !== state.sessionId).length ? <div className="side-label">Past</div> : null}
-              {past
-                .filter((p) => p.id !== state.sessionId)
-                .map((p) => (
-                  <button key={p.id} className="session past" onClick={() => resume(p.id)} title={p.title}>
-                    <span className="session-title">{p.title}</span>
-                    <span className="session-sub">{ago(p.modified)}</span>
-                  </button>
-                ))}
+              {[
+                { label: "Today", rows: others.filter((p) => isToday(p.modified)) },
+                { label: "Earlier", rows: others.filter((p) => !isToday(p.modified)) },
+              ].map((g) =>
+                g.rows.length ? (
+                  <div key={g.label} className="side-group">
+                    <div className="side-label">{g.label}</div>
+                    {g.rows.map((p) => (
+                      <button key={p.id} className="session past" onClick={() => resume(p.id)} title={p.title}>
+                        <span className="session-title">{p.title}</span>
+                        <span className="session-sub">{shortAgo(p.modified)}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null,
+              )}
             </>
           ) : null}
         </aside>
@@ -202,7 +270,7 @@ export default function App() {
         <main className="main">
           {folder ? (
             <>
-              <Chat items={state.items} status={state.status} pending={state.pending} onAnswer={respond} />
+              <Chat items={state.items} status={state.status} pending={state.pending} onAnswer={respond} folderName={folderName(folder)} cwd={folder} onStarter={send} />
               <Composer
                 status={state.status}
                 model={state.model}
@@ -224,9 +292,27 @@ export default function App() {
               <button className="btn-primary" onClick={pickFolder}>Choose folder</button>
             </div>
           )}
-          <TerminalPanel open={termOpen} cwd={folder} onClose={() => setTermOpen(false)} />
+          <TerminalPanel open={termOpen} cwd={folder} onClose={() => setTermOpen(false)} onCount={setTermCount} />
         </main>
+        {changesOpen && folder && git ? (
+          <ChangesPanel changes={changes} branch={git.branch} touched={touched} onRefresh={refreshChanges} onClose={() => setChangesOpen(false)} />
+        ) : null}
       </div>
+
+      {folder ? (
+        <footer className="statusbar">
+          {git ? (
+            <span className="sb-item">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="6" y1="3" x2="6" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" /></svg>
+              {git.branch}{git.changed ? ` · ${git.changed} changed` : ""}
+            </span>
+          ) : null}
+          {termCount > 0 ? <span>{termCount} terminal{termCount > 1 ? "s" : ""} running</span> : null}
+          <span className="sb-right" />
+          {state.contextTokens > 0 ? <span>{Math.round(state.contextTokens / 1000)}k / 200k tokens</span> : null}
+          {state.model ? <span>{prettyModel(state.model)}</span> : null}
+        </footer>
+      ) : null}
     </div>
   );
 }

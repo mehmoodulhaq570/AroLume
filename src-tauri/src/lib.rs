@@ -1,4 +1,5 @@
 mod claude;
+mod gitinfo;
 mod pty;
 mod sessions;
 
@@ -18,6 +19,8 @@ pub fn run() {
             claude::control_response,
             claude::set_permission_mode,
             claude::list_files,
+            gitinfo::git_info,
+            gitinfo::git_changes,
             sessions::list_sessions,
             sessions::load_session,
             pty::pty_shells,

@@ -4,7 +4,11 @@
 A desktop terminal app for Claude Code with a UI like the VS Code extension. Light on RAM, unlike Warp or Electron apps.
 
 ## Start here next time
-- Next task: commit the pending work (plan and question cards, genRef fix, DiffView fix, `design/redesign/`), then start Phase 1, step 1 of the action plan below. Pushed up to 89306eb. Wait for the user's go-ahead before building.
+- Changes panel (board 1 of `design/changes/index.html`) is built: `git_changes` in gitinfo.rs, `ChangesPanel.tsx`, title bar button. tsc and cargo check pass; not yet checked in the running app. Left: diff view on click (board 3), summary card in chat (board 2), "This session" tab, undo/stage buttons.
+- Next task: Phase 2 (multi-project), after committing. Phase 1 steps 1-9 are built (uncommitted; last commit b5e5db2; pushed up to 89306eb). Checked in the real app: title bar, empty state, chips, sidebar groups, tool rows and groups, diff card, Claude label, terminal tabs, status bar. NOT checked: permission card button row, model chip menu, starter click, git branch in status bar (scratchpad is not a repo).
+- Phase 1 gaps vs the mockup: Edit diffs have no line numbers (only Write does; Edit does not know its place in the file). Status bar has no memory figure yet. Context window is assumed 200k.
+- A stray vite (pid 19136) may still hold port 1420; `tauri dev` fails until it is stopped. The debug exe can be run directly against it.
+- CDP screenshots: Brave holds 127.0.0.1:9222, so the app's WebView2 is only on `http://[::1]:9222`.
 - Run: `npm run tauri dev` (first Rust build ~7 min, then ~1 min).
 - Repo: https://github.com/mehmoodulhaq570/claude-terminal (private). Only the first commit is pushed. Step 4 and the terminal are committed locally (1a357df), not pushed. Step 3 is uncommitted.
 
