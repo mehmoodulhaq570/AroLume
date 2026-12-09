@@ -1,14 +1,14 @@
 //! Runs the `claude` CLI in stream-json mode and relays its events to the UI.
 //!
-//! One session at a time. Every stdout line is parsed as JSON and emitted as a
-//! `claude://event`, tagged with a generation number the UI picks, so the UI
-//! can ignore late events from a process it already replaced.
+//! One process per project (the UI picks the project id). Every stdout line is parsed
+//! as JSON and emitted as a `claude://event`, tagged with the project id and a generation
+//! number the UI picks, so the UI can ignore late events from a process it already replaced.
 
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, State};
 
@@ -21,6 +21,7 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 struct Running {
     child: Child,
     stdin: ChildStdin,
+    generation: u64,
 }
 
 impl Drop for Running {
@@ -31,12 +32,13 @@ impl Drop for Running {
 
 #[derive(Default)]
 pub struct ClaudeState {
-    running: Mutex<Option<Running>>,
-    generation: AtomicU64,
+    /// Running processes, keyed by project id.
+    running: Mutex<HashMap<String, Running>>,
 }
 
 #[derive(Clone, Serialize)]
 struct EventPayload {
+    project: String,
     #[serde(rename = "gen")]
     session_gen: u64,
     data: Value,
@@ -44,24 +46,27 @@ struct EventPayload {
 
 #[derive(Clone, Serialize)]
 struct ExitPayload {
+    project: String,
     #[serde(rename = "gen")]
     session_gen: u64,
 }
 
-/// Start a new `claude` process in `cwd`. Any running session is stopped first.
+/// Start a new `claude` process for `project` in `cwd`. A process already running for that
+/// project is stopped first; other projects are not touched.
 /// `session_gen` is chosen by the UI and tags every event from this process.
 #[tauri::command]
 pub fn start_session(
     app: AppHandle,
     state: State<'_, ClaudeState>,
+    project: String,
     session_gen: u64,
     cwd: String,
     model: Option<String>,
     resume: Option<String>,
     permission_mode: Option<String>,
 ) -> Result<(), String> {
-    let mut slot = state.running.lock().map_err(|e| e.to_string())?;
-    *slot = None; // drops and kills the old process
+    let mut map = state.running.lock().map_err(|e| e.to_string())?;
+    map.remove(&project); // drops and kills the old process of this project
 
     let mut cmd = Command::new("claude");
     cmd.args([
@@ -98,12 +103,12 @@ pub fn start_session(
         .spawn()
         .map_err(|e| format!("Could not start claude: {e}. Is Claude Code installed and on PATH?"))?;
 
-    state.generation.store(session_gen, Ordering::SeqCst);
     let stdout = child.stdout.take().ok_or("no stdout")?;
     let stderr = child.stderr.take().ok_or("no stderr")?;
     let stdin = child.stdin.take().ok_or("no stdin")?;
 
     let out_app = app.clone();
+    let out_project = project.clone();
     std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines() {
             let Ok(line) = line else { break };
@@ -112,27 +117,28 @@ pub fn start_session(
             }
             let data = serde_json::from_str::<Value>(&line)
                 .unwrap_or_else(|_| json!({ "type": "_raw", "text": line }));
-            let _ = out_app.emit("claude://event", EventPayload { session_gen, data });
+            let _ = out_app.emit("claude://event", EventPayload { project: out_project.clone(), session_gen, data });
         }
-        let _ = out_app.emit("claude://exit", ExitPayload { session_gen });
+        let _ = out_app.emit("claude://exit", ExitPayload { project: out_project, session_gen });
     });
 
     let err_app = app.clone();
+    let err_project = project.clone();
     std::thread::spawn(move || {
         for line in BufReader::new(stderr).lines() {
             let Ok(line) = line else { break };
             let data = json!({ "type": "_stderr", "text": line });
-            let _ = err_app.emit("claude://event", EventPayload { session_gen, data });
+            let _ = err_app.emit("claude://event", EventPayload { project: err_project.clone(), session_gen, data });
         }
     });
 
-    *slot = Some(Running { child, stdin });
+    map.insert(project, Running { child, stdin, generation: session_gen });
     Ok(())
 }
 
-fn write_line(state: &State<'_, ClaudeState>, value: Value) -> Result<(), String> {
-    let mut slot = state.running.lock().map_err(|e| e.to_string())?;
-    let running = slot.as_mut().ok_or("No session is running")?;
+fn write_line(state: &State<'_, ClaudeState>, project: &str, value: Value) -> Result<(), String> {
+    let mut map = state.running.lock().map_err(|e| e.to_string())?;
+    let running = map.get_mut(project).ok_or("No session is running for this project")?;
     let mut line = value.to_string();
     line.push('\n');
     running
@@ -144,9 +150,10 @@ fn write_line(state: &State<'_, ClaudeState>, value: Value) -> Result<(), String
 
 /// Send one user message to the running session.
 #[tauri::command]
-pub fn send_message(state: State<'_, ClaudeState>, text: String) -> Result<(), String> {
+pub fn send_message(state: State<'_, ClaudeState>, project: String, text: String) -> Result<(), String> {
     write_line(
         &state,
+        &project,
         json!({ "type": "user", "message": { "role": "user", "content": text } }),
     )
 }
@@ -156,6 +163,7 @@ pub fn send_message(state: State<'_, ClaudeState>, text: String) -> Result<(), S
 #[tauri::command]
 pub fn control_response(
     state: State<'_, ClaudeState>,
+    project: String,
     request_id: String,
     response: Option<Value>,
     error: Option<String>,
@@ -164,28 +172,32 @@ pub fn control_response(
         Some(err) => json!({ "subtype": "error", "request_id": request_id, "error": err }),
         None => json!({ "subtype": "success", "request_id": request_id, "response": response.unwrap_or(json!({})) }),
     };
-    write_line(&state, json!({ "type": "control_response", "response": body }))
+    write_line(&state, &project, json!({ "type": "control_response", "response": body }))
 }
 
 /// Ask Claude to stop the current turn. The session stays open.
 #[tauri::command]
-pub fn interrupt(state: State<'_, ClaudeState>) -> Result<(), String> {
-    let id = format!("int-{}", state.generation.load(Ordering::SeqCst));
+pub fn interrupt(state: State<'_, ClaudeState>, project: String) -> Result<(), String> {
+    let session = state.running.lock().map_err(|e| e.to_string())?.get(&project).map_or(0, |r| r.generation);
+    let id = format!("int-{session}");
     write_line(
         &state,
+        &project,
         json!({ "type": "control_request", "request_id": id, "request": { "subtype": "interrupt" } }),
     )
 }
 
 /// Change the permission mode of the running session without restarting it.
 #[tauri::command]
-pub fn set_permission_mode(state: State<'_, ClaudeState>, mode: String) -> Result<(), String> {
+pub fn set_permission_mode(state: State<'_, ClaudeState>, project: String, mode: String) -> Result<(), String> {
     if !matches!(mode.as_str(), "default" | "acceptEdits" | "plan") {
         return Err(format!("Unknown mode: {mode}"));
     }
-    let id = format!("mode-{}", state.generation.load(Ordering::SeqCst));
+    let session = state.running.lock().map_err(|e| e.to_string())?.get(&project).map_or(0, |r| r.generation);
+    let id = format!("mode-{session}");
     write_line(
         &state,
+        &project,
         json!({ "type": "control_request", "request_id": id, "request": { "subtype": "set_permission_mode", "mode": mode } }),
     )
 }
@@ -222,11 +234,11 @@ pub fn list_files(root: String) -> Vec<String> {
     out
 }
 
-/// Kill the running session, if any.
+/// Kill the running session of `project`, if any.
 #[tauri::command]
-pub fn stop_session(state: State<'_, ClaudeState>) -> Result<(), String> {
-    let mut slot = state.running.lock().map_err(|e| e.to_string())?;
-    *slot = None;
+pub fn stop_session(state: State<'_, ClaudeState>, project: String) -> Result<(), String> {
+    let mut map = state.running.lock().map_err(|e| e.to_string())?;
+    map.remove(&project);
     Ok(())
 }
 

@@ -22,7 +22,8 @@ export type Item =
     }
   | { kind: "notice"; key: string; text: string; tone: "info" | "error" };
 
-export type Status = "idle" | "starting" | "ready" | "busy" | "exited";
+/** "asleep": the process was stopped to save memory; the session can be resumed. */
+export type Status = "idle" | "starting" | "ready" | "busy" | "exited" | "asleep";
 
 /** A permission rule change the CLI suggests, e.g. "allow `git status` in this project". */
 export type PermissionSuggestion = Record<string, any> & { type: string };
@@ -73,6 +74,7 @@ const initial: ClaudeState = {
 type Action =
   | { type: "starting"; gen: number }
   | { type: "spawned"; gen: number }
+  | { type: "asleep"; gen: number }
   | { type: "events"; events: { gen: number; data: any }[] }
   | { type: "exit"; gen: number }
   | { type: "user"; text: string }
@@ -309,6 +311,8 @@ function reducer(s: ClaudeState, a: Action): ClaudeState {
   switch (a.type) {
     case "starting":
       return { ...initial, status: "starting", gen: a.gen };
+    case "asleep":
+      return { ...s, status: "asleep", gen: a.gen, pending: [], msgId: null };
     case "history":
       return a.gen === s.gen ? { ...s, items: a.items, sessionId: a.sessionId } : s;
     case "spawned":
@@ -355,8 +359,8 @@ function reducer(s: ClaudeState, a: Action): ClaudeState {
   }
 }
 
-/** Owns one Claude Code session and turns its stream-json events into chat items. */
-export function useClaude() {
+/** Owns the Claude Code session of one project and turns its stream-json events into chat items. */
+export function useClaude(project: string) {
   const [state, dispatch] = useReducer(reducer, initial);
   const queue = useRef<{ gen: number; data: any }[]>([]);
   const frame = useRef<number | null>(null);
@@ -371,11 +375,13 @@ export function useClaude() {
       queue.current = [];
       if (events.length) dispatch({ type: "events", events });
     };
-    const unEvent = listen<{ gen: number; data: any }>("claude://event", (e) => {
+    const unEvent = listen<{ project: string; gen: number; data: any }>("claude://event", (e) => {
+      if (e.payload.project !== project) return;
       const d = e.payload.data;
       if (d?.type === "control_request" && d.request?.subtype !== "can_use_tool" && e.payload.gen === genRef.current) {
         // Never leave the CLI waiting on a request we can't handle.
         invoke("control_response", {
+          project,
           requestId: d.request_id,
           error: `Claude Terminal does not support "${d.request?.subtype}" yet`,
         }).catch(() => {});
@@ -383,7 +389,8 @@ export function useClaude() {
       queue.current.push(e.payload);
       if (frame.current === null) frame.current = requestAnimationFrame(flush);
     });
-    const unExit = listen<{ gen: number }>("claude://exit", (e) => {
+    const unExit = listen<{ project: string; gen: number }>("claude://exit", (e) => {
+      if (e.payload.project !== project) return;
       flush();
       dispatch({ type: "exit", gen: e.payload.gen });
     });
@@ -392,7 +399,7 @@ export function useClaude() {
       unExit.then((f) => f());
       if (frame.current !== null) cancelAnimationFrame(frame.current);
     };
-  }, []);
+  }, [project]);
 
   const start = useCallback(async (cwd: string, opts: { model?: string; resume?: string; mode?: PermissionMode } = {}) => {
     const gen = ++genRef.current;
@@ -406,37 +413,43 @@ export function useClaude() {
       }
     }
     try {
-      await invoke("start_session", { sessionGen: gen, cwd, model: opts.model, resume: opts.resume, permissionMode: opts.mode });
+      await invoke("start_session", { project, sessionGen: gen, cwd, model: opts.model, resume: opts.resume, permissionMode: opts.mode });
       dispatch({ type: "spawned", gen });
     } catch (e) {
       dispatch({ type: "notice", text: String(e), tone: "error" });
     }
-  }, []);
+  }, [project]);
+
+  /** Stop the process but keep the chat. The session can be resumed later. */
+  const sleep = useCallback(async () => {
+    dispatch({ type: "asleep", gen: ++genRef.current });
+    await invoke("stop_session", { project }).catch(() => {});
+  }, [project]);
 
   const send = useCallback(async (text: string) => {
     dispatch({ type: "user", text });
     try {
-      await invoke("send_message", { text });
+      await invoke("send_message", { project, text });
     } catch (e) {
       dispatch({ type: "notice", text: String(e), tone: "error" });
     }
-  }, []);
+  }, [project]);
 
   const interrupt = useCallback(async () => {
     try {
-      await invoke("interrupt");
+      await invoke("interrupt", { project });
     } catch (e) {
       dispatch({ type: "notice", text: String(e), tone: "error" });
     }
-  }, []);
+  }, [project]);
 
   const setMode = useCallback(async (mode: PermissionMode) => {
     try {
-      await invoke("set_permission_mode", { mode });
+      await invoke("set_permission_mode", { project, mode });
     } catch (e) {
       dispatch({ type: "notice", text: String(e), tone: "error" });
     }
-  }, []);
+  }, [project]);
 
   /** Answer a permission prompt. "Always" applies the CLI's own suggested rules. */
   const respond = useCallback(async (req: PermissionRequest, decision: PermissionDecision) => {
@@ -458,11 +471,11 @@ export function useClaude() {
           }
         : { behavior: "deny", message: decision.message?.trim() || "The user denied this. Ask how they want to proceed." };
     try {
-      await invoke("control_response", { requestId: req.requestId, response });
+      await invoke("control_response", { project, requestId: req.requestId, response });
     } catch (e) {
       dispatch({ type: "notice", text: String(e), tone: "error" });
     }
-  }, []);
+  }, [project]);
 
-  return { state, start, send, interrupt, respond, setMode };
+  return { state, start, sleep, send, interrupt, respond, setMode };
 }

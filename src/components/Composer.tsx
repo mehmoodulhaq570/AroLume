@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { PermissionMode, Status } from "../claude/useClaude";
 import { Chip } from "./Chip";
@@ -63,6 +63,7 @@ export function prettyModel(id: string): string {
 const fmtTokens = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 
 export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, cwd, contextTokens, onSend, onStop }: Props) {
+  const uid = useId();
   const [text, setText] = useState("");
   const [caret, setCaret] = useState(0);
   const [index, setIndex] = useState(0);
@@ -138,15 +139,15 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
             ))}
           </ul>
         ) : null}
-        <label className="sr" htmlFor="prompt">Message Claude</label>
+        <label className="sr" htmlFor={uid}>Message Claude</label>
         <textarea
-          id="prompt"
+          id={uid}
+          className="prompt"
           ref={ref}
           rows={2}
           value={text}
-          autoFocus
-          placeholder={status === "exited" ? "Session ended. Start a new session." : "Ask Claude…  (Enter to send, Shift+Enter for a new line)"}
-          disabled={status === "exited" || status === "idle"}
+          placeholder={status === "exited" ? "Session ended. Start a new session." : status === "asleep" ? "Waking up…" : "Ask Claude…  (Enter to send, Shift+Enter for a new line)"}
+          disabled={status === "exited" || status === "idle" || status === "asleep"}
           onChange={(e) => {
             setText(e.target.value);
             setCaret(e.target.selectionStart);

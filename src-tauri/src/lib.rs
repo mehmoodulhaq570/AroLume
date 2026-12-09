@@ -1,5 +1,6 @@
 mod claude;
 mod gitinfo;
+mod memory;
 mod pty;
 mod sessions;
 
@@ -20,6 +21,7 @@ pub fn run() {
             claude::set_permission_mode,
             claude::list_files,
             gitinfo::git_info,
+            memory::memory_mb,
             gitinfo::git_changes,
             sessions::list_sessions,
             sessions::load_session,

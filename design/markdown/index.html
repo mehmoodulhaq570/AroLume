@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>File viewer mockup v2</title>
+<style>
+:root{--bg:#16171a;--rail:#121316;--side:#1b1c20;--panel:#1f2126;--raised:#22242a;--hover:#2a2d35;--border:#2e3138;--text:#e6e7ea;--muted:#9a9ea8;--faint:#8b909a;--accent:#6aa5ff;--on-accent:#0f1115;--ok:#4cc38a;--err:#ff8a8a;--warn:#e5b567;
+--font:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:#0e0f11;color:var(--text);font:13px/1.5 var(--font);padding:32px}
+h1{font-size:18px;margin:0 0 4px}p.sub{color:var(--muted);margin:0 0 28px;max-width:900px}
+h2.b{font-size:14px;margin:36px 0 4px}p.note{color:var(--muted);margin:0 0 12px;max-width:900px}
+ul.k{color:var(--muted);max-width:900px;margin:8px 0 0;padding-left:18px}
+.f{font-family:var(--mono);font-size:12px}.sp{flex:1}
+.win{width:1180px;height:660px;background:var(--bg);border:1px solid var(--border);border-radius:10px;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.shell{flex:1;display:flex;min-height:0}
+.rail{width:56px;background:var(--rail);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0}
+.logo{width:34px;height:34px;border-radius:9px;background:var(--panel);border:1px solid var(--border);color:var(--accent);display:flex;align-items:center;justify-content:center;font:700 13px var(--mono)}
+.proj{width:38px;height:38px;border-radius:10px;background:var(--raised);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;position:relative}
+.proj.on::before{content:"";position:absolute;left:-10px;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--accent)}
+.proj .dot{position:absolute;right:-3px;bottom:-3px;width:9px;height:9px;border-radius:50%;background:var(--ok);border:2px solid var(--rail)}
+.proj .dot.z{background:transparent;border:2px solid var(--muted)}
+.proj.add{border-style:dashed;background:transparent;color:var(--muted);font-weight:400;font-size:18px}
+.rail .hint{margin-top:auto;font-size:10px;color:var(--faint);text-align:center;line-height:1.3}
+.side{width:256px;background:var(--side);border-right:1px solid var(--border);padding:12px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
+.side .pn{font-weight:600;font-size:14px}.side .pp{font:11px var(--mono);color:var(--faint);margin-bottom:8px;white-space:nowrap}
+.newbtn{background:var(--accent);color:var(--on-accent);border-radius:7px;text-align:center;padding:6px;font-weight:600;margin-bottom:8px}
+.sess{padding:5px 8px;border-radius:7px;display:flex;gap:8px;white-space:nowrap;overflow:hidden}
+.sess.act{background:var(--raised)}.sess .t{flex:1;overflow:hidden;text-overflow:ellipsis}.sess .a{color:var(--faint);font-size:11.5px}
+.lab{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:12px 0 4px;padding:0 8px;display:flex}
+.file{padding:3px 8px;border-radius:6px;font:12px var(--mono);display:flex;gap:6px;align-items:center;white-space:nowrap}
+.file.cur{background:var(--raised)}.file .d{color:var(--faint)}.file .m{margin-left:auto;font-weight:700}
+.more{padding:3px 8px;color:var(--faint);font-size:11.5px}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.tbar{height:40px;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 14px;color:var(--muted);flex:none}
+.pill{border:1px solid var(--border);background:var(--raised);border-radius:8px;padding:3px 14px;color:var(--text);font-size:12.5px}
+.pill span{font-family:var(--mono);color:var(--muted);margin-left:8px}
+.tb{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+kbd{font:11px var(--mono);padding:1px 5px;border:1px solid var(--border);border-radius:4px;color:var(--muted)}
+.status{height:26px;border-top:1px solid #2a2c32;background:#101114;display:flex;gap:16px;align-items:center;padding:0 14px;font-size:11.5px;color:var(--muted)}
+.vbar{padding:7px 16px;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:center;background:var(--side);flex:none}
+.btn{background:var(--raised);border:1px solid var(--border);border-radius:6px;padding:2px 10px;color:var(--text);font-size:12px;display:inline-flex;gap:6px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.seg span{padding:2px 12px;color:var(--muted);font-size:12px}.seg .on{background:var(--hover);color:var(--text)}
+.reload{background:rgba(229,181,103,.12);border-bottom:1px solid rgba(229,181,103,.4);color:var(--warn);padding:5px 16px;display:flex;gap:10px;align-items:center;flex:none;font-size:12px}
+.row{flex:1;display:flex;min-height:0}
+.doc{flex:1;overflow:hidden;padding:20px 44px;position:relative}
+.doc h1{font-size:24px;margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.doc h2{font-size:18px;margin:18px 0 8px}.doc p,.doc li{max-width:700px;color:#d4d6db;margin:4px 0}
+.doc code{font-family:var(--mono);background:var(--raised);padding:1px 5px;border-radius:4px;font-size:12px}
+.doc table{border-collapse:collapse;margin:10px 0;font-size:12.5px}.doc th,.doc td{border:1px solid var(--border);padding:4px 12px;text-align:left}.doc th{background:var(--panel)}
+.sel{background:rgba(106,165,255,.3);border-radius:2px}
+.pop{position:absolute;background:var(--panel);border:1px solid var(--accent);border-radius:8px;padding:4px;display:flex;gap:4px;box-shadow:0 6px 20px rgba(0,0,0,.5);font-size:12px}
+.pop span{padding:3px 10px;border-radius:5px}.pop .go{background:var(--accent);color:var(--on-accent);font-weight:600}
+.chart{border:1px solid var(--border);border-radius:8px;background:var(--panel);padding:10px 12px;margin:10px 0;max-width:700px}
+.chart .cap{display:flex;gap:10px;font-size:11px;color:var(--faint);margin-bottom:8px}
+.flow{display:flex;align-items:center}
+.box{flex:1;border:1px solid #3a3d46;border-radius:6px;background:var(--raised);padding:6px 2px;text-align:center;font-size:11.5px}
+.arr{width:30px;text-align:center;color:var(--muted);line-height:1}.arr i{display:block;font-style:normal;font-size:9px;color:var(--faint)}
+.dia{border-color:var(--warn);color:var(--warn)}
+.outline{width:180px;border-left:1px solid var(--border);padding:14px;font-size:12px;color:var(--muted)}
+.outline .t{font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+.outline div{padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.outline .cur{color:var(--accent)}.outline .l2{padding-left:12px}
+.find{position:absolute;top:10px;right:16px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:5px 8px;display:flex;gap:8px;align-items:center;font-size:12px;box-shadow:0 4px 16px rgba(0,0,0,.4)}
+.find .in{border:1px solid var(--accent);border-radius:4px;padding:1px 8px;min-width:140px;font-family:var(--mono)}
+mark{background:rgba(229,181,103,.35);color:inherit;border-radius:2px}mark.cur{background:rgba(229,181,103,.8);color:#111}
+.code{font-family:var(--mono);font-size:12px;flex:1;overflow:hidden;padding:6px 0;position:relative}
+.code div{display:flex}.code i{width:44px;text-align:right;padding-right:12px;color:#5d616b;font-style:normal;flex:none}
+.code span{white-space:pre}.h{color:var(--accent)}.c{color:var(--faint)}
+.code .a{background:rgba(76,195,138,.13)}.code .a span::before{content:"+ ";color:var(--ok)}
+.code .d{background:rgba(255,138,138,.13)}.code .d span::before{content:"- ";color:var(--err)}
+.code .n span::before{content:"  "}.code .hh{background:var(--panel);color:var(--faint)}
+.kw{color:#c792ea}.st{color:#a5d6a7}
+.comp{margin:0 16px 12px;border:1px solid var(--border);border-radius:12px;background:var(--panel);padding:8px 14px;color:var(--faint);flex:none}
+.comp .ctx{display:inline-flex;gap:6px;align-items:center;background:var(--raised);border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:0 8px;font:11.5px var(--mono);margin-bottom:6px}
+.chip{display:inline-block;margin:6px 8px 0 0;background:var(--raised);border-radius:14px;padding:1px 12px;color:var(--text);font-size:12px}
+.qo{position:absolute;top:70px;left:50%;transform:translateX(-50%);width:560px;background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:0 14px 40px rgba(0,0,0,.6);overflow:hidden;z-index:5}
+.qo .in{padding:10px 14px;border-bottom:1px solid var(--border);font-family:var(--mono)}
+.qo .it{padding:5px 14px;display:flex;gap:10px;font:12.5px var(--mono)}.qo .it.on{background:var(--hover)}.qo .it .d{color:var(--faint)}
+.qo .ft{padding:6px 14px;border-top:1px solid var(--border);color:var(--faint);font-size:11.5px;display:flex;gap:14px}
+.veil{position:absolute;inset:0;background:rgba(0,0,0,.35);z-index:4}
+.chat{flex:1;padding:18px 40px;display:flex;flex-direction:column;gap:10px}
+.tool{font-family:var(--mono);font-size:12px;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:4px 10px;background:var(--panel);display:flex;gap:8px;align-items:center}
+.tool b{color:var(--text);font-weight:500}
+.add{color:var(--ok);font-family:var(--mono)}.del{color:var(--err);font-family:var(--mono)}
+.bdg{background:var(--warn);color:#111;border-radius:9px;padding:0 6px;font-size:10.5px;font-weight:700}.wk{color:var(--ok);font-size:11px}
+.perm{border:1px solid var(--warn);border-radius:8px;background:var(--panel);padding:10px 12px}.perm .btns{display:flex;gap:8px;margin-top:8px}
+.step{display:flex;gap:10px;align-items:center;margin:26px 0 6px}.step b{background:var(--accent);color:var(--on-accent);border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+.chg{background:var(--accent);color:var(--on-accent);border-radius:9px;padding:0 6px;font-size:11px;font-weight:700}
+</style></head><body>
+<h1>File viewer, version 2 (read-only)</h1>
+<p class="sub">Drawn on the layout of the running app. Changes from version 1, after the engineering review: the composer stays under the file; select text to ask Claude about it; a "file changed on disk" bar; Ctrl+P quick open; one shell with Rendered, Source and Diff modes; no per-chat file chip.</p>
+
+<h2 class="b">1. Rendered view, composer kept, ask about a selection</h2>
+<p class="note">The file replaces the message list, but the composer stays. Select text and a small popup offers "Ask Claude". It attaches the file and line range to the composer, like <span class="f">@file</span> does today. A bar warns when Claude edits the open file.</p>
+<div class="win" id="b1"></div>
+<ul class="k">
+<li>The chart fits the page width. Wide charts scroll sideways and open larger on click. Text size is not fixed.</li>
+<li>Links and images resolve only inside the project folder. Raw HTML and scripts in the markdown are not run. External links open in the browser.</li>
+<li>Reload keeps your scroll position. Nothing reloads by itself while you are reading.</li>
+</ul>
+
+<h2 class="b">2. Ctrl+P quick open</h2>
+<p class="note">Fuzzy search over all project files, not only markdown. The sidebar Files group shrinks to recent and changed files, so it stays short in big repos.</p>
+<div class="win" id="b2"></div>
+
+<h2 class="b">3. Same shell, other modes: Source, Diff, and a code file</h2>
+<p class="note">One file view with a mode switch. Diff compares with git HEAD, so the Changes panel opens files here too. A <span class="f">.ts</span> file opens in the same shell, without the Rendered mode.</p>
+<div class="win" id="b3a" style="height:430px"></div>
+<div style="height:16px"></div>
+<div class="win" id="b3b" style="height:430px"></div>
+
+<h2 class="b">4. Many chats: simple rules, no extra chip</h2>
+<p class="note">A file belongs to the project, not to a chat. You are always looking at either a chat or a file. Chats keep running behind the file, and their status stays visible in the sidebar.</p>
+<div class="step"><b>1</b><span>Reading <span class="f">CHANGELOG.md</span>. "Fix reload exit" is working, "Update README" has 2 permissions waiting.</span></div>
+<div class="win" id="b4a" style="height:500px"></div>
+<div class="step"><b>2</b><span>You press Esc or click a chat. The file closes and that chat shows. Reopen a file with Ctrl+P, or Alt+← for the last file.</span></div>
+<div class="win" id="b4b" style="height:500px"></div>
+<ul class="k">
+<li>Esc closes the file and returns to the chat you came from.</li>
+<li>Waiting permissions show as an amber number on the chat row, even while a file is open.</li>
+<li>Starting a new session closes the file.</li>
+</ul>
+
+<script>
+const shell = (o, main, overlay='') => `
+<div class="shell">
+  <div class="rail"><div class="logo">&gt;_</div><div class="proj on">PR<span class="dot"></span></div><div class="proj">CT<span class="dot z"></span></div><div class="proj add">+</div><div class="hint">Ctrl+1<br>to 9</div></div>
+  <div class="side">
+    <div class="pn">claude-terminal</div><div class="pp">D:\\Projects\\claude-terminal</div>
+    <div class="newbtn">+ New session</div>
+    ${o.sess || `<div class="sess act"><span style="color:var(--accent)">●</span><span class="t">Add changes panel</span><span class="a">3m</span></div>
+    <div class="sess"><span class="t" style="margin-left:18px">Fix reload exit message</span><span class="a">1h</span></div>`}
+    <div class="lab">Recent and changed</div>
+    ${o.files.map(f => `<div class="file ${f.cur ? 'cur' : ''}">${f.n}${f.d ? `<span class="d">${f.d}</span>` : ''}${f.m ? `<span class="m" style="color:${f.m==='M'?'var(--warn)':'var(--ok)'}">${f.m}</span>` : ''}</div>`).join('')}
+    <div class="more">Ctrl+P to find any file</div>
+  </div>
+  <div class="main">
+    <div class="tbar"><span class="sp"></span><span class="pill">▭ <b>claude-terminal</b><span>D:\\…\\claude-terminal</span> ⌄</span><span class="sp"></span><span class="tb" style="margin-right:12px">⎇ Changes <span class="chg">7</span></span><span class="tb">▭ Terminal <kbd>Ctrl+\`</kbd></span></div>
+    ${main}
+  </div>
+</div>
+<div class="status"><span>⎇ main · 7 changed</span><span class="sp"></span><span>12k / 200k tokens</span><span>Sonnet 5.5</span></div>${overlay}`;
+
+const files = (cur) => [
+  {n:'CHANGELOG.md', cur: cur==='CHANGELOG.md', m:'M'}, {n:'App.tsx', d:' src', cur: cur==='App.tsx', m:'M'},
+  {n:'session.md', d:' .claude', m:'M'}, {n:'setup.md', d:' docs', m:'A'}, {n:'README.md'}];
+
+const bar = (mode, name='CHANGELOG.md', modes=['Rendered','Source','Diff'], back='← Chat') =>
+  `<div class="vbar"><span class="btn">${back} <kbd>Esc</kbd></span><span class="f">${name}</span><span class="sp"></span><span class="seg">${modes.map(m=>`<span class="${m===mode?'on':''}">${m}</span>`).join('')}</span><span class="btn">⌕ <kbd>Ctrl+F</kbd></span><span class="btn">Copy path</span><span class="btn">Open in editor ↗</span></div>`;
+
+const composer = (ctx) => `<div class="comp">${ctx ? `<div><span class="ctx">▤ CHANGELOG.md:7 ✕</span></div>` : ''}Ask Claude…${ctx ? '' : ' (about this file, or anything)'}<br><span class="chip">✦ Default model ⌄</span><span class="chip">⛨ Ask before edits ⌄</span></div>`;
+
+const chart = `<div class="chart"><div class="cap"><span>flowchart LR</span><span>fit to width · click to enlarge</span><span class="sp"></span><span>⧉ Copy source</span></div>
+  <div class="flow"><div class="box">You send</div><div class="arr">→</div><div class="box">Claude edits</div><div class="arr">→</div><div class="box dia">Allowed?</div><div class="arr">→<i>yes</i></div><div class="box">Diff shown</div><div class="arr">→</div><div class="box">Changes list</div></div></div>`;
+
+const rendered = (popup, ctx, reload, back) => `${bar('Rendered','CHANGELOG.md',undefined,back)}
+${reload ? `<div class="reload">⟳ Claude edited this file just now. <b>Reload</b> <span style="color:var(--faint)">(keeps your place)</span></div>` : ''}
+<div class="row"><div class="doc">
+  <h1>Changelog</h1><p>All user-visible changes. Newest first.</p>
+  <h2>[Unreleased]</h2>
+  <ul><li><span class="${popup?'sel':''}">Changes panel: a title bar button opens a list of files that differ from git HEAD.</span></li><li>Files Claude edited in the chat get a <code>Claude</code> tag.</li></ul>
+  ${popup ? `<div class="pop" style="left:150px;top:132px"><span class="go">Ask Claude</span><span>Copy</span><span>Quote in chat</span></div>` : ''}
+  <h2>How a turn is processed</h2>${chart}
+  <h2>Versions</h2>
+  <table><tr><th>Version</th><th>Date</th><th>Notes</th></tr><tr><td>0.1.0</td><td>2026-12-01</td><td>First build</td></tr></table>
+</div>
+<div class="outline"><div class="t">On this page</div><div>Changelog</div><div class="cur l2">[Unreleased]</div><div class="l2">How a turn is processed</div><div class="l2">Versions</div></div></div>
+${composer(ctx)}`;
+
+const line=(c,n,t)=>`<div class="${c}"><i>${n}</i><span>${t}</span></div>`;
+const col = (inner) => `<div style="display:flex;flex-direction:column;flex:1;min-height:0">${inner}</div>`;
+const source = `${bar('Source')}<div class="row"><div class="code">
+ ${line('n',1,'<span class="h"># Changelog</span>')}${line('n',2,'')}${line('n',3,'<span class="c">All user-visible changes. Newest first.</span>')}${line('n',4,'')}
+ ${line('n',5,'<span class="h">## [Unreleased]</span>')}${line('n',6,'')}
+ ${line('n',7,'- Changes panel: a title bar button opens a list of files that differ from git HEAD.')}
+ ${line('n',8,'- Files Claude edited in the chat get a "<mark class="cur">Claude</mark>" tag.')}
+ ${line('n',9,'')}${line('n',10,'<span class="h">### Fixed</span>')}
+ ${line('n',11,'- After a page reload in dev, the old exit was shown as "<mark>Claude</mark> stopped".')}
+ <div class="find"><span class="in">Claude</span><span style="color:var(--faint)">1 of 2</span><span>↑</span><span>↓</span><span>✕</span></div>
+</div></div>`;
+const diff = `${bar('Diff','src/App.tsx',['Source','Diff'])}<div class="row"><div class="code">
+ ${line('hh','','@@ -41,6 +41,9 @@ export default function App()')}
+ ${line('n',41,'  <span class="kw">const</span> [cwd, setCwd] = <span class="kw">useState</span>(<span class="st">""</span>);')}
+ ${line('n',42,'  <span class="kw">const</span> [mode, setMode] = <span class="kw">useState</span>(<span class="st">"default"</span>);')}
+ ${line('d',43,'  <span class="kw">const</span> [branch, setBranch] = <span class="kw">useState</span>(<span class="st">""</span>);')}
+ ${line('a',43,'  <span class="kw">const</span> [git, setGit] = <span class="kw">useState</span>&lt;GitInfo | <span class="kw">null</span>&gt;(<span class="kw">null</span>);')}
+ ${line('a',44,'  <span class="kw">const</span> [showChanges, setShowChanges] = <span class="kw">useState</span>(<span class="kw">false</span>);')}
+ ${line('n',45,'')}${line('n',46,'  <span class="kw">return</span> (')}
+</div></div><div class="vbar" style="border-top:1px solid var(--border);border-bottom:0"><span class="btn">↑ Prev</span><span class="btn">↓ Next</span><span class="add">+2</span><span class="del">−1</span><span class="c">vs git HEAD</span></div>`;
+
+const chatB = `<div class="chat"><div class="tool">Read <b>src/App.tsx</b></div>
+ <div class="tool">Edit <b>src/App.tsx</b> <span class="add">+3</span> <span class="del">−1</span></div>
+ <div class="perm">Claude wants to run <span class="f">npm test</span><div class="btns"><span class="btn">Allow once</span><span class="btn">Always allow</span><span class="btn">Deny</span></div></div></div>${composer(false)}`;
+
+const quick = `<div class="veil"></div><div class="qo"><div class="in">chan<span style="color:var(--accent)">|</span></div>
+ <div class="it on"><span>CHANGELOG.md</span><span class="sp"></span><span class="d">M</span></div>
+ <div class="it"><span>ChangesPanel.tsx</span><span class="d">src/components</span></div>
+ <div class="it"><span>index.html</span><span class="d">design/changes</span></div>
+ <div class="it"><span>git_changes</span><span class="d">gitinfo.rs:46 (symbol)</span></div>
+ <div class="ft"><span>↑↓ move</span><span>Enter open</span><span>Alt+Enter open as Source</span><span>Esc close</span></div></div>`;
+
+const sessMany = (act) => `<div class="sess ${act==='A'?'act':''}"><span style="color:${act==='A'?'var(--accent)':'transparent'}">●</span><span class="t">Add changes panel</span><span class="a">3m</span></div>
+ <div class="sess ${act==='B'?'act':''}"><span style="color:${act==='B'?'var(--accent)':'transparent'}">●</span><span class="t">Fix reload exit</span><span class="wk">● working</span></div>
+ <div class="sess"><span style="color:transparent">●</span><span class="t">Update README</span><span class="bdg">2</span></div>`;
+
+const $ = (id, h) => document.getElementById(id).innerHTML = h;
+$('b1', shell({files: files('CHANGELOG.md')}, col(rendered(true, true, true))));
+$('b2', shell({files: files('CHANGELOG.md')}, col(rendered(false, false, false)), quick));
+$('b3a', shell({files: files('CHANGELOG.md')}, col(source)));
+$('b3b', shell({files: files('App.tsx')}, col(diff)));
+$('b4a', shell({sess: sessMany('A'), files: files('CHANGELOG.md')}, col(rendered(false, false, false, '← Back to chat'))));
+$('b4b', shell({sess: sessMany('B'), files: files('')}, chatB));
+</script>
+</body></html>

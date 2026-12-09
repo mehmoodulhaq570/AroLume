@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 ### Added
+- Several projects at once. A rail on the left lists the open folders, each with its own Claude session, chat, terminals and changes. Switch with a click or Ctrl+1 to 9. Add a folder with the + button; close one with the × on hover. Open projects are remembered.
+- Dots on the rail show whether a project is ready, working or asleep. An amber badge counts permission questions waiting in a project you are not looking at.
+- A banner on top says when another project waits for permission, with a Switch button.
+- Projects in the background stop their Claude process after 10 idle minutes and wake, resuming the old session, when you open them. Projects restored at start begin asleep.
+- Opening a folder that is already open shows a warning, because two sessions in one folder can overwrite each other's edits.
+- Status bar shows how many projects are working, need you or are asleep, and the memory used by the app and its processes.
 - Changes panel: a title bar button opens a list of files that differ from git HEAD (staged and unstaged, +/- counts). Files Claude edited in the chat get a "Claude" tag.
 
 ### Fixed

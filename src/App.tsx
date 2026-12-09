@@ -1,318 +1,249 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
-import { useClaude, type PermissionDecision, type PermissionMode, type PermissionRequest } from "./claude/useClaude";
-import { Chat } from "./components/Chat";
-import { Composer, prettyModel } from "./components/Composer";
-import { TerminalPanel } from "./components/TerminalPanel";
-import { ChangesPanel, type Change } from "./components/ChangesPanel";
-import { relPath } from "./components/DiffView";
+import { ProjectView, folderName } from "./ProjectView";
+import type { Overview, Project, ProjectSummary } from "./projects";
 
-const FOLDER_KEY = "lastFolder";
+const PROJECTS_KEY = "projects";
+const ACTIVE_KEY = "activeProject";
+const OLD_FOLDER_KEY = "lastFolder";
 
-function loadFolder(): string | null {
+let idSeq = 0;
+const newId = () => `p${Date.now().toString(36)}${(idSeq++).toString(36)}`;
+
+function loadProjects(): Project[] {
   try {
-    return localStorage.getItem(FOLDER_KEY);
+    const raw = localStorage.getItem(PROJECTS_KEY);
+    if (raw) {
+      const list = JSON.parse(raw) as Project[];
+      if (Array.isArray(list)) return list.filter((p) => p && typeof p.id === "string" && typeof p.folder === "string");
+    }
+    // Before several projects existed, only the last folder was kept.
+    const old = localStorage.getItem(OLD_FOLDER_KEY);
+    if (old) return [{ id: newId(), folder: old }];
   } catch {
-    return null;
+    /* start empty */
   }
+  return [];
 }
 
-function saveFolder(f: string) {
+function save(key: string, value: string) {
   try {
-    localStorage.setItem(FOLDER_KEY, f);
+    localStorage.setItem(key, value);
   } catch {
     /* not critical */
   }
 }
 
-function shortAgo(secs: number): string {
-  const m = Math.max(0, Math.round((Date.now() / 1000 - secs) / 60));
-  if (m < 1) return "now";
-  if (m < 60) return `${m}m`;
-  if (m < 60 * 24) return `${Math.round(m / 60)}h`;
-  return new Date(secs * 1000).toLocaleDateString("en", { month: "short", day: "numeric" });
+/** "claude-terminal" -> "CT", "api" -> "AP" */
+function initials(folder: string): string {
+  const words = folderName(folder).split(/[^A-Za-z0-9]+/).filter(Boolean);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  return (words[0] ?? "?").slice(0, 2).toUpperCase();
 }
 
-const isToday = (secs: number) => new Date(secs * 1000).toDateString() === new Date().toDateString();
-
-const folderName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
-
-// Parent folders only, shortened in the middle: D:\Projects\...\foo\bar -> D:\Projects\…\foo
-function shortPath(p: string): string {
-  const parts = p.split(/[\\/]/).filter(Boolean);
-  const parent = parts.slice(0, -1);
-  if (parent.length <= 2) return parent.join("\\");
-  return `${parent[0]}\\…\\${parent[parent.length - 1]}`;
+function statusText(s: ProjectSummary | undefined): string {
+  if (!s) return "Starting";
+  if (s.pending > 0) return "Waiting for permission";
+  switch (s.status) {
+    case "busy":
+      return "Working";
+    case "starting":
+      return "Starting";
+    case "ready":
+      return "Ready";
+    case "asleep":
+      return "Asleep (wakes when you open it)";
+    case "exited":
+      return "Stopped";
+    default:
+      return "Idle";
+  }
 }
+
+const sameSummary = (a: ProjectSummary | undefined, b: ProjectSummary) =>
+  !!a && a.status === b.status && a.pending === b.pending && a.pendingText === b.pendingText && a.model === b.model && a.tokens === b.tokens;
 
 export default function App() {
-  const { state, start: startRaw, send, interrupt, respond: respondRaw, setMode: setModeLive } = useClaude();
-  const [modelPick, setModelPick] = useState("");
-  const [mode, setMode] = useState<PermissionMode>("default");
-  // Refs keep `start` stable, so changing the mode never restarts the session by itself.
-  const picks = useRef({ model: "", mode: "default" as PermissionMode });
-  picks.current = { model: modelPick, mode };
-  const start = useCallback(
-    (cwd: string) => startRaw(cwd, { model: picks.current.model || undefined, mode: picks.current.mode }),
-    [startRaw],
-  );
-  const [folder, setFolder] = useState<string | null>(loadFolder);
-  const [termOpen, setTermOpen] = useState(false);
-  const [termCount, setTermCount] = useState(0);
-  const [changesOpen, setChangesOpen] = useState(false);
-  const [changes, setChanges] = useState<Change[]>([]);
-  const [git, setGit] = useState<{ branch: string; changed: number } | null>(null);
+  const [projects, setProjects] = useState<Project[]>(loadProjects);
+  const [activeId, setActiveId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(ACTIVE_KEY);
+    } catch {
+      return null;
+    }
+  });
+  const [summaries, setSummaries] = useState<Record<string, ProjectSummary>>({});
+  const [warning, setWarning] = useState<string | null>(null);
+  const [memoryMb, setMemoryMb] = useState<number | null>(null);
+  const projectsRef = useRef(projects);
+  projectsRef.current = projects;
 
-  // Ctrl+` shows or hides the terminal, even while a terminal has focus.
+  // Show the first project when none (or a removed one) is selected.
+  const active = projects.find((p) => p.id === activeId) ?? projects[0] ?? null;
+
+  useEffect(() => {
+    save(PROJECTS_KEY, JSON.stringify(projects));
+  }, [projects]);
+  useEffect(() => {
+    if (active) save(ACTIVE_KEY, active.id);
+  }, [active]);
+
+  const addProject = useCallback((folder: string, opts: { allowDuplicate: boolean }) => {
+    const list = projectsRef.current;
+    const existing = list.find((p) => p.folder.toLowerCase() === folder.toLowerCase());
+    if (existing && !opts.allowDuplicate) {
+      setActiveId(existing.id);
+      return;
+    }
+    if (existing) {
+      setWarning(`${folderName(folder)} is already open. Two sessions in one folder can overwrite each other's edits.`);
+    }
+    const p = { id: newId(), folder };
+    setProjects((l) => [...l, p]);
+    setActiveId(p.id);
+  }, []);
+
+  // A folder given on the command line is opened as a project (or switched to).
+  useEffect(() => {
+    invoke<string | null>("initial_folder").then((f) => {
+      if (f) addProject(f, { allowDuplicate: false });
+    });
+  }, [addProject]);
+
+  const pickProject = useCallback(async () => {
+    const picked = await open({ directory: true, multiple: false, defaultPath: active?.folder });
+    if (typeof picked === "string") addProject(picked, { allowDuplicate: true });
+  }, [active, addProject]);
+
+  const closeProject = useCallback((id: string) => {
+    invoke("stop_session", { project: id }).catch(() => {});
+    setProjects((l) => l.filter((p) => p.id !== id));
+    setSummaries((s) => {
+      const { [id]: _gone, ...rest } = s;
+      return rest;
+    });
+  }, []);
+
+  const changeFolder = useCallback((id: string, folder: string) => {
+    setProjects((l) => l.map((p) => (p.id === id ? { ...p, folder } : p)));
+  }, []);
+
+  const onSummary = useCallback((id: string, s: ProjectSummary) => {
+    setSummaries((all) => (sameSummary(all[id], s) ? all : { ...all, [id]: s }));
+  }, []);
+
+  // Ctrl+1 to 9 switch project.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey && (e.key === "`" || e.code === "Backquote")) {
+      if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
+      const n = Number(e.key);
+      const target = Number.isInteger(n) && n >= 1 && n <= 9 ? projectsRef.current[n - 1] : undefined;
+      if (target) {
         e.preventDefault();
         e.stopPropagation();
-        setTermOpen((o) => !o);
+        setActiveId(target.id);
       }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
-  // A folder given on the command line wins over the last one used.
+  // Measure memory every 10 seconds while the window is shown.
   useEffect(() => {
-    invoke<string | null>("initial_folder").then((f) => {
-      if (f) {
-        saveFolder(f);
-        setFolder(f);
-      }
-    });
+    const read = () => {
+      if (!document.hidden) invoke<number>("memory_mb").then(setMemoryMb).catch(() => {});
+    };
+    read();
+    const t = setInterval(read, 10_000);
+    return () => clearInterval(t);
   }, []);
 
-  useEffect(() => {
-    if (folder) start(folder);
-  }, [folder, start]);
+  const all = Object.values(summaries);
+  const overview: Overview = {
+    working: all.filter((s) => (s.status === "busy" || s.status === "starting") && s.pending === 0).length,
+    needsYou: all.filter((s) => s.pending > 0).length,
+    asleep: all.filter((s) => s.status === "asleep").length,
+    memoryMb,
+  };
 
-  const pickFolder = useCallback(async () => {
-    const picked = await open({ directory: true, multiple: false, defaultPath: folder ?? undefined });
-    if (typeof picked === "string") {
-      saveFolder(picked);
-      if (picked === folder) start(picked);
-      else setFolder(picked);
-    }
-  }, [folder, start]);
-
-  const [past, setPast] = useState<{ id: string; title: string; modified: number }[]>([]);
-  // Refresh the list when a folder opens and after each turn, once the CLI has written the file.
-  useEffect(() => {
-    if (!folder || (state.status !== "ready" && state.status !== "exited")) return;
-    invoke<typeof past>("list_sessions", { cwd: folder }).then(setPast).catch(() => setPast([]));
-  }, [folder, state.status]);
-
-  // Branch and changed files for the status bar, refreshed after each turn.
-  useEffect(() => {
-    if (!folder || (state.status !== "ready" && state.status !== "exited")) return;
-    invoke<{ branch: string; changed: number } | null>("git_info", { cwd: folder }).then(setGit).catch(() => setGit(null));
-  }, [folder, state.status]);
-
-  const refreshChanges = useCallback(() => {
-    if (!folder) return;
-    invoke<Change[] | null>("git_changes", { cwd: folder }).then((c) => setChanges(c ?? [])).catch(() => setChanges([]));
-  }, [folder]);
-  // Refresh after each turn and whenever a file-editing tool finishes.
-  const doneEdits = state.items.filter((i) => i.kind === "tool" && i.status !== "running" && ["Edit", "Write", "MultiEdit"].includes(i.name)).length;
-  useEffect(() => {
-    if (changesOpen && git) refreshChanges();
-  }, [changesOpen, git, doneEdits, refreshChanges]);
-  useEffect(() => {
-    if (!changesOpen) return;
-    window.addEventListener("focus", refreshChanges);
-    return () => window.removeEventListener("focus", refreshChanges);
-  }, [changesOpen, refreshChanges]);
-  const touched = new Set<string>();
-  for (const i of state.items)
-    if (i.kind === "tool" && ["Edit", "Write", "MultiEdit"].includes(i.name) && typeof i.input?.file_path === "string")
-      touched.add(relPath(i.input.file_path, folder).replace(/\\/g, "/"));
-
-  const resume = useCallback(
-    (id: string) => {
-      if (folder) startRaw(folder, { model: picks.current.model || undefined, mode: picks.current.mode, resume: id });
-    },
-    [folder, startRaw],
-  );
-
-  const pickModel = useCallback(
-    (m: string) => {
-      setModelPick(m);
-      picks.current.model = m;
-      if (folder) start(folder);
-    },
-    [folder, start],
-  );
-
-  const pickMode = useCallback(
-    (m: PermissionMode) => {
-      setMode(m);
-      setModeLive(m);
-    },
-    [setModeLive],
-  );
-
-  // "Allow all edits this session" changes the mode inside the CLI; keep the picker in step.
-  const respond = useCallback(
-    (req: PermissionRequest, d: PermissionDecision) => {
-      if (d.behavior === "allow" && d.permissions) {
-        const m = d.permissions.find((x) => x.type === "setMode")?.mode;
-        if (m === "acceptEdits" || m === "plan" || m === "default") setMode(m);
-      }
-      if (d.behavior === "allow" && d.always) {
-        const m = req.suggestions.find((x) => x.type === "setMode")?.mode;
-        if (m === "acceptEdits" || m === "plan" || m === "default") setMode(m);
-      }
-      return respondRaw(req, d);
-    },
-    [respondRaw],
-  );
-
-  const newSession = useCallback(() => {
-    if (folder) start(folder);
-    else pickFolder();
-  }, [folder, start, pickFolder]);
-
-  // Esc stops the current turn.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const inTerminal = (e.target as HTMLElement | null)?.closest?.(".term-panel");
-      if (e.key === "Escape" && state.status === "busy" && !inTerminal) interrupt();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [state.status, interrupt]);
-
-  const others = past.filter((p) => p.id !== state.sessionId);
-  const firstUser = state.items.find((i) => i.kind === "user");
-  const title = firstUser && firstUser.kind === "user" ? firstUser.text : "New session";
+  // Another project is waiting for the user.
+  const waitingIndex = projects.findIndex((p) => p.id !== active?.id && (summaries[p.id]?.pending ?? 0) > 0);
+  const waiting = waitingIndex >= 0 ? projects[waitingIndex] : null;
 
   return (
     <div className="app">
-      <header className="titlebar">
-        <div className="brand">
-          <span className="brand-mark">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--on-accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="5 16 11 11 5 6" /><line x1="13" y1="18" x2="19" y2="18" /></svg>
-          </span>
-          <span>Claude Terminal</span>
+      <nav className="rail" aria-label="Projects">
+        <div className="rail-logo" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--on-accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="5 16 11 11 5 6" /><line x1="13" y1="18" x2="19" y2="18" /></svg>
         </div>
-        <div className="titlebar-center">
-          <button className="folder" onClick={pickFolder} title={folder ? `${folder}\nClick to change folder` : "Choose a folder"}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
-            {folder ? (
-              <>
-                <span className="folder-name">{folderName(folder)}</span>
-                <span className="folder-path">{shortPath(folder)}</span>
-              </>
-            ) : (
-              "Open a folder"
-            )}
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
-          </button>
-        </div>
-        <div className="titlebar-right">
-        {git ? (
-          <button className={`title-btn${changesOpen ? " on" : ""}`} onClick={() => setChangesOpen((o) => !o)} aria-pressed={changesOpen} title="Changed files">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="6" y1="3" x2="6" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" /></svg>
-            Changes
-            {git.changed ? <span className="chg-badge">{git.changed}</span> : null}
-          </button>
-        ) : null}
-        <button
-          className={`title-btn${termOpen ? " on" : ""}`}
-          onClick={() => setTermOpen((o) => !o)}
-          aria-pressed={termOpen}
-          title="Terminal (Ctrl+`)"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><polyline points="7 9 10 12 7 15" /><line x1="12" y1="15" x2="16" y2="15" /></svg>
-          Terminal
-          <kbd>Ctrl+`</kbd>
-        </button>
-        </div>
-      </header>
-
-      <div className="body">
-        <aside className="sidebar">
-          <button className="btn-new" onClick={newSession}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-            New session
-          </button>
-          {folder ? (
-            <>
-              <div className="session active">
-                <span className="sdot" aria-hidden="true" />
-                <span className="session-title">{title}</span>
-              </div>
-              {[
-                { label: "Today", rows: others.filter((p) => isToday(p.modified)) },
-                { label: "Earlier", rows: others.filter((p) => !isToday(p.modified)) },
-              ].map((g) =>
-                g.rows.length ? (
-                  <div key={g.label} className="side-group">
-                    <div className="side-label">{g.label}</div>
-                    {g.rows.map((p) => (
-                      <button key={p.id} className="session past" onClick={() => resume(p.id)} title={p.title}>
-                        <span className="session-title">{p.title}</span>
-                        <span className="session-sub">{shortAgo(p.modified)}</span>
-                      </button>
-                    ))}
-                  </div>
-                ) : null,
-              )}
-            </>
-          ) : null}
-        </aside>
-
-        <main className="main">
-          {folder ? (
-            <>
-              <Chat items={state.items} status={state.status} pending={state.pending} onAnswer={respond} folderName={folderName(folder)} cwd={folder} onStarter={send} />
-              <Composer
-                status={state.status}
-                model={state.model}
-                modelPick={modelPick}
-                canPickModel={!state.items.some((i) => i.kind === "user")}
-                onModel={pickModel}
-                mode={mode}
-                onMode={pickMode}
-                cwd={folder}
-                contextTokens={state.contextTokens}
-                onSend={send}
-                onStop={interrupt}
-              />
-            </>
-          ) : (
-            <div className="empty center">
-              <h2>Open a project folder</h2>
-              <p>Claude works inside the folder you choose.</p>
-              <button className="btn-primary" onClick={pickFolder}>Choose folder</button>
+        {projects.map((p, i) => {
+          const s = summaries[p.id];
+          const isActive = p.id === active?.id;
+          const state = s?.pending ? "warn" : s?.status === "busy" || s?.status === "starting" ? "busy" : s?.status === "ready" ? "ready" : "off";
+          return (
+            <div key={p.id} className={`rail-item${isActive ? " active" : ""}`}>
+              <button
+                className="rail-btn"
+                onClick={() => setActiveId(p.id)}
+                aria-current={isActive ? "true" : undefined}
+                aria-label={`${folderName(p.folder)}: ${statusText(s)}${i < 9 ? `. Ctrl+${i + 1}` : ""}`}
+                title={`${folderName(p.folder)}\n${p.folder}\n${statusText(s)}${i < 9 ? `\nCtrl+${i + 1}` : ""}`}
+              >
+                {initials(p.folder)}
+                {s?.pending ? <span className="rail-badge">{s.pending}</span> : <span className={`rail-dot ${state}`} />}
+              </button>
+              <button className="rail-x" onClick={() => closeProject(p.id)} aria-label={`Close ${folderName(p.folder)}`} title="Close project">×</button>
             </div>
-          )}
-          <TerminalPanel open={termOpen} cwd={folder} onClose={() => setTermOpen(false)} onCount={setTermCount} />
-        </main>
-        {changesOpen && folder && git ? (
-          <ChangesPanel changes={changes} branch={git.branch} touched={touched} onRefresh={refreshChanges} onClose={() => setChangesOpen(false)} />
+          );
+        })}
+        <button className="rail-add" onClick={pickProject} aria-label="Add a project folder" title="Add a project folder">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+        </button>
+        <span className="rail-grow" />
+        <div className="rail-hint">Ctrl+1<br />to 9</div>
+      </nav>
+
+      <div className="stage">
+        {warning ? (
+          <div className="banner banner-warn" role="status">
+            <span>{warning}</span>
+            <button className="banner-btn" onClick={() => setWarning(null)}>Dismiss</button>
+          </div>
+        ) : null}
+        {waiting ? (
+          <div className="banner banner-attn" role="status">
+            <span className="banner-mark">{initials(waiting.folder)}</span>
+            <span>
+              <b>{folderName(waiting.folder)}</b> is waiting for permission
+              {summaries[waiting.id]?.pendingText ? <> to use <code>{summaries[waiting.id]?.pendingText}</code></> : null}
+            </span>
+            <button className="banner-btn" onClick={() => setActiveId(waiting.id)}>
+              Switch{waitingIndex < 9 ? <kbd>Ctrl+{waitingIndex + 1}</kbd> : null}
+            </button>
+          </div>
+        ) : null}
+
+        {projects.map((p) => (
+          <ProjectView
+            key={p.id}
+            id={p.id}
+            folder={p.folder}
+            active={p.id === active?.id}
+            overview={overview}
+            onFolder={(f) => changeFolder(p.id, f)}
+            onSummary={onSummary}
+          />
+        ))}
+
+        {projects.length === 0 ? (
+          <div className="empty center">
+            <h2>Open a project folder</h2>
+            <p>Claude works inside the folder you choose. You can open several at once.</p>
+            <button className="btn-primary" onClick={pickProject}>Choose folder</button>
+          </div>
         ) : null}
       </div>
-
-      {folder ? (
-        <footer className="statusbar">
-          {git ? (
-            <span className="sb-item">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="6" y1="3" x2="6" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" /></svg>
-              {git.branch}{git.changed ? ` · ${git.changed} changed` : ""}
-            </span>
-          ) : null}
-          {termCount > 0 ? <span>{termCount} terminal{termCount > 1 ? "s" : ""} running</span> : null}
-          <span className="sb-right" />
-          {state.contextTokens > 0 ? <span>{Math.round(state.contextTokens / 1000)}k / 200k tokens</span> : null}
-          {state.model ? <span>{prettyModel(state.model)}</span> : null}
-        </footer>
-      ) : null}
     </div>
   );
 }
