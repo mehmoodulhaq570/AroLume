@@ -118,6 +118,10 @@ export default function App() {
   // "Allow all edits this session" changes the mode inside the CLI; keep the picker in step.
   const respond = useCallback(
     (req: PermissionRequest, d: PermissionDecision) => {
+      if (d.behavior === "allow" && d.permissions) {
+        const m = d.permissions.find((x) => x.type === "setMode")?.mode;
+        if (m === "acceptEdits" || m === "plan" || m === "default") setMode(m);
+      }
       if (d.behavior === "allow" && d.always) {
         const m = req.suggestions.find((x) => x.type === "setMode")?.mode;
         if (m === "acceptEdits" || m === "plan" || m === "default") setMode(m);

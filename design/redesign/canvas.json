@@ -1,0 +1,33 @@
+{
+  "v": 3,
+  "createdOnFiles": { "v": 1, "at": "2026-12-08T12:00:00Z" },
+  "title": "Claude Terminal UI Redesign",
+  "launch": { "view": "canvas" },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": { "x": 0, "y": 0, "w": 1200, "h": 760, "title": "Today: empty session" },
+    "Proposed-Empty.dc.html": { "x": 1280, "y": 0, "w": 1200, "h": 760, "title": "Proposed: empty session" },
+    "Current-Chat.dc.html": { "x": 0, "y": 880, "w": 1200, "h": 760, "title": "Today: working session" },
+    "Proposed-Chat.dc.html": { "x": 1280, "y": 880, "w": 1200, "h": 760, "title": "Proposed: working session" },
+    "Proposed-Terminal.dc.html": { "x": 1280, "y": 1760, "w": 1200, "h": 760, "title": "Proposed: terminal open" },
+    "Proposed-Multi.dc.html": { "x": 1280, "y": 2640, "w": 1200, "h": 760, "title": "Proposed: several projects open" }
+  },
+  "order": ["Main.dc.html", "Proposed-Empty.dc.html", "Current-Chat.dc.html", "Proposed-Chat.dc.html", "Proposed-Terminal.dc.html", "Proposed-Multi.dc.html"],
+  "notes": {
+    "t-today": { "x": 0, "y": -300, "text": "Today", "kind": "title1", "maxW": 1200 },
+    "t-proposed": { "x": 1280, "y": -300, "text": "Proposed", "kind": "title1", "maxW": 1200 },
+    "s-changes": {
+      "x": 2560, "y": 0, "w": 440, "size": "m", "fill": "blue",
+      "text": "What changes\n\n1. Title bar: folder name with the full path on hover, a Terminal button that shows its shortcut.\n2. Empty state: an icon, the folder name, three starter prompts and a tips row.\n3. Message box: model and mode become small custom chips, with a context meter and a larger send button.\n4. Tool rows: paths shown from the project folder, consecutive reads and searches grouped on one line, failures shown calmly."
+    },
+    "s-changes2": {
+      "x": 2560, "y": 420, "w": 440, "size": "m", "fill": "blue",
+      "text": "5. Diffs: a file header with +/- counts, line numbers, and 'Show N more lines' instead of a huge block.\n6. Permission card: three buttons in one row, not stacked full width.\n7. Sidebar: sessions grouped Today and Earlier, with a clear hover and active state.\n8. Claude's replies get a small label so you can tell who is speaking."
+    },
+    "s-keep": {
+      "x": 2560, "y": 880, "w": 440, "size": "m", "fill": "gray",
+      "text": "Not changing\n\nThe dark palette, the system fonts (Segoe UI, Cascadia Mono), the layout (sidebar, chat, terminal panel) and every behaviour. This is a visual pass only, with no logic changes."
+    }
+  },
+  "designSystems": []
+}

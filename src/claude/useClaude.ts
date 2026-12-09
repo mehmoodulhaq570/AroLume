@@ -39,7 +39,7 @@ export interface PermissionRequest {
 }
 
 export type PermissionDecision =
-  | { behavior: "allow"; always?: boolean }
+  | { behavior: "allow"; always?: boolean; input?: Record<string, any>; permissions?: PermissionSuggestion[] }
   | { behavior: "deny"; message?: string };
 
 export type PermissionMode = "default" | "acceptEdits" | "plan";
@@ -360,7 +360,8 @@ export function useClaude() {
   const [state, dispatch] = useReducer(reducer, initial);
   const queue = useRef<{ gen: number; data: any }[]>([]);
   const frame = useRef<number | null>(null);
-  const genRef = useRef(0);
+  // Start from the clock so a reloaded page never reuses the number of an older process.
+  const genRef = useRef(Date.now());
 
   useEffect(() => {
     // Batch events per animation frame so fast token streams don't re-render per token.
@@ -448,8 +449,12 @@ export function useClaude() {
       decision.behavior === "allow"
         ? {
             behavior: "allow",
-            updatedInput: req.input,
-            ...(decision.always && req.suggestions.length ? { updatedPermissions: req.suggestions } : {}),
+            updatedInput: decision.input ?? req.input,
+            ...(decision.permissions
+              ? { updatedPermissions: decision.permissions }
+              : decision.always && req.suggestions.length
+                ? { updatedPermissions: req.suggestions }
+                : {}),
           }
         : { behavior: "deny", message: decision.message?.trim() || "The user denied this. Ask how they want to proceed." };
     try {

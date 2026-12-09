@@ -3,12 +3,25 @@ import type { Item, PermissionDecision, PermissionRequest, Status } from "../cla
 import { Markdown } from "./Markdown";
 import { ToolRow } from "./ToolRow";
 import { PermissionCard } from "./PermissionCard";
+import { PlanCard } from "./PlanCard";
+import { QuestionCard } from "./QuestionCard";
 
 interface Props {
   items: Item[];
   status: Status;
   pending: PermissionRequest[];
   onAnswer: (req: PermissionRequest, d: PermissionDecision) => void;
+}
+
+/** ExitPlanMode can arrive with no plan text; Claude has just written it to a file under `plans/`. */
+function lastPlanFile(items: Item[]): string {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it.kind === "tool" && it.name === "Write" && /[\\/]plans[\\/][^\\/]+\.md$/.test(String(it.input?.file_path ?? ""))) {
+      return typeof it.input?.content === "string" ? it.input.content : "";
+    }
+  }
+  return "";
 }
 
 export function Chat({ items, status, pending, onAnswer }: Props) {
@@ -59,7 +72,13 @@ export function Chat({ items, status, pending, onAnswer }: Props) {
           }
         })}
         {pending.map((req) => (
-          <PermissionCard key={req.requestId} req={req} onAnswer={onAnswer} />
+          req.toolName === "AskUserQuestion" ? (
+            <QuestionCard key={req.requestId} req={req} onAnswer={onAnswer} />
+          ) : req.toolName === "ExitPlanMode" ? (
+            <PlanCard key={req.requestId} req={req} onAnswer={onAnswer} fallbackPlan={lastPlanFile(items)} />
+          ) : (
+            <PermissionCard key={req.requestId} req={req} onAnswer={onAnswer} />
+          )
         ))}
         {waiting ? <div className="working" aria-live="polite">Working…</div> : null}
       </div>

@@ -2,11 +2,17 @@
 
 ## [Unreleased]
 
+### Fixed
+- After a page reload in dev, the old process's exit was shown as "Claude stopped" on the new session.
+- Diffs of whole files no longer end with an empty added line.
+
 ### Added
 - Desktop app built with Tauri 2 and React.
 - Chat with Claude Code in a chosen folder. Replies stream in as they are written.
 - Markdown in replies, with links opening in the browser.
 - Tool calls shown as rows with status. Click a row to see its output.
+- Claude's plan (ExitPlanMode) shows as formatted text with Approve (ask before edits or accept edits) and Keep planning with a note.
+- Claude's questions (AskUserQuestion) show as option buttons, with a box for your own answer.
 - Past sessions for the folder are listed in the sidebar. Click one to resume it. Its messages and tool rows show again (thinking is left out).
 - Model picker (Default, Opus, Sonnet, Haiku) under the message box. It can be changed until the first message.
 - Permission mode picker (Ask before edits, Accept edits, Plan mode). It changes the running session.

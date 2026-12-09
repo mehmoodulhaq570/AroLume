@@ -6,8 +6,10 @@ const CONTEXT = 2;
 
 /** Line diff of one replacement: trims shared lines at the start and end, keeps a little context. */
 function hunk(oldStr: string, newStr: string): Hunk {
-  const a = oldStr === "" ? [] : oldStr.split("\n");
-  const b = newStr === "" ? [] : newStr.split("\n");
+  // A trailing newline ends the last line; it does not start another one.
+  const lines_ = (t: string) => (t === "" ? [] : t.replace(/\n$/, "").split("\n"));
+  const a = lines_(oldStr);
+  const b = lines_(newStr);
   let s = 0;
   while (s < a.length && s < b.length && a[s] === b[s]) s++;
   let e = 0;

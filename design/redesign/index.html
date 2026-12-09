@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Claude Terminal UI redesign</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#101114; --panel:#1b1c20; --border:#2e3138; --text:#e6e7ea; --muted:#9a9ea8; --accent:#6aa5ff; --scale:.6; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; }
+  main { max-width:1560px; margin:0 auto; padding:32px 24px 64px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  p.lead { margin:0 0 28px; color:var(--muted); }
+  .grid { display:grid; grid-template-columns:repeat(2, calc(1200px * var(--scale))); gap:28px 32px; justify-content:start; }
+  .col-title { font-size:18px; font-weight:600; margin:0; }
+  .col-title small { color:var(--muted); font-weight:400; font-size:13px; margin-left:8px; }
+  figure { margin:0; display:flex; flex-direction:column; gap:8px; }
+  figcaption { font-size:13px; color:var(--muted); }
+  a.frame { display:block; width:calc(1200px * var(--scale)); height:calc(760px * var(--scale)); border:1px solid var(--border); border-radius:8px; overflow:hidden; position:relative; }
+  a.frame iframe { width:1200px; height:760px; border:0; transform:scale(var(--scale)); transform-origin:0 0; pointer-events:none; background:#16171a; }
+  a.frame:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  section.notes { margin-top:40px; display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:20px; }
+  section.notes div { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:16px 18px; }
+  section.notes h2 { font-size:14px; margin:0 0 8px; }
+  section.notes ol, section.notes p { margin:0; padding-left:18px; color:#c9ccd3; }
+  section.notes p { padding-left:0; }
+  section.notes li { margin-bottom:4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Claude Terminal UI redesign</h1>
+  <p class="lead">Today on the left, proposed on the right. Click a screen to open it full size.</p>
+  <div class="grid">
+    <h2 class="col-title">Today</h2>
+    <h2 class="col-title">Proposed</h2>
+    <figure>
+      <a class="frame" href="Main.dc.html" aria-label="Open today's empty session"><iframe src="Main.dc.html" title="Today: empty session" tabindex="-1"></iframe></a>
+      <figcaption>Empty session</figcaption>
+    </figure>
+    <figure>
+      <a class="frame" href="Proposed-Empty.dc.html" aria-label="Open the proposed empty session"><iframe src="Proposed-Empty.dc.html" title="Proposed: empty session" tabindex="-1"></iframe></a>
+      <figcaption>Empty session</figcaption>
+    </figure>
+    <figure>
+      <a class="frame" href="Current-Chat.dc.html" aria-label="Open today's working session"><iframe src="Current-Chat.dc.html" title="Today: working session" tabindex="-1"></iframe></a>
+      <figcaption>Working session, waiting for permission</figcaption>
+    </figure>
+    <figure>
+      <a class="frame" href="Proposed-Chat.dc.html" aria-label="Open the proposed working session"><iframe src="Proposed-Chat.dc.html" title="Proposed: working session" tabindex="-1"></iframe></a>
+      <figcaption>Working session, waiting for permission</figcaption>
+    </figure>
+    <figure style="grid-column:2">
+      <a class="frame" href="Proposed-Terminal.dc.html" aria-label="Open the proposed terminal view"><iframe src="Proposed-Terminal.dc.html" title="Proposed: terminal open" tabindex="-1"></iframe></a>
+      <figcaption>Terminal open: tabs, opens in the project folder</figcaption>
+    </figure>
+    <figure style="grid-column:2">
+      <a class="frame" href="Proposed-Multi.dc.html" aria-label="Open the proposed multi-project view"><iframe src="Proposed-Multi.dc.html" title="Proposed: several projects open" tabindex="-1"></iframe></a>
+      <figcaption>Several projects open: project rail, status dots, attention banner</figcaption>
+    </figure>
+  </div>
+  <section class="notes">
+    <div>
+      <h2>What changes</h2>
+      <ol>
+        <li>Title bar: folder name with the path shortened, and the Terminal button shows its shortcut.</li>
+        <li>Empty state: an icon, the folder name, three starter prompts and a tips row.</li>
+        <li>Message box: model and mode become small chips, with a context meter and a larger send button.</li>
+        <li>Tool rows: consecutive reads and searches grouped on one line, paths shown short, failures shown calmly.</li>
+      </ol>
+    </div>
+    <div>
+      <h2>&nbsp;</h2>
+      <ol start="5">
+        <li>Diffs: a file header with +/- counts, line numbers, and "Show N more lines".</li>
+        <li>Permission card: three buttons in one row, not stacked full width.</li>
+        <li>Sidebar: sessions grouped Today and Earlier, with a clear hover and active state.</li>
+        <li>Claude's replies get a small label so you can tell who is speaking.</li>
+      </ol>
+    </div>
+    <div>
+      <h2>Not changing</h2>
+      <p>The dark palette, the system fonts (Segoe UI, Cascadia Mono), the layout (sidebar, chat, terminal panel) and every behaviour. This is a visual pass only, with no logic changes.</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>
