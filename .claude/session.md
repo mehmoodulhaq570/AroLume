@@ -12,7 +12,8 @@ A desktop terminal app for Claude Code with a UI like the VS Code extension. Lig
 - Changes panel built (`git_changes`, `ChangesPanel.tsx`, title bar button). Left: summary card in chat, "This session" tab, undo/stage buttons. Mockup: `design/changes/index.html`.
 - Multi-project (Phase 2) is committed and was tested with 2 projects. Not checked: idle sleep after 10 min, duplicate-folder warning, Ctrl+3..9, a terminal per project kept running, RAM with 3 projects. Waking resumes the saved session, so thinking blocks and subagent output of the old chat are lost.
 - Not checked in Phase 1: permission card button row, model chip menu, starter click. Gaps: Edit diffs in chat have no line numbers; context window is assumed 200k.
-- Next: Phase 3, plan to be agreed first: (a) automated tests for `historyItems`, `toHunks`, plan-file fallback; (b) installer, auto-update, login.
+- Tests: Vitest, `npm test` (29 tests: historyItems, toHunks/diffCounts/relPath, lastPlanFile, parseDiff/resolveLink/isMarkdown). Test files sit next to the code (`*.test.ts`). Not covered yet: FindBar (needs a DOM, e.g. jsdom), the event reducer `applyEvent`, Rust code.
+- Next: Phase 3 rest, plan each first: installer, auto-update, login.
 - Running the app: `npm run tauri dev` with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`. Brave holds 127.0.0.1:9222, so the app is only on `http://[::1]:9222`. Driver script `drive.py` (steps key:/type:/js:/wait:, then a screenshot) is in the session scratchpad; copy it forward if the scratchpad is cleared. Editing ProjectView.tsx makes vite do a full reload, which restarts the Claude session.
 - Python on this machine defaults to cp1252: set `PYTHONUTF8=1` and use `encoding="utf8"` when editing source files with Python.
 

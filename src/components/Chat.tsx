@@ -24,7 +24,6 @@ const STARTERS = [
   { title: "Write tests", sub: "Claude picks what to cover.", prompt: "Look at this project and write tests for the most important code. Tell me your plan first." },
 ];
 
-/** ExitPlanMode can arrive with no plan text; Claude has just written it to a file under `plans/`. */
 function ClaudeLabel() {
   return (
     <div className="claude-label">
@@ -36,7 +35,8 @@ function ClaudeLabel() {
   );
 }
 
-function lastPlanFile(items: Item[]): string {
+/** ExitPlanMode can arrive with no plan text; Claude has just written it to a file under `plans/`. */
+export function lastPlanFile(items: Item[]): string {
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i];
     if (it.kind === "tool" && it.name === "Write" && /[\\/]plans[\\/][^\\/]+\.md$/.test(String(it.input?.file_path ?? ""))) {

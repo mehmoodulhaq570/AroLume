@@ -13,7 +13,7 @@ export const isMarkdown = (p: string) => /\.(md|markdown|mdx)$/i.test(p);
 const baseName = (p: string) => p.split("/").pop() ?? p;
 
 /** Parse `git diff` output into rows with line numbers. Header lines before the first @@ are dropped. */
-function parseDiff(text: string): DiffRow[] {
+export function parseDiff(text: string): DiffRow[] {
   const rows: DiffRow[] = [];
   let old = 0;
   let now = 0;
@@ -38,7 +38,7 @@ function parseDiff(text: string): DiffRow[] {
 const slug = (s: string) => s.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/\s+/g, "-");
 
 /** Resolve a link found in a file against that file's folder. Returns null if it leaves the project. */
-function resolveLink(from: string, href: string): string | null {
+export function resolveLink(from: string, href: string): string | null {
   const clean = decodeURIComponent(href.split("#")[0].split("?")[0]);
   if (!clean) return null;
   const parts = clean.startsWith("/") ? [] : from.split("/").slice(0, -1);
