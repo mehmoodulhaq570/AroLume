@@ -13,14 +13,47 @@ describe("historyItems", () => {
   });
 
   it("skips user text that is a CLI tag, and empty text", () => {
-    const items = historyItems([user("<command-name>/clear</command-name>"), user("   "), user([{ type: "text", text: "real" }])]);
+    const items = historyItems([user("<system-reminder>note</system-reminder>"), user("   "), user([{ type: "text", text: "real" }])]);
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ kind: "user", text: "real" });
   });
 
-  it("leaves out thinking blocks", () => {
-    const items = historyItems([assistant([{ type: "thinking", thinking: "hmm" }, { type: "text", text: "done" }])]);
-    expect(items.map((i) => i.kind)).toEqual(["text"]);
+  it("shows thinking that has text, and skips thinking stored without it", () => {
+    const items = historyItems([
+      assistant([{ type: "thinking", thinking: "hmm" }, { type: "text", text: "done" }]),
+      assistant([{ type: "thinking", thinking: "", signature: "x" }]),
+    ]);
+    expect(items.map((i) => i.kind)).toEqual(["thinking", "text"]);
+    expect(items[0]).toMatchObject({ text: "hmm", streaming: false });
+  });
+
+  it("shows a slash command and its output", () => {
+    const items = historyItems([
+      user("<command-name>/context</command-name>\n  <command-message>context</command-message>\n  <command-args></command-args>"),
+      { type: "system", subtype: "local_command", content: "<local-command-stdout>## Context Usage\n\n8%</local-command-stdout>" },
+      user("<command-name>/compact</command-name><command-args>keep the plan</command-args>"),
+      { type: "system", subtype: "local_command", content: "<local-command-stdout></local-command-stdout>" },
+    ]);
+    expect(items.map((i) => [i.kind, (i as any).text])).toEqual([
+      ["user", "/context"],
+      ["text", "## Context Usage\n\n8%"],
+      ["user", "/compact keep the plan"],
+    ]);
+  });
+
+  it("puts a helper agent's tools and messages under its Agent call", () => {
+    const helper = (type: string, content: unknown[], id = "h1") => ({ type, parent_tool_use_id: "agent1", message: { id, content } });
+    const items = historyItems([
+      assistant([{ type: "tool_use", id: "agent1", name: "Agent", input: { description: "Look" } }]),
+      user([{ type: "tool_result", tool_use_id: "agent1", content: "summary" }]),
+      helper("assistant", [{ type: "tool_use", id: "s1", name: "Read", input: { file_path: "a.md" } }]),
+      helper("user", [{ type: "tool_result", tool_use_id: "s1", content: "nope", is_error: true }]),
+      helper("assistant", [{ type: "text", text: "All done." }], "h2"),
+      { type: "assistant", parent_tool_use_id: "unknown", message: { content: [{ type: "text", text: "lost" }] } },
+    ]);
+    expect(items).toHaveLength(1);
+    const steps = (items[0] as any).steps;
+    expect(steps.map((x: any) => [x.name, x.status, x.text])).toEqual([["Read", "error", undefined], ["", "done", "All done."]]);
   });
 
   it("matches tool results to their tool by id", () => {

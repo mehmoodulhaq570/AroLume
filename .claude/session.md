@@ -90,9 +90,11 @@ Phase 3: finish. Automated tests (`historyItems`, `toHunks`, plan-file fallback)
 - Memory (dev build): app 5 MB + WebView2 ~133 MB private. claude CLI ~236 MB on top. One pwsh tab ~37 MB.
 
 ## Left to do
-- Helper-agent tool calls show as steps under the Agent row (assistant/user events with parent_tool_use_id). Their stream events and text are still ignored.
+- Helper agents: tool calls and messages show as steps under the Agent row. Live events leave out the helper's text, so when an Agent call finishes the app reads `<session>/subagents/agent-*.jsonl` (`load_helper`, matched by `toolUseId` in `.meta.json`). Reloaded chats read the same files.
+- Thinking: the CLI stores thinking with empty text, and current models also stream it empty (signature only), so usually there is nothing to show. When text does stream, the app saves it to `<app data>/thinking/<session>.jsonl` (`save_thinking`) and `load_session` puts it back by message id.
+- Slash commands (2026-12-10): `list_commands` sends the `initialize` control request; its answer and `system/commands_changed` give names, descriptions and argument hints. `/` menu in the Composer (`slash.ts`). App handles /clear, /resume and /model before the first message; the rest goes to the CLI. Command output comes as an assistant message with model `<synthetic>`; saved sessions keep it as `system/local_command`.
 - Stop / Esc tested in the app (stops in about 0.3 s, shows "Stopped."). Plan mode, multi-select and the Keep planning note were also tested in the app.
-- Tests: 44 Vitest (`npm test`), 14 Rust (`cargo test` in src-tauri).
+- Tests: 55 Vitest (`npm test`), 17 Rust (`cargo test` in src-tauri).
 - No automated tests yet.
 - Later, for shipping: installer, auto-update, login handling.
 

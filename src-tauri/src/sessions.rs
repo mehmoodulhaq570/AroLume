@@ -108,23 +108,124 @@ pub fn list_sessions(cwd: String) -> Vec<SessionInfo> {
 
 /// The user and assistant messages of one stored session, in order.
 #[tauri::command]
-pub fn load_session(cwd: String, id: String) -> Result<Vec<Value>, String> {
-    if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+pub fn load_session(app: tauri::AppHandle, cwd: String, id: String) -> Result<Vec<Value>, String> {
+    if !valid_id(&id) {
         return Err("Bad session id".into());
     }
-    let path = project_dir(&cwd).ok_or("No home folder")?.join(format!("{id}.jsonl"));
-    let file = std::fs::File::open(&path).map_err(|e| format!("Could not open the session: {e}"))?;
-    Ok(BufReader::new(file)
+    let dir = project_dir(&cwd).ok_or("No home folder")?;
+    let file = std::fs::File::open(dir.join(format!("{id}.jsonl"))).map_err(|e| format!("Could not open the session: {e}"))?;
+    let mut lines: Vec<Value> = BufReader::new(file)
         .lines()
         .flatten()
         .filter_map(|l| serde_json::from_str::<Value>(&l).ok())
         .filter(|v| match v.get("type").and_then(Value::as_str) {
             Some("user" | "assistant") => is_real(v),
+            // Output of a command such as /context.
+            Some("system") => v.get("subtype").and_then(Value::as_str) == Some("local_command"),
             // Kept so a prompt stopped before Claude answered still shows (see historyItems).
             Some("queue-operation") => v.get("operation").and_then(Value::as_str) == Some("enqueue"),
             _ => false,
         })
-        .collect())
+        .collect();
+    if let Some(saved) = thinking_file(&app, &id).and_then(|p| std::fs::read_to_string(p).ok()) {
+        fill_thinking(&mut lines, &saved);
+    }
+    lines.extend(helper_lines(&dir.join(&id).join("subagents"), None));
+    Ok(lines)
+}
+
+/// One helper agent's lines, read when its Agent call finishes, so the live chat shows its messages too.
+#[tauri::command]
+pub fn load_helper(cwd: String, session: String, tool: String) -> Result<Vec<Value>, String> {
+    if !valid_id(&session) {
+        return Err("Bad session id".into());
+    }
+    let dir = project_dir(&cwd).ok_or("No home folder")?.join(&session).join("subagents");
+    Ok(helper_lines(&dir, Some(&tool)))
+}
+
+fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 100 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+/// Lines of each helper agent the session started, tagged with the Agent call that started it
+/// (`parent_tool_use_id`, as in live events). The CLI keeps them in `<session>/subagents/`.
+fn helper_lines(dir: &std::path::Path, only: Option<&str>) -> Vec<Value> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut metas: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.to_string_lossy().ends_with(".meta.json")).collect();
+    metas.sort();
+    let mut out = Vec::new();
+    for meta in metas {
+        let parent = std::fs::read_to_string(&meta)
+            .ok()
+            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+            .and_then(|v| v.get("toolUseId").and_then(Value::as_str).map(String::from));
+        let Some(parent) = parent else { continue };
+        if only.is_some_and(|t| t != parent) {
+            continue;
+        }
+        let jsonl = PathBuf::from(meta.to_string_lossy().trim_end_matches(".meta.json").to_string() + ".jsonl");
+        let Ok(file) = std::fs::File::open(&jsonl) else { continue };
+        out.extend(helper_from(BufReader::new(file).lines().flatten().filter_map(|l| serde_json::from_str::<Value>(&l).ok()), &parent));
+    }
+    out
+}
+
+/// The helper's messages and tool results; its prompt (a plain-text user line) is left out.
+fn helper_from(lines: impl Iterator<Item = Value>, parent: &str) -> Vec<Value> {
+    lines
+        .filter(|v| match v.get("type").and_then(Value::as_str) {
+            Some("assistant") => v.get("isMeta").and_then(Value::as_bool) != Some(true),
+            Some("user") => v.pointer("/message/content").map(Value::is_array) == Some(true),
+            _ => false,
+        })
+        .map(|mut v| {
+            v["parent_tool_use_id"] = Value::String(parent.to_string());
+            v
+        })
+        .collect()
+}
+
+/// The CLI often stores thinking blocks without their text. The app saves the text it streamed
+/// (see save_thinking) and puts it back here, matched by message id and block order.
+fn fill_thinking(lines: &mut [Value], saved: &str) {
+    let mut texts: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+    for v in saved.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()) {
+        if let (Some(m), Some(t)) = (v.get("message").and_then(Value::as_str), v.get("text").and_then(Value::as_str)) {
+            texts.entry(m.to_string()).or_default().push(t.to_string());
+        }
+    }
+    let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for line in lines.iter_mut() {
+        let Some(mid) = line.pointer("/message/id").and_then(Value::as_str).map(String::from) else { continue };
+        let Some(blocks) = line.pointer_mut("/message/content").and_then(Value::as_array_mut) else { continue };
+        for b in blocks.iter_mut().filter(|b| b.get("type").and_then(Value::as_str) == Some("thinking")) {
+            let n = seen.entry(mid.clone()).or_insert(0);
+            let empty = b.get("thinking").and_then(Value::as_str).map_or(true, str::is_empty);
+            if let (true, Some(t)) = (empty, texts.get(&mid).and_then(|v| v.get(*n))) {
+                b["thinking"] = Value::String(t.clone());
+            }
+            *n += 1;
+        }
+    }
+}
+
+fn thinking_file(app: &tauri::AppHandle, session: &str) -> Option<PathBuf> {
+    use tauri::Manager;
+    Some(app.path().app_data_dir().ok()?.join("thinking").join(format!("{session}.jsonl")))
+}
+
+/// Keep the text of one thinking block that streamed in, so a reloaded chat can show it.
+#[tauri::command]
+pub fn save_thinking(app: tauri::AppHandle, session: String, message: String, text: String) -> Result<(), String> {
+    use std::io::Write;
+    if !valid_id(&session) || message.is_empty() || text.is_empty() {
+        return Err("Bad thinking entry".into());
+    }
+    let path = thinking_file(&app, &session).ok_or("No app data folder")?;
+    std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&path).map_err(|e| e.to_string())?;
+    writeln!(f, "{}", serde_json::json!({ "message": message, "text": text })).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -181,5 +282,45 @@ mod tests {
     fn project_dir_replaces_non_alphanumerics() {
         let d = project_dir(r"D:\My Projects\app").unwrap();
         assert!(d.ends_with("D--My-Projects-app"));
+    }
+
+    fn assistant(id: &str, blocks: Value) -> Value {
+        json!({ "type": "assistant", "message": { "id": id, "role": "assistant", "content": blocks } })
+    }
+
+    #[test]
+    fn saved_thinking_fills_empty_blocks_in_order() {
+        let mut lines = vec![
+            assistant("m1", json!([{ "type": "thinking", "thinking": "", "signature": "x" }])),
+            assistant("m1", json!([{ "type": "text", "text": "hi" }])),
+            assistant("m1", json!([{ "type": "thinking", "thinking": "" }])),
+            assistant("m2", json!([{ "type": "thinking", "thinking": "kept" }])),
+            assistant("m3", json!([{ "type": "thinking", "thinking": "" }])),
+        ];
+        let saved = "{\"message\":\"m1\",\"text\":\"first\"}\n{\"message\":\"m1\",\"text\":\"second\"}\n{\"message\":\"m2\",\"text\":\"other\"}\nnot json\n";
+        fill_thinking(&mut lines, saved);
+        let t = |i: usize| lines[i].pointer("/message/content/0/thinking").unwrap().as_str().unwrap().to_string();
+        assert_eq!((t(0), t(2), t(3), t(4)), ("first".into(), "second".into(), "kept".into(), "".into()));
+    }
+
+    #[test]
+    fn helper_lines_are_tagged_and_skip_the_prompt() {
+        let lines = vec![
+            user(json!("Summarize the files")),
+            json!({ "type": "attachment" }),
+            assistant("a1", json!([{ "type": "tool_use", "id": "s1", "name": "Read", "input": {} }])),
+            user(json!([{ "type": "tool_result", "tool_use_id": "s1", "content": "ok" }])),
+            assistant("a2", json!([{ "type": "text", "text": "Done." }])),
+        ];
+        let out = helper_from(lines.into_iter(), "toolu_1");
+        assert_eq!(out.len(), 3);
+        assert!(out.iter().all(|v| v["parent_tool_use_id"] == "toolu_1"));
+    }
+
+    #[test]
+    fn session_ids_are_checked() {
+        assert!(valid_id("a6af7d03-8ea8-49ad-ab43-dde4f034055b"));
+        assert!(!valid_id("../x"));
+        assert!(!valid_id(""));
     }
 }

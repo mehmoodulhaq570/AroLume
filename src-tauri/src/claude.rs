@@ -187,6 +187,17 @@ pub fn interrupt(state: State<'_, ClaudeState>, project: String) -> Result<(), S
     )
 }
 
+/// Ask the CLI for its slash commands. The answer comes back as a `control_response` event.
+#[tauri::command]
+pub fn list_commands(state: State<'_, ClaudeState>, project: String) -> Result<(), String> {
+    let session = state.running.lock().map_err(|e| e.to_string())?.get(&project).map_or(0, |r| r.generation);
+    write_line(
+        &state,
+        &project,
+        json!({ "type": "control_request", "request_id": format!("cmds-{session}"), "request": { "subtype": "initialize" } }),
+    )
+}
+
 /// Change the permission mode of the running session without restarting it.
 #[tauri::command]
 pub fn set_permission_mode(state: State<'_, ClaudeState>, project: String, mode: String) -> Result<(), String> {

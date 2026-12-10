@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import { OpenFileContext } from "./OpenFile";
 import type { Item, SubStep } from "../claude/useClaude";
+import { Markdown } from "./Markdown";
 import { DiffCounts, DiffView, diffCounts, relPath, toHunks } from "./DiffView";
 
 export type Tool = Extract<Item, { kind: "tool" }>;
@@ -100,15 +101,34 @@ export function ToolRow({ tool, awaiting = false, cwd }: { tool: Tool; awaiting?
 const SHOWN_STEPS = 6;
 
 /** What a helper agent did: one short line per tool call, newest last. Older ones fold away. */
+/** First line of a message without markdown marks, for a one-line preview. */
+export const plain = (md: string) =>
+  (md.split("\n").find((l) => l.trim()) ?? "")
+    .replace(/^\s*(?:[#>]+|[-*+]|\d+\.)\s*/, "")
+    .replace(/\*\*|__|`/g, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .trim();
+
 function SubSteps({ steps, cwd }: { steps: SubStep[]; cwd?: string | null }) {
   const hidden = Math.max(0, steps.length - SHOWN_STEPS);
-  const line = (st: SubStep) => (
+  const line = (st: SubStep) =>
+    st.text !== undefined ? (
+      <li key={st.id} className="tool-done step-text">
+        <details>
+          <summary>
+            <Dot />
+            <span className="step-preview">{plain(st.text)}</span>
+          </summary>
+          <div className="step-body"><Markdown text={st.text} /></div>
+        </details>
+      </li>
+    ) : (
     <li key={st.id} className={`tool-${st.status}`}>
       <Dot />
       <span className="tool-name">{VERBS[st.name] ?? st.name}</span>
       <span className="tool-arg">{summary({ kind: "tool", key: st.id, toolId: st.id, name: st.name, partialInput: "", input: st.input, status: st.status, result: null }, cwd)}</span>
     </li>
-  );
+    );
   return (
     <div className="tool-steps" aria-label="Steps taken by the helper agent">
       {hidden ? (

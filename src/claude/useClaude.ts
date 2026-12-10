@@ -30,6 +30,32 @@ export interface SubStep {
   name: string;
   input: Record<string, any> | null;
   status: ToolStatus;
+  /** Set for a message the helper wrote, rather than a tool it used. */
+  text?: string;
+}
+
+/** Tool calls and messages in one helper-agent message, as steps. */
+function stepsFrom(message: any, status: ToolStatus): SubStep[] {
+  const content = message?.content;
+  if (!Array.isArray(content)) return [];
+  const out: SubStep[] = [];
+  content.forEach((b: any, i: number) => {
+    if (b?.type === "tool_use" && b.id) out.push({ id: String(b.id), name: String(b.name ?? "Tool"), input: b.input ?? null, status });
+    else if (b?.type === "text" && typeof b.text === "string" && b.text.trim())
+      out.push({ id: `${message.id ?? nextKey("m")}:${i}`, name: "", input: null, status: "done", text: b.text.trim() });
+  });
+  return out;
+}
+
+/** Mark helper steps done or failed from the tool results in a user message. */
+function finishSteps(steps: SubStep[], content: any): SubStep[] {
+  if (!Array.isArray(content)) return steps;
+  const results = content.filter((b: any) => b?.type === "tool_result");
+  if (!results.length) return steps;
+  return steps.map((st) => {
+    const r = results.find((b: any) => b.tool_use_id === st.id);
+    return r ? { ...st, status: r.is_error ? "error" : "done" } : st;
+  });
 }
 
 /** "asleep": the process was stopped to save memory; the session can be resumed. */
@@ -55,6 +81,32 @@ export type PermissionDecision =
 
 export type PermissionMode = "default" | "acceptEdits" | "plan";
 
+/** A slash command the CLI accepts, from its command list. */
+export interface SlashCommand {
+  name: string;
+  description: string;
+  argumentHint: string;
+  aliases: string[];
+}
+
+/** Commands that only work in the CLI's own terminal screen. */
+const TERMINAL_ONLY = ["doctor", "color", "focus", "reload-plugins"];
+
+export function toCommands(list: any, terminalOnly: string[] = TERMINAL_ONLY): SlashCommand[] {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((c: any) => typeof c?.name === "string" && c.name && !c.name.startsWith("__") && !terminalOnly.includes(c.name))
+    .map((c: any) => ({
+      name: c.name,
+      description: String(c.menuDescription || c.description || ""),
+      argumentHint: String(c.argumentHint || ""),
+      aliases: Array.isArray(c.aliases) ? c.aliases.filter((a: any) => typeof a === "string") : [],
+    }));
+}
+
+/** Text of a CLI tag such as <command-name>, or null. */
+const tag = (text: string, name: string) => new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(text)?.[1] ?? null;
+
 export interface ClaudeState {
   status: Status;
   gen: number;
@@ -68,6 +120,8 @@ export interface ClaudeState {
   pending: PermissionRequest[];
   /** The user pressed Stop/Esc; the next result is a normal stop, not an error. */
   stopping: boolean;
+  /** Slash commands for the / menu. */
+  commands: SlashCommand[];
 }
 
 export const initial: ClaudeState = {
@@ -82,6 +136,7 @@ export const initial: ClaudeState = {
   msgId: null,
   pending: [],
   stopping: false,
+  commands: [],
 };
 
 export type Action =
@@ -93,6 +148,7 @@ export type Action =
   | { type: "user"; text: string }
   | { type: "answered"; requestId: string; deniedToolId: string | null }
   | { type: "history"; gen: number; items: Item[]; sessionId: string }
+  | { type: "helper"; gen: number; toolId: string; lines: any[] }
   | { type: "notice"; text: string; tone: "info" | "error" }
   | { type: "stopping" };
 
@@ -116,16 +172,41 @@ export function historyItems(lines: any[]): Item[] {
   // A prompt stopped before Claude answered is stored only as a queue entry, not as a user line.
   let queued: string | null = null;
   for (const line of lines) {
+    if (line?.type === "system") {
+      const out = typeof line.content === "string" ? (tag(line.content, "local-command-stdout") ?? tag(line.content, "local-command-stderr")) : null;
+      if (out?.trim()) items.push({ kind: "text", key: nextKey("t"), text: out.trim(), streaming: false });
+      continue;
+    }
     if (line?.type === "queue-operation") {
       if (line.operation === "enqueue" && typeof line.content === "string" && line.content.trim()) queued = line.content.trim();
       continue;
     }
     const content = line?.message?.content;
+    // A helper agent's lines (added after the main ones): steps under its Agent call.
+    if (line?.parent_tool_use_id) {
+      const t = tools.get(String(line.parent_tool_use_id));
+      if (t && line.type === "assistant") {
+        const add = stepsFrom(line.message, "done").filter((x) => !t.steps?.some((y) => y.id === x.id));
+        t.steps = [...(t.steps ?? []), ...add];
+      } else if (t?.steps && line.type === "user") t.steps = finishSteps(t.steps, content);
+      continue;
+    }
     const blocks: any[] = typeof content === "string" ? [{ type: "text", text: content }] : Array.isArray(content) ? content : [];
     for (const b of blocks) {
+      if (b?.type === "thinking" && line.type === "assistant") {
+        if (typeof b.thinking === "string" && b.thinking.trim()) items.push({ kind: "thinking", key: nextKey("th"), text: b.thinking, streaming: false });
+        continue;
+      }
       if (b?.type === "text" && typeof b.text === "string" && b.text.trim()) {
         if (line.type === "user") {
           const text = b.text.trim();
+          const cmd = tag(text, "command-name");
+          if (cmd) {
+            const args = tag(text, "command-args")?.trim();
+            items.push({ kind: "user", key: nextKey("u"), text: args ? `${cmd} ${args}` : cmd });
+            queued = null;
+            continue;
+          }
           if (text.startsWith("<")) continue;
           if (text.startsWith("[Request interrupted by user")) {
             if (queued) items.push({ kind: "user", key: nextKey("u"), text: queued });
@@ -163,20 +244,17 @@ export function historyItems(lines: any[]): Item[] {
   return items;
 }
 
-/** A helper agent called tools: list them under the Agent/Task call that started it. */
-function addSubSteps(s: ClaudeState, parentId: string, content: any): ClaudeState {
-  if (!Array.isArray(content)) return s;
-  const uses = content.filter((b: any) => b?.type === "tool_use" && b.id);
-  if (!uses.length) return s;
+/** A helper agent called tools or wrote a message: list it under the Agent/Task call that started it. */
+function addSubSteps(s: ClaudeState, parentId: string, message: any): ClaudeState {
+  const add = stepsFrom(message, "running");
+  if (!add.length) return s;
   const parent = s.items.find((x) => x.kind === "tool" && x.toolId === parentId);
   if (!parent) return s;
   return {
     ...s,
     items: updateItem(s.items, parent.key, (it) => {
       const steps: SubStep[] = it.steps ? it.steps.slice() : [];
-      for (const b of uses) {
-        if (!steps.some((x) => x.id === b.id)) steps.push({ id: String(b.id), name: String(b.name ?? "Tool"), input: b.input ?? null, status: "running" });
-      }
+      for (const st of add) if (!steps.some((x) => x.id === st.id)) steps.push(st);
       return { ...it, steps };
     }),
   };
@@ -184,21 +262,10 @@ function addSubSteps(s: ClaudeState, parentId: string, content: any): ClaudeStat
 
 /** A helper agent's tool finished: mark its step done or failed. */
 function finishSubSteps(s: ClaudeState, parentId: string, content: any): ClaudeState {
-  if (!Array.isArray(content)) return s;
-  const results = content.filter((b: any) => b?.type === "tool_result");
-  if (!results.length) return s;
   const parent = s.items.find((x) => x.kind === "tool" && x.toolId === parentId);
   if (!parent || parent.kind !== "tool" || !parent.steps) return s;
-  return {
-    ...s,
-    items: updateItem(s.items, parent.key, (it) => ({
-      ...it,
-      steps: it.steps.map((st: SubStep) => {
-        const r = results.find((b: any) => b.tool_use_id === st.id);
-        return r ? { ...st, status: r.is_error ? "error" : "done" } : st;
-      }),
-    })),
-  };
+  const steps = finishSteps(parent.steps, content);
+  return steps === parent.steps ? s : { ...s, items: updateItem(s.items, parent.key, (it) => ({ ...it, steps })) };
 }
 
 function updateItem(items: Item[], key: string, fn: (it: any) => Item): Item[] {
@@ -211,7 +278,13 @@ function updateItem(items: Item[], key: string, fn: (it: any) => Item): Item[] {
 
 function applyEvent(s: ClaudeState, data: any): ClaudeState {
   switch (data?.type) {
+    case "control_response": {
+      const list = data.response?.response?.commands;
+      return Array.isArray(list) ? { ...s, commands: toCommands(list) } : s;
+    }
+
     case "system":
+      if (data.subtype === "commands_changed" && Array.isArray(data.commands)) return { ...s, commands: toCommands(data.commands) };
       if (data.subtype === "init") {
         return {
           ...s,
@@ -300,7 +373,16 @@ function applyEvent(s: ClaudeState, data: any): ClaudeState {
 
     case "assistant": {
       // Full message. Use it to make sure tool inputs are complete.
-      if (data.parent_tool_use_id) return addSubSteps(s, data.parent_tool_use_id, data.message?.content);
+      if (data.parent_tool_use_id) return addSubSteps(s, data.parent_tool_use_id, data.message);
+      // Output of a command such as /context: the CLI makes it up, so it never streams.
+      if (data.message?.model === "<synthetic>") {
+        const text = (data.message?.content ?? [])
+          .filter((b: any) => b?.type === "text" && typeof b.text === "string")
+          .map((b: any) => b.text)
+          .join("\n\n")
+          .trim();
+        return text ? { ...s, items: [...s.items, { kind: "text", key: nextKey("t"), text, streaming: false }] } : s;
+      }
       let items = s.items;
       for (const b of data.message?.content ?? []) {
         if (b.type === "tool_use") {
@@ -384,9 +466,22 @@ function applyEvent(s: ClaudeState, data: any): ClaudeState {
 export function reducer(s: ClaudeState, a: Action): ClaudeState {
   switch (a.type) {
     case "starting":
-      return { ...initial, status: "starting", gen: a.gen };
+      // The command list is the same for a new session in the same folder: keep it until the new one comes.
+      return { ...initial, status: "starting", gen: a.gen, commands: s.commands };
     case "asleep":
       return { ...s, status: "asleep", gen: a.gen, pending: [], msgId: null };
+    case "helper": {
+      // The helper's saved messages, read once its Agent call is done. Adds what live events missed.
+      if (a.gen !== s.gen) return s;
+      const parent = s.items.find((x) => x.kind === "tool" && x.toolId === a.toolId);
+      if (!parent || parent.kind !== "tool") return s;
+      let steps = parent.steps ?? [];
+      for (const line of a.lines) {
+        if (line?.type === "assistant") steps = [...steps, ...stepsFrom(line.message, "done").filter((x) => !steps.some((y) => y.id === x.id))];
+        else if (line?.type === "user") steps = finishSteps(steps, line.message?.content);
+      }
+      return { ...s, items: updateItem(s.items, parent.key, (it) => ({ ...it, steps })) };
+    }
     case "history":
       return a.gen === s.gen ? { ...s, items: a.items, sessionId: a.sessionId } : s;
     case "spawned":
@@ -442,6 +537,7 @@ export function useClaude(project: string) {
   const frame = useRef<number | null>(null);
   // Start from the clock so a reloaded page never reuses the number of an older process.
   const genRef = useRef(Date.now());
+  const cwdRef = useRef<string | null>(null);
 
   useEffect(() => {
     // Batch events per animation frame so fast token streams don't re-render per token.
@@ -451,9 +547,50 @@ export function useClaude(project: string) {
       queue.current = [];
       if (events.length) dispatch({ type: "events", events });
     };
+    // The CLI often saves thinking blocks without their text, so keep the text that streams in.
+    const think = { session: "", message: "", blocks: new Map<number, string>() };
+    const keepThinking = (d: any) => {
+      if (d?.type === "system" && d.subtype === "init" && d.session_id) think.session = d.session_id;
+      if (d?.type !== "stream_event" || d.parent_tool_use_id) return;
+      const ev = d.event;
+      if (ev?.type === "message_start") {
+        think.message = ev.message?.id ?? "";
+        think.blocks.clear();
+      } else if (ev?.type === "content_block_start" && ev.content_block?.type === "thinking") think.blocks.set(ev.index, ev.content_block.thinking ?? "");
+      else if (ev?.type === "content_block_delta" && ev.delta?.type === "thinking_delta" && think.blocks.has(ev.index))
+        think.blocks.set(ev.index, think.blocks.get(ev.index) + (ev.delta.thinking ?? ""));
+      else if (ev?.type === "content_block_stop" && think.blocks.has(ev.index)) {
+        const text = think.blocks.get(ev.index)!;
+        think.blocks.delete(ev.index);
+        if (text.trim() && think.session && think.message)
+          invoke("save_thinking", { session: think.session, message: think.message, text }).catch(() => {});
+      }
+    };
+    // When an Agent call finishes, read its helper's saved messages (live events leave out its text).
+    const agents = new Set<string>();
+    const watchHelpers = (d: any, gen: number) => {
+      if (d?.parent_tool_use_id) return;
+      const ev = d?.type === "stream_event" ? d.event : null;
+      if (ev?.type === "content_block_start" && ev.content_block?.type === "tool_use" && (ev.content_block.name === "Agent" || ev.content_block.name === "Task"))
+        agents.add(ev.content_block.id);
+      if (d?.type !== "user" || !Array.isArray(d.message?.content)) return;
+      for (const b of d.message.content) {
+        if (b?.type !== "tool_result" || !agents.has(b.tool_use_id)) continue;
+        agents.delete(b.tool_use_id);
+        const tool = b.tool_use_id;
+        if (cwdRef.current && think.session)
+          invoke<any[]>("load_helper", { cwd: cwdRef.current, session: think.session, tool })
+            .then((lines) => dispatch({ type: "helper", gen, toolId: tool, lines }))
+            .catch(() => {});
+      }
+    };
     const unEvent = listen<{ project: string; gen: number; data: any }>("claude://event", (e) => {
       if (e.payload.project !== project) return;
       const d = e.payload.data;
+      if (e.payload.gen === genRef.current) {
+        keepThinking(d);
+        watchHelpers(d, e.payload.gen);
+      }
       if (d?.type === "control_request" && d.request?.subtype !== "can_use_tool" && e.payload.gen === genRef.current) {
         // Never leave the CLI waiting on a request we can't handle.
         invoke("control_response", {
@@ -479,6 +616,7 @@ export function useClaude(project: string) {
 
   const start = useCallback(async (cwd: string, opts: { model?: string; resume?: string; mode?: PermissionMode } = {}) => {
     const gen = ++genRef.current;
+    cwdRef.current = cwd;
     dispatch({ type: "starting", gen });
     if (opts.resume) {
       try {
@@ -491,6 +629,7 @@ export function useClaude(project: string) {
     try {
       await invoke("start_session", { project, sessionGen: gen, cwd, model: opts.model, resume: opts.resume, permissionMode: opts.mode });
       dispatch({ type: "spawned", gen });
+      invoke("list_commands", { project }).catch(() => {});
     } catch (e) {
       dispatch({ type: "notice", text: String(e), tone: "error" });
     }
@@ -554,5 +693,7 @@ export function useClaude(project: string) {
     }
   }, [project]);
 
-  return { state, start, sleep, send, interrupt, respond, setMode };
+  const notice = useCallback((text: string, tone: "info" | "error" = "info") => dispatch({ type: "notice", text, tone }), []);
+
+  return { state, start, sleep, send, interrupt, respond, setMode, notice };
 }

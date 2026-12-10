@@ -1,7 +1,8 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import type { PermissionMode, Status } from "../claude/useClaude";
+import type { PermissionMode, SlashCommand, Status } from "../claude/useClaude";
 import { Chip } from "./Chip";
+import { matchCommands, slashAt } from "./slash";
 
 const MODELS = [
   { value: "", label: "Default model" },
@@ -50,6 +51,8 @@ interface Props {
   /** Text picked in the file view, sent along with the next message. */
   attachment?: { label: string; prefix: string } | null;
   onClearAttachment?: () => void;
+  /** Slash commands for the / menu. */
+  commands?: SlashCommand[];
 }
 
 export const CONTEXT_MAX = 200_000;
@@ -65,7 +68,7 @@ export function prettyModel(id: string): string {
 
 const fmtTokens = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 
-export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, cwd, contextTokens, onSend, onStop, attachment, onClearAttachment }: Props) {
+export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, cwd, contextTokens, onSend, onStop, attachment, onClearAttachment, commands = [] }: Props) {
   const uid = useId();
   const [text, setText] = useState("");
   const [caret, setCaret] = useState(0);
@@ -88,6 +91,33 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
   const mention = mentionAt(text, caret);
   const choices = mention && mention.start !== dismissed ? rank(files, mention.query) : [];
   const menuOpen = choices.length > 0;
+  // The / menu: only while the first word of the message is being typed.
+  const [slashOff, setSlashOff] = useState(false);
+  const slash = slashAt(text, caret);
+  const cmdChoices = slash !== null && !slashOff ? matchCommands(commands, slash) : [];
+  const cmdOpen = cmdChoices.length > 0;
+  const cmdList = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    cmdList.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [index, cmdOpen]);
+
+  /** Tab fills in the command; Enter also sends it when it takes no arguments. */
+  const pickCommand = (c: SlashCommand, send: boolean) => {
+    if (send && !c.argumentHint && status === "ready") {
+      onSend("/" + c.name);
+      setText("");
+      setIndex(0);
+      return;
+    }
+    const next = "/" + c.name + " ";
+    setText(next);
+    setCaret(next.length);
+    setIndex(0);
+    requestAnimationFrame(() => {
+      ref.current?.focus();
+      ref.current?.setSelectionRange(next.length, next.length);
+    });
+  };
 
   // Load the file list the first time @ is typed in a folder.
   if (mention && cwd && loaded.current !== cwd) {
@@ -124,6 +154,26 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
           submit();
         }}
       >
+        {cmdOpen ? (
+          <ul className="mention slash-menu" role="listbox" aria-label="Commands" ref={cmdList}>
+            {cmdChoices.map((c, n) => (
+              <li
+                key={c.name}
+                role="option"
+                aria-selected={n === index}
+                className={n === index ? "on" : ""}
+                title={c.description}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pickCommand(c, true);
+                }}
+              >
+                <span className="slash-name">/{c.name}{c.argumentHint ? <span className="slash-hint"> {c.argumentHint}</span> : null}</span>
+                <span className="slash-desc">{c.description}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {menuOpen ? (
           <ul className="mention" role="listbox" aria-label="Files">
             {choices.map((f, n) => (
@@ -158,16 +208,35 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
           ref={ref}
           rows={2}
           value={text}
-          placeholder={status === "exited" ? "Session ended. Start a new session." : status === "asleep" ? "Waking up…" : "Ask Claude…  (Enter to send, Shift+Enter for a new line)"}
+          placeholder={status === "exited" ? "Session ended. Start a new session." : status === "asleep" ? "Waking up…" : "Ask Claude…  (Enter to send, Shift+Enter for a new line, / for commands)"}
           disabled={status === "exited" || status === "idle" || status === "asleep"}
           onChange={(e) => {
             setText(e.target.value);
             setCaret(e.target.selectionStart);
             setIndex(0);
             setDismissed(null);
+            if (!e.target.value.startsWith("/")) setSlashOff(false);
           }}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onKeyDown={(e) => {
+            if (cmdOpen) {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setIndex((i) => (i + (e.key === "ArrowDown" ? 1 : cmdChoices.length - 1)) % cmdChoices.length);
+                return;
+              }
+              if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
+                e.preventDefault();
+                pickCommand(cmdChoices[Math.min(index, cmdChoices.length - 1)], e.key === "Enter");
+                return;
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setSlashOff(true);
+                return;
+              }
+            }
             if (menuOpen) {
               if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();

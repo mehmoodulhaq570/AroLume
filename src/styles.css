@@ -535,3 +535,20 @@ button { font: inherit; color: inherit; }
 .md-chart { margin: 0 0 12px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); overflow-x: auto; text-align: center; }
 .md-chart svg { max-width: 100%; height: auto; }
 .md-chart-err { margin: 0 0 6px; font-size: 12px; color: var(--warn); }
+
+/* A message a helper agent wrote, shown as one line; click for all of it. */
+.tool-steps .step-text details > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tool-steps .step-text details > summary::-webkit-details-marker { display: none; }
+.tool-steps .step-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-style: italic; }
+.tool-steps .step-text details[open] .step-preview { display: none; }
+.tool-steps .step-text details[open] > summary::after { content: "Helper's message"; color: var(--muted); font-size: 12px; }
+.tool-steps .step-body { margin: 4px 0 6px 14px; padding: 8px 12px; border-radius: 6px; background: var(--panel); font-size: 13px; max-height: 360px; overflow: auto; }
+.tool-steps li.step-text { display: block; }
+.tool-steps li.step-text summary { min-height: 24px; }
+
+/* The / command menu, built on the @file menu. */
+.slash-menu { max-height: 300px; overflow-y: auto; }
+.slash-menu li { display: grid; grid-template-columns: minmax(140px, max-content) 1fr; gap: 12px; align-items: baseline; }
+.slash-menu .slash-name { font-family: var(--mono); font-size: 12.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
+.slash-menu .slash-hint { color: var(--muted); }
+.slash-menu .slash-desc { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

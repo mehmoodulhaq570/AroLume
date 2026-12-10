@@ -127,7 +127,7 @@ export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStar
               ))}
             </div>
             <div className="tips">
-              <kbd>Enter</kbd> send · <kbd>Shift+Enter</kbd> new line · <kbd>@</kbd> add a file · <kbd>Esc</kbd> stop
+              <kbd>Enter</kbd> send · <kbd>Shift+Enter</kbd> new line · <kbd>@</kbd> add a file · <kbd>/</kbd> commands · <kbd>Esc</kbd> stop
             </div>
           </div>
         ) : null}

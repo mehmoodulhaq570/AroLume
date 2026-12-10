@@ -11,6 +11,7 @@ import { relPath } from "./components/DiffView";
 import { FileView, type AskContext } from "./components/FileView";
 import { QuickOpen } from "./components/QuickOpen";
 import { OpenFileContext } from "./components/OpenFile";
+import { parseSlash } from "./components/slash";
 import { ThemeSwitch } from "./components/ThemeSwitch";
 
 function shortAgo(secs: number): string {
@@ -47,7 +48,7 @@ interface Props {
 
 /** Everything for one project: sessions, chat, terminals and changes. Stays mounted when you switch away. */
 export function ProjectView({ id, folder, active, overview, onFolder, onSummary }: Props) {
-  const { state, start: startRaw, sleep, send, interrupt, respond: respondRaw, setMode: setModeLive } = useClaude(id);
+  const { state, start: startRaw, sleep, send: sendRaw, interrupt, respond: respondRaw, setMode: setModeLive, notice } = useClaude(id);
   const [modelPick, setModelPick] = useState("");
   const [mode, setMode] = useState<PermissionMode>("default");
   // Refs keep `start` stable, so changing the mode never restarts the session by itself.
@@ -249,6 +250,20 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
     start(folder);
   }, [folder, start]);
 
+  /** Slash commands the app does itself; everything else goes to the CLI as typed. */
+  const send = useCallback(
+    (text: string) => {
+      const cmd = parseSlash(text, state.commands);
+      if (cmd?.name === "clear") return newSession();
+      if (cmd?.name === "resume") return notice("Past sessions are listed in the sidebar. Click one to open it.");
+      const model = cmd?.name === "model" ? cmd.args.toLowerCase() : null;
+      const fresh = !state.items.some((i) => i.kind === "user");
+      if (model !== null && fresh && ["opus", "sonnet", "haiku", "default"].includes(model)) return pickModel(model === "default" ? "" : model);
+      sendRaw(text);
+    },
+    [state.commands, state.items, newSession, notice, pickModel, sendRaw],
+  );
+
   // Esc stops the current turn.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -406,6 +421,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
                 onStop={interrupt}
                 attachment={attach}
                 onClearAttachment={() => setAttach(null)}
+                commands={state.commands}
               />
             </OpenFileContext.Provider>
           ) : (

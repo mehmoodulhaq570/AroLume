@@ -61,6 +61,39 @@ describe("reducer: live events", () => {
     expect(tools(s)).toHaveLength(1);
   });
 
+  it("shows a helper agent's message as a text step", () => {
+    let s = busy();
+    s = feed(
+      s,
+      stream({ type: "content_block_start", index: 0, content_block: { type: "tool_use", id: "agent1", name: "Agent" } }),
+      { type: "assistant", parent_tool_use_id: "agent1", message: { id: "h1", content: [{ type: "text", text: "Found it." }] } },
+      { type: "assistant", parent_tool_use_id: "agent1", message: { id: "h1", content: [{ type: "text", text: "Found it." }] } },
+    );
+    expect(tools(s)[0].steps).toEqual([expect.objectContaining({ text: "Found it.", status: "done" })]);
+  });
+
+  it("adds the helper's saved messages when its Agent call is done, without repeating steps", () => {
+    let s = busy();
+    s = feed(
+      s,
+      stream({ type: "content_block_start", index: 0, content_block: { type: "tool_use", id: "agent1", name: "Agent" } }),
+      { type: "assistant", parent_tool_use_id: "agent1", message: { id: "h1", content: [{ type: "tool_use", id: "s1", name: "Read", input: {} }] } },
+    );
+    s = reducer(s, {
+      type: "helper",
+      gen: s.gen,
+      toolId: "agent1",
+      lines: [
+        { type: "assistant", message: { id: "h1", content: [{ type: "tool_use", id: "s1", name: "Read", input: {} }] } },
+        { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "s1", content: "ok" }] } },
+        { type: "assistant", message: { id: "h2", content: [{ type: "text", text: "Report." }] } },
+      ],
+    });
+    expect(tools(s)[0].steps?.map((x) => [x.name, x.status, x.text])).toEqual([["Read", "done", undefined], ["", "done", "Report."]]);
+    // Lines for an older process are dropped.
+    expect(reducer(s, { type: "helper", gen: s.gen - 1, toolId: "agent1", lines: [] })).toBe(s);
+  });
+
   it("ignores helper output for an Agent call it does not know", () => {
     const s = busy();
     const next = feed(s, { type: "assistant", parent_tool_use_id: "nope", message: { content: [{ type: "tool_use", id: "s1", name: "Read", input: {} }] } });
@@ -91,6 +124,20 @@ describe("reducer: live events", () => {
   it("still reports a real error when the user did not press Stop", () => {
     const s = feed(busy(), { type: "result", subtype: "error_max_turns", is_error: true });
     expect(s.items[s.items.length - 1]).toMatchObject({ kind: "notice", tone: "error", text: "Turn ended: error_max_turns" });
+  });
+
+  it("shows the output of a command such as /context, which never streams", () => {
+    const s = feed(busy(), { type: "assistant", message: { model: "<synthetic>", content: [{ type: "text", text: "## Context Usage" }] } });
+    expect(s.items[s.items.length - 1]).toMatchObject({ kind: "text", text: "## Context Usage", streaming: false });
+  });
+
+  it("keeps the command list from the CLI's answer and from later changes", () => {
+    let s = feed(busy(), { type: "control_response", response: { subtype: "success", request_id: "cmds-1", response: { commands: [{ name: "compact", description: "Free up context" }, { name: "doctor" }] } } });
+    expect(s.commands.map((c) => c.name)).toEqual(["compact"]);
+    s = feed(s, { type: "system", subtype: "commands_changed", commands: [{ name: "context" }, { name: "my-skill", argumentHint: "<file>" }] });
+    expect(s.commands.map((c) => [c.name, c.argumentHint])).toEqual([["context", ""], ["my-skill", "<file>"]]);
+    // A new session in the same folder keeps the list until the new one arrives.
+    expect(reducer(s, { type: "starting", gen: 9 }).commands).toHaveLength(2);
   });
 
   it("drops events from an older process", () => {

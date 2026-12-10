@@ -22,6 +22,9 @@
 - Changes panel: a title bar button opens a list of files that differ from git HEAD (staged and unstaged, +/- counts). Files Claude edited in the chat get a "Claude" tag.
 - Helper agents: the tools an Agent call uses (Read, Grep and so on) show under its row in the chat, with the last 6 and a count of earlier ones.
 - Questions that allow several answers say "Pick one or more".
+- Slash commands: typing / at the start of a message lists every command the Claude Code CLI offers in this folder (built-in, skills, plugins, your own), with descriptions. Arrows to move, Tab to fill in, Enter to run. Terminal-only commands (/doctor, /color, /focus, /reload-plugins) are left out.
+- /clear starts a new session, /model opus|sonnet|haiku picks the model before the first message, and /resume points to the past sessions in the sidebar. Other commands go to Claude Code as typed; output such as /context or /usage shows in the chat.
+- Helper agents: their messages show under the Agent row too, as one line that opens to the full text.
 - File view: Mermaid charts in markdown are drawn as charts. A chart with an error shows its text with a note.
 - File view: image files (PNG, JPEG, GIF, WebP, BMP, ICO, SVG, AVIF) are shown. SVG files also have Source and Diff.
 - File view: images with a relative path in markdown are loaded from the project folder.
@@ -30,6 +33,7 @@
 - More automated tests: live Claude events (streamed text, tools, helper agents, Stop), find in file, and Rust tests (`cargo test`) for session titles, git status and image loading.
 
 ### Fixed
+- A chat reopened after its project slept, or from the session list, now shows its helper-agent steps and messages, slash commands with their output, and thinking. Thinking text is saved by the app as it streams, because Claude Code often stores it without the text.
 - "Keep planning" with a note now makes Claude revise the plan with that note. Before, Claude often ignored it.
 - Pressing Stop or Esc shows "Stopped." instead of "Turn ended: error_during_execution".
 - A prompt stopped before Claude answered is kept in the loaded chat, and the session list uses it as the title instead of "[Request interrupted by user]".
