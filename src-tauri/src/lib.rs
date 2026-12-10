@@ -6,6 +6,8 @@ mod memory;
 mod pty;
 mod sessions;
 
+use tauri::Manager;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -37,6 +39,17 @@ pub fn run() {
             pty::pty_resize,
             pty::pty_kill,
         ])
+        .setup(|app| {
+            // The window starts hidden (tauri.conf.json) so it never flashes the wrong theme;
+            // the page shows it once the splash is drawn. Fallback in case the page never does.
+            if let Some(win) = app.get_webview_window("main") {
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                    let _ = win.show();
+                });
+            }
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

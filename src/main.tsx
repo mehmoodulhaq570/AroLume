@@ -4,8 +4,11 @@ import App from "./App";
 import "./styles.css";
 import { initTheme } from "./theme";
 import { getVersion } from "@tauri-apps/api/app";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 
 initTheme();
+// Backup for the show call in index.html (the window starts hidden).
+getCurrentWindow().show().catch(() => {});
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

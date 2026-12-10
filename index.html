@@ -36,6 +36,12 @@
       <span class="st"><span class="sp"></span>Starting…</span>
       <span class="ver" id="splash-ver"></span>
     </div>
+    <script>
+      // The window starts hidden; show it now that the splash is in the page, in the right theme.
+      setTimeout(function () {
+        try { window.__TAURI_INTERNALS__.invoke("plugin:window|show", { label: "main" }); } catch (e) {}
+      }, 30);
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
