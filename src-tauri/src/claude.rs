@@ -81,6 +81,10 @@ pub fn start_session(
         // on stdout; we answer with `control_response` on stdin.
         "--permission-prompt-tool",
         "stdio",
+        // Stream a summary of Claude's thinking instead of empty blocks, as the CLI's own
+        // screen does. Only for sessions the app starts; the user's settings file is not changed.
+        "--settings",
+        r#"{"showThinkingSummaries":true}"#,
     ]);
     if let Some(m) = model.filter(|m| !m.is_empty()) {
         cmd.args(["--model", &m]);

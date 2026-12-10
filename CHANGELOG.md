@@ -25,6 +25,7 @@
 - Slash commands: typing / at the start of a message lists every command the Claude Code CLI offers in this folder (built-in, skills, plugins, your own), with descriptions. Arrows to move, Tab to fill in, Enter to run. Terminal-only commands (/doctor, /color, /focus, /reload-plugins) are left out.
 - /clear starts a new session, /model opus|sonnet|haiku picks the model before the first message, and /resume points to the past sessions in the sidebar. Other commands go to Claude Code as typed; output such as /context or /usage shows in the chat.
 - Helper agents: their messages show under the Agent row too, as one line that opens to the full text.
+- Claude's thinking shows again, as a short summary in a folded "Thought" line, as in Claude Code's own screen. The app turns on the CLI's `showThinkingSummaries` setting for the sessions it starts; your settings file is not changed.
 - File view: Mermaid charts in markdown are drawn as charts. A chart with an error shows its text with a note.
 - File view: image files (PNG, JPEG, GIF, WebP, BMP, ICO, SVG, AVIF) are shown. SVG files also have Source and Diff.
 - File view: images with a relative path in markdown are loaded from the project folder.

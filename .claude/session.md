@@ -91,7 +91,7 @@ Phase 3: finish. Automated tests (`historyItems`, `toHunks`, plan-file fallback)
 
 ## Left to do
 - Helper agents: tool calls and messages show as steps under the Agent row. Live events leave out the helper's text, so when an Agent call finishes the app reads `<session>/subagents/agent-*.jsonl` (`load_helper`, matched by `toolUseId` in `.meta.json`). Reloaded chats read the same files.
-- Thinking: the CLI stores thinking with empty text, and current models also stream it empty (signature only), so usually there is nothing to show. When text does stream, the app saves it to `<app data>/thinking/<session>.jsonl` (`save_thinking`) and `load_session` puts it back by message id.
+- Thinking: the CLI stores thinking with empty text and streams it empty unless `showThinkingSummaries` is on. The app passes `--settings {"showThinkingSummaries":true}` (claude.rs), so a summary streams (checked 2026-12-10). When text does stream, the app saves it to `<app data>/thinking/<session>.jsonl` (`save_thinking`) and `load_session` puts it back by message id.
 - Slash commands (2026-12-10): `list_commands` sends the `initialize` control request; its answer and `system/commands_changed` give names, descriptions and argument hints. `/` menu in the Composer (`slash.ts`). App handles /clear, /resume and /model before the first message; the rest goes to the CLI. Command output comes as an assistant message with model `<synthetic>`; saved sessions keep it as `system/local_command`.
 - Stop / Esc tested in the app (stops in about 0.3 s, shows "Stopped."). Plan mode, multi-select and the Keep planning note were also tested in the app.
 - Tests: 55 Vitest (`npm test`), 17 Rust (`cargo test` in src-tauri).
