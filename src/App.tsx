@@ -3,6 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { ProjectView, folderName } from "./ProjectView";
 import { AppIcon } from "./components/AppIcon";
+import { Welcome, rememberRecent } from "./components/Welcome";
 import type { Overview, Project, ProjectSummary } from "./projects";
 
 const PROJECTS_KEY = "projects";
@@ -119,6 +120,8 @@ export default function App() {
 
   const closeProject = useCallback((id: string) => {
     invoke("stop_session", { project: id }).catch(() => {});
+    const closing = projectsRef.current.find((p) => p.id === id);
+    if (closing) rememberRecent(closing.folder);
     setProjects((l) => l.filter((p) => p.id !== id));
     setSummaries((s) => {
       const { [id]: _gone, ...rest } = s;
@@ -238,11 +241,7 @@ export default function App() {
         ))}
 
         {projects.length === 0 ? (
-          <div className="empty center">
-            <h2>Open a project folder</h2>
-            <p>Claude works inside the folder you choose. You can open several at once.</p>
-            <button className="btn-primary" onClick={pickProject}>Choose folder</button>
-          </div>
+          <Welcome onOpen={pickProject} onOpenFolder={(f) => addProject(f, { allowDuplicate: false })} />
         ) : null}
       </div>
     </div>

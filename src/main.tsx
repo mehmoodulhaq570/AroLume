@@ -2,9 +2,25 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./styles.css";
+import { initTheme } from "./theme";
+import { getVersion } from "@tauri-apps/api/app";
+
+initTheme();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <App />
   </React.StrictMode>,
 );
+
+// The splash in index.html shows while this code loads. Fade it out once the app has painted.
+getVersion().then((v) => {
+  const el = document.getElementById("splash-ver");
+  if (el) el.textContent = `v${v}`;
+}).catch(() => {});
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  const splash = document.getElementById("splash");
+  if (!splash) return;
+  splash.classList.add("gone");
+  setTimeout(() => splash.remove(), 300);
+}));

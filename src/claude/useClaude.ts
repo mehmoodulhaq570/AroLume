@@ -383,7 +383,7 @@ export function useClaude(project: string) {
         invoke("control_response", {
           project,
           requestId: d.request_id,
-          error: `Claude Terminal does not support "${d.request?.subtype}" yet`,
+          error: `Ember does not support "${d.request?.subtype}" yet`,
         }).catch(() => {});
       }
       queue.current.push(e.payload);

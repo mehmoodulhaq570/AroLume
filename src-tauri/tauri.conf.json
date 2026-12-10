@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Claude Terminal",
+  "productName": "Ember",
   "version": "0.1.0",
   "identifier": "com.local.claudeterminal",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Claude Terminal",
+        "title": "Ember",
         "width": 1200,
         "height": 800,
         "minWidth": 640,

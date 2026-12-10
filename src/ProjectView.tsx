@@ -11,6 +11,7 @@ import { relPath } from "./components/DiffView";
 import { FileView, type AskContext } from "./components/FileView";
 import { QuickOpen } from "./components/QuickOpen";
 import { OpenFileContext } from "./components/OpenFile";
+import { ThemeSwitch } from "./components/ThemeSwitch";
 
 function shortAgo(secs: number): string {
   const m = Math.max(0, Math.round((Date.now() / 1000 - secs) / 60));
@@ -425,6 +426,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
           {overview.memoryMb !== null ? <span title="This app and the programs it started">Memory {overview.memoryMb} MB</span> : null}
           {state.contextTokens > 0 ? <span>{Math.round(state.contextTokens / 1000)}k / 200k tokens</span> : null}
           {state.model ? <span>{prettyModel(state.model)}</span> : null}
+          <ThemeSwitch />
         </footer>
       )}
     </div>

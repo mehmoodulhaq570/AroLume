@@ -1,6 +1,6 @@
-# Claude Terminal
+# Ember
 
-A light desktop app for Claude Code on Windows. It shows Claude's work as a chat with tool calls, like the VS Code extension, and has a real terminal panel. It uses Tauri instead of Electron to keep memory use low.
+A light desktop app for Claude Code on Windows. Ember is an independent project, not made by Anthropic. It shows Claude's work as a chat with tool calls, like the VS Code extension, and has a real terminal panel. It uses Tauri instead of Electron to keep memory use low.
 
 It runs your installed `claude` CLI in stream-json mode and draws its events. Your normal Claude Code login, settings, skills and hooks apply.
 

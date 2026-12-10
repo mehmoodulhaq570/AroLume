@@ -69,9 +69,27 @@ h2{font-size:15px;margin:40px 0 4px}p.note{color:#4a4d55;margin:0 0 12px;max-wid
 .mini .body{flex:1;padding:14px;color:#9a9ea8;font-size:12px;display:flex;flex-direction:column;gap:8px}
 .mini .btn{align-self:flex-start;background:#6aa5ff;color:#0f1115;border-radius:7px;padding:4px 12px;font-weight:600}
 .lockups{display:flex;flex-direction:column;gap:12px}
+.marks{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.mk{border:1px solid #e6e6ea;border-radius:10px;padding:16px;display:flex;flex-direction:column;align-items:center;gap:10px;position:relative}
+.mk.rec{border:2px solid #8b5cf6}.mk.old{opacity:.75}
+.mk .row{display:flex;flex-wrap:nowrap;align-items:flex-end;gap:10px;background:#16171a;border-radius:8px;padding:12px 16px}
+.mk b{font-size:13px}.mk p{margin:0;font-size:11.5px;color:#666;text-align:center}
+.tag{position:absolute;top:-10px;left:12px;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:9px;background:#8b5cf6;color:#fff}
+.tag.x{background:#b93236}
+.names{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.nm{position:relative;border:1px solid #e6e6ea;border-radius:10px;overflow:hidden}.nm.rec{border:2px solid #8b5cf6}
+.nm .lock{margin:0;border-radius:0}
+.lock em{display:block;font-style:normal;font-size:11.5px;opacity:.65;margin-top:2px}
+.nm p{margin:0;padding:10px 14px;font-size:11.5px;color:#666}
 </style></head><body>
-<h1>App icon, logo and splash screen</h1>
-<p class="sub">Mockup only. The chosen icon is 33, Glow window, from design/icons: a dark terminal window with a glowing purple-to-orange frame, a prompt and an asterisk. It keeps its own colours; the app itself stays blue. Below: the icon at every size Windows needs, in the taskbar and Start menu, inside the app, on the splash screen and on the welcome screen.</p>
+<h1>App icon, name and splash screen</h1>
+<p class="sub">Mockup only. Icon 33, Glow window, with two changes before publishing: the orange asterisk is replaced by a purple spark (the asterisk was too close to Anthropic's Claude logo), and the app gets a name without "Claude" in it. The link to Claude goes in the description instead: "A desktop app for Claude Code". "Ember" is a working name; it has not been checked for conflicts yet. Section 0 shows the choices; sections 1 to 5 use the recommended ones.</p>
+
+<h2>0. Choices before publishing</h2>
+<p class="note">The mark: the asterisk goes. The spark keeps a small "AI" hint in a colour taken from the frame; the diamond is plainer; the cursor block repeats the prompt's underscore, so it is the weakest. Each is shown at 128, 32 and 16 px.</p>
+<div class="panel"><div class="marks" id="marks"></div></div>
+<p class="note" style="margin-top:22px">The name: three ideas that fit the glow. Each with the description line that says what it works with. Before choosing, search the name on GitHub, the Microsoft Store and a trademark register.</p>
+<div class="panel"><div class="names" id="names"></div></div>
 
 <h2>1. The icon at every size</h2>
 <p class="note">Windows uses the icon from 256 px (Start menu, installer) down to 16 px (title bar, small taskbar). Below 32 px the three window dots smear into one blur, so the small sizes drop them and thicken the lines. Same icon, drawn for its size.</p>
@@ -105,10 +123,21 @@ h2{font-size:15px;margin:40px 0 4px}p.note{color:#4a4d55;margin:0 0 12px;max-wid
 <script>
 // Icon 33, Glow window. `small` drops the window dots and thickens lines for 16-24 px.
 let gid = 0;
-function glow(size, small = size <= 24) {
+const NAME = "Ember", TAGLINE = "A desktop app for Claude Code";
+// The mark right of the prompt. "asterisk" is the old one (too close to Anthropic's logo).
+function markSvg(mark, small, id) {
+  const k = small ? 1.15 : 1;
+  if (mark === "asterisk") return [0, 45, 90, 135].map((a) => { const t = a * Math.PI / 180, dx = Math.cos(t) * 6.5, dy = Math.sin(t) * 6.5; return `<line x1="${44 - dx}" y1="${36 - dy}" x2="${44 + dx}" y2="${36 + dy}" stroke="#ff6a3d" stroke-width="${small ? 4 : 3.2}" stroke-linecap="round"/>`; }).join("");
+  const fill = `url(#${id}m)`, grad = `<defs><linearGradient id="${id}m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4a6ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>`;
+  if (mark === "spark") { const r = 8.5 * k, q = 1.6; return grad + `<path d="M44 ${35 - r} Q${44 + q} ${35 - q} ${44 + r} 35 Q${44 + q} ${35 + q} 44 ${35 + r} Q${44 - q} ${35 + q} ${44 - r} 35 Q${44 - q} ${35 - q} 44 ${35 - r}Z" fill="${fill}"/>`; }
+  if (mark === "diamond") { const r = 6.5 * k; return grad + `<rect x="${44 - r}" y="${35 - r}" width="${2 * r}" height="${2 * r}" rx="1.8" transform="rotate(45 44 35)" fill="${fill}"/>`; }
+  if (mark === "cursor") return grad + `<rect x="${39.5 - (k - 1) * 4}" y="${27 - (k - 1) * 6}" width="${9 * k}" height="${15 * k}" rx="1.6" fill="${fill}"/>`;
+  return "";
+}
+function glow(size, small = size <= 24, mark = "spark") {
   const id = "gw" + gid++;
   const w = small ? 4.6 : 3.6, sw = small ? 4 : 3.2;
-  const star = [0, 45, 90, 135].map((a) => { const t = a * Math.PI / 180, dx = Math.cos(t) * 6.5, dy = Math.sin(t) * 6.5; return `<line x1="${44 - dx}" y1="${36 - dy}" x2="${44 + dx}" y2="${36 + dy}" stroke="#ff6a3d" stroke-width="${sw}" stroke-linecap="round"/>`; }).join("");
+  const star = markSvg(mark, small, id);
   return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" overflow="visible"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="4" y1="6" x2="60" y2="58"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#ff6a3d"/></linearGradient><filter id="${id}f" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter></defs>
     <rect x="6" y="10" width="52" height="44" rx="9" fill="none" stroke="url(#${id})" stroke-width="3" filter="url(#${id}f)" opacity=".9"/>
     <rect x="6" y="10" width="52" height="44" rx="9" fill="#111218" stroke="url(#${id})" stroke-width="${small ? 3.2 : 2.4}"/>
@@ -117,14 +146,28 @@ function glow(size, small = size <= 24) {
 }
 const ICONS = { A: { svg: (s) => glow(s) } };
 
+const MARKS = [
+  ["asterisk", "Before: asterisk", "Orange burst in Anthropic's spot and colour. Replace.", "old"],
+  ["spark", "Spark (recommended)", "Purple from the frame. Reads as AI help, not as a brand.", "rec"],
+  ["diamond", "Diamond", "Plain and calm. Says less.", ""],
+  ["cursor", "Cursor block", "Repeats the underscore. Weakest.", ""],
+];
+document.getElementById("marks").innerHTML = MARKS.map(([m, t, d, c]) => `<div class="mk ${c}">${c === "rec" ? '<span class="tag">Pick</span>' : c === "old" ? '<span class="tag x">Old</span>' : ""}<div class="row">${glow(128, false, m)}${glow(32, false, m)}${glow(16, true, m)}</div><b>${t}</b><p>${d}</p></div>`).join("");
+const NAMES = [
+  ["Ember", "Warm glow, short, easy to say. Recommended.", "rec"],
+  ["Lantern", "A light you carry into a project folder.", ""],
+  ["Glowpane", "Says what the icon shows. Less common word.", ""],
+];
+document.getElementById("names").innerHTML = NAMES.map(([n, d, c]) => `<div class="nm ${c}"><div class="lock d">${glow(36, false)}<b>${n}<em>${TAGLINE}</em></b></div><div class="lock l">${glow(36, false)}<b>${n}<em>${TAGLINE}</em></b></div><p>${d}</p></div>`).join("");
+
 document.getElementById("sizes").innerHTML = [256, 128, 64, 48, 32, 24, 16].map((s) => `<div>${glow(s)}${s} px${s <= 24 ? " (small)" : ""}</div>`).join("");
 
 const gen = (c) => `<span class="gen" style="background:${c}"></span>`;
 document.getElementById("places").innerHTML = `
   <div class="place"><div class="tbar d"><span class="slot">${gen("#3b82f6")}</span><span class="slot">${gen("#e5e7eb")}</span><span class="slot on">${glow(24)}</span><span class="slot">${gen("#22c55e")}</span><span style="margin-left:12px">Dark taskbar, app open</span></div></div>
   <div class="place"><div class="tbar l"><span class="slot">${gen("#3b82f6")}</span><span class="slot">${gen("#6b7280")}</span><span class="slot on">${glow(24)}</span><span class="slot">${gen("#22c55e")}</span><span style="margin-left:12px">Light taskbar, app open</span></div></div>
-  <div class="place"><div class="start">Pinned<div class="g"><div><i></i>Edge</div><div>${glow(40, false)}Claude Terminal</div><div><i></i>Files</div><div><i></i>Settings</div></div></div>
-    <div class="lockups"><div class="lock d">${glow(32, false)}<b>Claude <span>Terminal</span></b></div><div class="lock l">${glow(32, false)}<b>Claude <span>Terminal</span></b></div></div></div>`;
+  <div class="place"><div class="start">Pinned<div class="g"><div><i></i>Edge</div><div>${glow(40, false)}${NAME}</div><div><i></i>Files</div><div><i></i>Settings</div></div></div>
+    <div class="lockups"><div class="lock d">${glow(32, false)}<b>${NAME}<em>${TAGLINE}</em></b></div><div class="lock l">${glow(32, false)}<b>${NAME}<em>${TAGLINE}</em></b></div></div></div>`;
 
 document.getElementById("inapp").innerHTML = `
   <div class="mini"><div class="rail">${glow(30)}<div class="ri on">CT</div><div class="ri">AP</div></div>
@@ -133,13 +176,13 @@ document.getElementById("inapp").innerHTML = `
     <div class="body" style="color:#5f636c"><b style="color:#1d1e22">claude-terminal</b>Same logo in light mode: the dark window reads well on light grey.<span class="btn" style="background:#2560c8;color:#fff">+ New session</span></div></div>`;
 
 for (const el of document.querySelectorAll("[data-splash]")) {
-  el.innerHTML = `${ICONS.A.svg(72)}<b>Claude Terminal</b><div class="st"><span class="spin"></span>Starting…</div><div class="prog"><i></i></div><span class="ver">v0.1.0</span>`;
+  el.innerHTML = `${ICONS.A.svg(72)}<b>${NAME}</b><span class="ver" style="position:static;margin-top:-6px">${TAGLINE}</span><div class="st"><span class="spin"></span>Starting…</div><div class="prog"><i></i></div><span class="ver">v0.1.0</span>`;
 }
 for (const el of document.querySelectorAll("[data-welcome]")) {
   const ok = el.dataset.welcome === "ok";
   el.innerHTML = `<div class="wbox">${ICONS.A.svg(64)}
-    <h2>Welcome to Claude Terminal</h2>
-    <p class="lead">Open a project folder to start a chat with Claude in it.</p>
+    <h2>Welcome to ${NAME}</h2>
+    <p class="lead">Open a project folder to start a Claude Code chat in it.</p>
     <div class="checks">
       <div><span class="ok">✓</span>Claude CLI found <small>claude 2.4.1</small></div>
       ${ok ? '<div><span class="ok">✓</span>Signed in <small>Pro plan</small></div>'

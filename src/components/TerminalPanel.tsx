@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
+import { useTheme } from "../theme";
 
 interface Shell {
   id: string;
@@ -21,7 +22,23 @@ const HEIGHT_KEY = "terminalHeight";
 let tabSeq = 0;
 let ptySeq = 0;
 
-const THEME = {
+const LIGHT = {
+  background: "#f3f4f6",
+  foreground: "#1d1e22",
+  cursor: "#2560c8",
+  cursorAccent: "#f3f4f6",
+  selectionBackground: "#c9dbf7",
+  black: "#3a3d44", brightBlack: "#646871",
+  red: "#b93236", brightRed: "#c9474b",
+  green: "#177346", brightGreen: "#1d8452",
+  yellow: "#865c00", brightYellow: "#9a6b00",
+  blue: "#2560c8", brightBlue: "#3470d6",
+  magenta: "#8a3fc4", brightMagenta: "#9a52d2",
+  cyan: "#0e7480", brightCyan: "#12828f",
+  white: "#5f636c", brightWhite: "#1d1e22",
+};
+
+const DARK = {
   background: "#121316",
   foreground: "#c9ccd3",
   cursor: "#6aa5ff",
@@ -44,6 +61,14 @@ function XTerm({ shell, cwd, active, onExit }: { shell: string; cwd: string | nu
   const fitRef = useRef<FitAddon | null>(null);
   const onExitRef = useRef(onExit);
   onExitRef.current = onExit;
+  const { theme } = useTheme();
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+
+  // Recolour a running terminal when the app theme changes.
+  useEffect(() => {
+    if (termRef.current) termRef.current.options.theme = theme === "light" ? LIGHT : DARK;
+  }, [theme]);
 
   useEffect(() => {
     const el = host.current!;
@@ -56,7 +81,7 @@ function XTerm({ shell, cwd, active, onExit }: { shell: string; cwd: string | nu
       lineHeight: 1.15,
       cursorBlink: true,
       scrollback: 5000,
-      theme: THEME,
+      theme: themeRef.current === "light" ? LIGHT : DARK,
     });
     const fit = new FitAddon();
     term.loadAddon(fit);

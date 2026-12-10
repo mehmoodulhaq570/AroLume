@@ -1,4 +1,5 @@
 mod claude;
+mod envcheck;
 mod files;
 mod gitinfo;
 mod memory;
@@ -14,6 +15,8 @@ pub fn run() {
         .manage(pty::PtyState::default())
         .invoke_handler(tauri::generate_handler![
             claude::start_session,
+            envcheck::env_check,
+            envcheck::claude_login,
             claude::send_message,
             claude::interrupt,
             claude::stop_session,
