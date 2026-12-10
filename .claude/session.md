@@ -4,14 +4,16 @@
 A desktop terminal app for Claude Code with a UI like the VS Code extension. Light on RAM, unlike Warp or Electron apps.
 
 ## Start here next time
-- State (2026-12-09): last commit 50fbf5b (multi-project). Uncommitted: Changes panel follow-up and the new file view (below). `tsc` and `cargo check` pass.
-- File view built, NOT yet checked in the running app: `files.rs` (read_file limited to the project folder, git_file_diff), `FileView.tsx` (Rendered/Source/Diff, outline, Ask Claude on selection, Reload bar), `QuickOpen.tsx` (Ctrl+P), composer attachment chip, sidebar "Recent and changed", "Open" link on edit rows, Changes panel rows open files. Esc closes the file first, then stops a turn. Mockup: `design/markdown/index.html` (v2). Test list: Ctrl+P then Enter, Source/Diff tabs, select text then Ask Claude, Esc, Changes panel click, edit the open file from chat and see the Reload bar.
-- File view NOT built: Ctrl+F find, Mermaid charts (shown as code), Open in editor, Alt+Left, image files, relative images in markdown.
+- State (2026-12-10): file view and Ctrl+F find are committed (last b6b0371) and were checked in the running app (Ctrl+P, Source/Diff, Ask Claude, Esc order, Changes panel click, waiting bar, Reload bar, find in all three modes). Not pushed.
+- File view: `files.rs`, `FileView.tsx`, `QuickOpen.tsx`, `FindBar.tsx` (CSS Custom Highlight API, no DOM changes; matches may cross inline tags but not blocks). Esc order: find box, then file, then stop turn. Mockup: `design/markdown/index.html` (v2).
+- File view NOT built: Mermaid charts (shown as code), Open in editor, Alt+Left, image files, relative images in markdown.
+- Test folder for the file view: a git repo with README.md in the session scratchpad, added as project "fv" via localStorage. The scratchpad is temporary; make a new one if it is gone.
+- The global edit hook (Fact-Forcing Gate) also runs inside Claude sessions the app starts, so a first Edit there often shows "Didn't work". Not an app bug.
 - Changes panel built (`git_changes`, `ChangesPanel.tsx`, title bar button). Left: summary card in chat, "This session" tab, undo/stage buttons. Mockup: `design/changes/index.html`.
 - Multi-project (Phase 2) is committed and was tested with 2 projects. Not checked: idle sleep after 10 min, duplicate-folder warning, Ctrl+3..9, a terminal per project kept running, RAM with 3 projects. Waking resumes the saved session, so thinking blocks and subagent output of the old chat are lost.
 - Not checked in Phase 1: permission card button row, model chip menu, starter click. Gaps: Edit diffs in chat have no line numbers; context window is assumed 200k.
-- Next: (1) get the app running and check the file view, fix what is wrong; (2) commit; (3) Ctrl+F find; (4) Phase 3 (tests for `historyItems`, `toHunks`, plan-file fallback; installer, auto-update, login).
-- Running the app: a stray vite (pid 19136) holds port 1420, so `npm run tauri dev` fails at the vite step, but the debug exe still starts and uses that vite (it serves new code). To stop it: `! taskkill /PID 19136 /F` (the assistant is not allowed to kill it). For screenshots set `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` before starting; Brave holds 127.0.0.1:9222, so the app is only on `http://[::1]:9222`. A screenshot script is in an old scratchpad (`shot.py`, uses Page.captureScreenshot over websocket).
+- Next: Phase 3, plan to be agreed first: (a) automated tests for `historyItems`, `toHunks`, plan-file fallback; (b) installer, auto-update, login.
+- Running the app: `npm run tauri dev` with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`. Brave holds 127.0.0.1:9222, so the app is only on `http://[::1]:9222`. Driver script `drive.py` (steps key:/type:/js:/wait:, then a screenshot) is in the session scratchpad; copy it forward if the scratchpad is cleared. Editing ProjectView.tsx makes vite do a full reload, which restarts the Claude session.
 - Python on this machine defaults to cp1252: set `PYTHONUTF8=1` and use `encoding="utf8"` when editing source files with Python.
 
 ## Action plan (from the redesign mockup, agreed to start 2026-12-09)
