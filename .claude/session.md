@@ -6,11 +6,11 @@ A desktop terminal app for Claude Code with a UI like the VS Code extension. Lig
 ## Start here next time
 - State (2026-12-10): file view and Ctrl+F find are committed (last b6b0371) and were checked in the running app (Ctrl+P, Source/Diff, Ask Claude, Esc order, Changes panel click, waiting bar, Reload bar, find in all three modes). Not pushed.
 - File view: `files.rs`, `FileView.tsx`, `QuickOpen.tsx`, `FindBar.tsx` (CSS Custom Highlight API, no DOM changes; matches may cross inline tags but not blocks). Esc order: find box, then file, then stop turn. Mockup: `design/markdown/index.html` (v2).
-- File view NOT built: Mermaid charts (shown as code), Open in editor, Alt+Left, image files, relative images in markdown.
+- File view extras done (2026-12-10): Mermaid charts (lazy-loaded), Open in editor (VS Code `code -g`, else default app), Alt+Left back stack, image files (`read_image` returns a data: URL), relative images in markdown.
 - Test folder for the file view: a git repo with README.md in the session scratchpad, added as project "fv" via localStorage. The scratchpad is temporary; make a new one if it is gone.
 - The global edit hook (Fact-Forcing Gate) also runs inside Claude sessions the app starts, so a first Edit there often shows "Didn't work". Not an app bug.
 - Changes panel built (`git_changes`, `ChangesPanel.tsx`, title bar button). Left: summary card in chat, "This session" tab, undo/stage buttons. Mockup: `design/changes/index.html`.
-- Multi-project (Phase 2) is committed and was tested with 2 projects. Not checked: idle sleep after 10 min, duplicate-folder warning, Ctrl+3..9, a terminal per project kept running, RAM with 3 projects. Waking resumes the saved session, so thinking blocks and subagent output of the old chat are lost.
+- Multi-project (Phase 2) is committed and was tested with 2 projects. Checked 2026-12-10: sleep (timer set to 20 s for the test), Ctrl+1..3, terminal kept across sleep, wake resumes the chat, RAM about 330 MB per awake project in dev. Not checked: duplicate-folder warning (needs the native picker; test by hand). Waking resumes the saved session, so thinking blocks and subagent output of the old chat are lost.
 - Not checked in Phase 1: permission card button row, model chip menu, starter click. Gaps: Edit diffs in chat have no line numbers; context window is assumed 200k.
 - Tests: Vitest, `npm test` (29 tests: historyItems, toHunks/diffCounts/relPath, lastPlanFile, parseDiff/resolveLink/isMarkdown). Test files sit next to the code (`*.test.ts`). Not covered yet: FindBar (needs a DOM, e.g. jsdom), the event reducer `applyEvent`, Rust code.
 - Name and icon (2026-12-10): app is "Ember" (user picked from design/brand section 0). Only user-visible names changed (window title, productName, index.html, README, one error text). npm/crate name, folder and identifier `com.local.claudeterminal` stay: changing the identifier would reset saved projects. Icon 33 Glow window with a purple spark instead of the orange asterisk. Sources `design/brand/icon.svg` + `icon-small.svg`; re-make all icon files with `python design/brand/make_icons.py`. Rail logo and welcome logo: `src/components/AppIcon.tsx` (`full` = with window dots).
@@ -90,8 +90,9 @@ Phase 3: finish. Automated tests (`historyItems`, `toHunks`, plan-file fallback)
 - Memory (dev build): app 5 MB + WebView2 ~133 MB private. claude CLI ~236 MB on top. One pwsh tab ~37 MB.
 
 ## Left to do
-- Subagent output (events with parent_tool_use_id) is ignored for now.
-- Stop / Esc (interrupt) is wired but not tested in the app.
+- Helper-agent tool calls show as steps under the Agent row (assistant/user events with parent_tool_use_id). Their stream events and text are still ignored.
+- Stop / Esc tested in the app (stops in about 0.3 s, shows "Stopped."). Plan mode, multi-select and the Keep planning note were also tested in the app.
+- Tests: 44 Vitest (`npm test`), 14 Rust (`cargo test` in src-tauri).
 - No automated tests yet.
 - Later, for shipping: installer, auto-update, login handling.
 

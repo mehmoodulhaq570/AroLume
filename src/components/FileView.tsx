@@ -10,6 +10,7 @@ type DiffRow = { kind: "hunk" | "add" | "del" | "ctx"; text: string; old?: numbe
 
 const MAX_LINES = 5000;
 export const isMarkdown = (p: string) => /\.(md|markdown|mdx)$/i.test(p);
+export const isImage = (p: string) => /\.(png|jpe?g|gif|webp|bmp|ico|svg|avif)$/i.test(p);
 const baseName = (p: string) => p.split("/").pop() ?? p;
 
 /** Parse `git diff` output into rows with line numbers. Header lines before the first @@ are dropped. */
@@ -68,7 +69,10 @@ interface Props {
 /** Read-only file view: Rendered (markdown), Source and Diff against git HEAD. */
 export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, onOpenFile }: Props) {
   const md = isMarkdown(path);
-  const [mode, setMode] = useState<Mode>(md ? "rendered" : "source");
+  const image = isImage(path);
+  const [mode, setMode] = useState<Mode>(md || image ? "rendered" : "source");
+  const [imgUrl, setImgUrl] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const [data, setData] = useState<FileData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
@@ -107,11 +111,25 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
 
   // A different file: reset the view.
   useEffect(() => {
-    setMode(isMarkdown(path) ? "rendered" : "source");
+    setMode(isMarkdown(path) || isImage(path) ? "rendered" : "source");
     setData(null);
     setPop(null);
+    setNote(null);
+    setImgUrl(null);
     load();
-  }, [path, load]);
+    if (isImage(path)) invoke<string>("read_image", { cwd, path }).then(setImgUrl).catch((e) => setErr(String(e)));
+  }, [path, load, cwd]);
+
+  // Images in a markdown file, relative to the file, read from disk.
+  const loadImage = useCallback((src: string) => {
+    const target = resolveLink(path, src);
+    return target ? invoke<string>("read_image", { cwd, path: target }) : Promise.reject(new Error("outside"));
+  }, [cwd, path]);
+
+  const openInEditor = () => {
+    setNote(null);
+    invoke("open_in_editor", { cwd, path, line: pop?.lines?.[0] ?? null }).catch((e) => setNote(`Could not open the file: ${e}`));
+  };
 
   // Notice when the file changes on disk. Nothing reloads by itself, so your place is kept.
   const check = useCallback(() => {
@@ -207,14 +225,24 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
   };
 
   const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
-  const modes: [Mode, string][] = md ? [["rendered", "Rendered"], ["source", "Source"]] : [["source", "Source"]];
-  if (git) modes.push(["diff", "Diff"]);
+  const svg = /\.svg$/i.test(path);
+  const modes: [Mode, string][] = md
+    ? [["rendered", "Rendered"], ["source", "Source"]]
+    : image
+      ? svg ? [["rendered", "Image"], ["source", "Source"]] : [["rendered", "Image"]]
+      : [["source", "Source"]];
+  // A diff of a binary image means nothing.
+  if (git && (!image || svg)) modes.push(["diff", "Diff"]);
 
   let body;
   if (err) body = <div className="fv-note">Can't open this file. {err}</div>;
+  else if (image && mode === "rendered")
+    body = imgUrl ? (
+      <div className="fv-image"><img src={imgUrl} alt={baseName(path)} /></div>
+    ) : <div className="fv-note">Loading…</div>;
   else if (!data) body = <div className="fv-note">Loading…</div>;
   else if (data.binary) body = <div className="fv-note">Binary file ({Math.round(data.size / 1024)} KB). Not shown.</div>;
-  else if (mode === "rendered") body = <div className="fv-doc"><Markdown text={data.text} onLink={onLink} /></div>;
+  else if (mode === "rendered") body = <div className="fv-doc"><Markdown text={data.text} onLink={onLink} loadImage={loadImage} /></div>;
   else if (mode === "source")
     body = (
       <div className="fv-code">
@@ -257,8 +285,10 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
             <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? "on" : ""} onClick={() => setMode(m)}>{label}</button>
           ))}
         </span>
+        <button className="fv-btn" onClick={openInEditor} title="Open in VS Code, or the default app for this file type">Open in editor</button>
         <button className="fv-btn" onClick={() => navigator.clipboard?.writeText(path)} title="Copy the path">Copy path</button>
       </div>
+      {note ? <div className="fv-stale" role="alert">{note}</div> : null}
       {waiting ? (
         <div className="fv-stale fv-wait" role="alert">
           Claude is waiting for your answer in the chat.

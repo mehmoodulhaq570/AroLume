@@ -1,6 +1,6 @@
 import { useContext } from "react";
 import { OpenFileContext } from "./OpenFile";
-import type { Item } from "../claude/useClaude";
+import type { Item, SubStep } from "../claude/useClaude";
 import { DiffCounts, DiffView, diffCounts, relPath, toHunks } from "./DiffView";
 
 export type Tool = Extract<Item, { kind: "tool" }>;
@@ -20,6 +20,8 @@ const VERBS: Record<string, string> = {
   LS: "Listed",
   WebSearch: "Searched the web for",
   WebFetch: "Opened",
+  Task: "Agent",
+  Agent: "Agent",
 };
 
 const baseName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
@@ -81,7 +83,7 @@ export function ToolRow({ tool, awaiting = false, cwd }: { tool: Tool; awaiting?
     );
   }
 
-  return (
+  const row = (
     <details className={cls}>
       <summary>
         <Dot />
@@ -91,6 +93,32 @@ export function ToolRow({ tool, awaiting = false, cwd }: { tool: Tool; awaiting?
       </summary>
       {tool.result ? <pre className="tool-out">{tool.result}</pre> : null}
     </details>
+  );
+  return tool.steps?.length ? <div className="tool-with-steps">{row}<SubSteps steps={tool.steps} cwd={cwd} /></div> : row;
+}
+
+const SHOWN_STEPS = 6;
+
+/** What a helper agent did: one short line per tool call, newest last. Older ones fold away. */
+function SubSteps({ steps, cwd }: { steps: SubStep[]; cwd?: string | null }) {
+  const hidden = Math.max(0, steps.length - SHOWN_STEPS);
+  const line = (st: SubStep) => (
+    <li key={st.id} className={`tool-${st.status}`}>
+      <Dot />
+      <span className="tool-name">{VERBS[st.name] ?? st.name}</span>
+      <span className="tool-arg">{summary({ kind: "tool", key: st.id, toolId: st.id, name: st.name, partialInput: "", input: st.input, status: st.status, result: null }, cwd)}</span>
+    </li>
+  );
+  return (
+    <div className="tool-steps" aria-label="Steps taken by the helper agent">
+      {hidden ? (
+        <details>
+          <summary>{hidden} earlier step{hidden > 1 ? "s" : ""}</summary>
+          <ul>{steps.slice(0, hidden).map(line)}</ul>
+        </details>
+      ) : null}
+      <ul>{steps.slice(hidden).map(line)}</ul>
+    </div>
   );
 }
 

@@ -4,7 +4,7 @@
 use serde::Serialize;
 use std::process::Command;
 
-#[derive(Serialize)]
+#[derive(Serialize, Debug, PartialEq)]
 pub struct GitInfo {
     branch: String,
     changed: usize,
@@ -23,7 +23,11 @@ pub fn git_info(cwd: String) -> Option<GitInfo> {
     if !out.status.success() {
         return None;
     }
-    let text = String::from_utf8_lossy(&out.stdout);
+    parse_status(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// Branch and changed-file count from `git status --porcelain=v1 -b` output.
+fn parse_status(text: &str) -> Option<GitInfo> {
     let mut lines = text.lines();
     let head = lines.next()?.strip_prefix("## ")?;
     // "main...origin/main [ahead 1]", "No commits yet on main", "HEAD (no branch)"
@@ -98,4 +102,34 @@ pub fn git_changes(cwd: String) -> Option<Vec<Change>> {
         }
     }
     Some(list)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn info(branch: &str, changed: usize) -> Option<GitInfo> {
+        Some(GitInfo { branch: branch.into(), changed })
+    }
+
+    #[test]
+    fn branch_with_upstream_and_changes() {
+        assert_eq!(parse_status("## main...origin/main [ahead 1]\n M a.rs\n?? b.rs\n"), info("main", 2));
+    }
+
+    #[test]
+    fn new_repo_without_commits() {
+        assert_eq!(parse_status("## No commits yet on master\n"), info("master", 0));
+    }
+
+    #[test]
+    fn detached_head() {
+        assert_eq!(parse_status("## HEAD (no branch)\n"), info("HEAD", 0));
+    }
+
+    #[test]
+    fn not_git_output() {
+        assert_eq!(parse_status(""), None);
+        assert_eq!(parse_status("fatal: not a git repository"), None);
+    }
 }

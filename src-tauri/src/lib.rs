@@ -31,6 +31,8 @@ pub fn run() {
             gitinfo::git_changes,
             files::read_file,
             files::git_file_diff,
+            files::read_image,
+            files::open_in_editor,
             sessions::list_sessions,
             sessions::load_session,
             pty::pty_shells,

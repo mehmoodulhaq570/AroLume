@@ -20,8 +20,20 @@
 - Opening a folder that is already open shows a warning, because two sessions in one folder can overwrite each other's edits.
 - Status bar shows how many projects are working, need you or are asleep, and the memory used by the app and its processes.
 - Changes panel: a title bar button opens a list of files that differ from git HEAD (staged and unstaged, +/- counts). Files Claude edited in the chat get a "Claude" tag.
+- Helper agents: the tools an Agent call uses (Read, Grep and so on) show under its row in the chat, with the last 6 and a count of earlier ones.
+- Questions that allow several answers say "Pick one or more".
+- File view: Mermaid charts in markdown are drawn as charts. A chart with an error shows its text with a note.
+- File view: image files (PNG, JPEG, GIF, WebP, BMP, ICO, SVG, AVIF) are shown. SVG files also have Source and Diff.
+- File view: images with a relative path in markdown are loaded from the project folder.
+- File view: an "Open in editor" button opens the file in VS Code if it is installed, or else in the default app for its type.
+- File view: Alt+Left goes back to the file you came from after following a link, then to the chat.
+- More automated tests: live Claude events (streamed text, tools, helper agents, Stop), find in file, and Rust tests (`cargo test`) for session titles, git status and image loading.
 
 ### Fixed
+- "Keep planning" with a note now makes Claude revise the plan with that note. Before, Claude often ignored it.
+- Pressing Stop or Esc shows "Stopped." instead of "Turn ended: error_during_execution".
+- A prompt stopped before Claude answered is kept in the loaded chat, and the session list uses it as the title instead of "[Request interrupted by user]".
+- Find in file put the highlight in the wrong place after characters that change length when lower-cased (such as "İ").
 - After a page reload in dev, the old process's exit was shown as "Claude stopped" on the new session.
 - Diffs of whole files no longer end with an empty added line.
 - File view: a bar says when Claude waits for an answer in the chat, with a Back to chat button. Before, the question was hidden behind the file.

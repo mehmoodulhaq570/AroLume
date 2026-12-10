@@ -62,6 +62,7 @@ export function QuestionCard({ req, onAnswer }: Props) {
           <legend className="ask-q">
             {q.header ? <span className="ask-tag">{q.header}</span> : null}
             {q.question}
+            {q.multiSelect ? <span className="ask-multi">Pick one or more</span> : null}
           </legend>
           <div className="ask-options">
             {q.options.map((o, oi) => {

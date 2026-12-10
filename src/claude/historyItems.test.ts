@@ -48,4 +48,18 @@ describe("historyItems", () => {
     const items = historyItems([user("a"), user("b"), assistant([{ type: "text", text: "c" }])]);
     expect(new Set(items.map((i) => i.key)).size).toBe(3);
   });
+
+  it("shows a prompt stopped before Claude answered, then Stopped", () => {
+    const queue = (content: string) => ({ type: "queue-operation", operation: "enqueue", content });
+    const items = historyItems([queue("Write an essay"), { type: "queue-operation", operation: "dequeue" }, user([{ type: "text", text: "[Request interrupted by user]" }])]);
+    expect(items.map((i) => i.kind)).toEqual(["user", "notice"]);
+    expect(items[0]).toMatchObject({ text: "Write an essay" });
+    expect(items[1]).toMatchObject({ text: "Stopped.", tone: "info" });
+  });
+
+  it("does not repeat a queued prompt that was also stored as a user line", () => {
+    const queue = { type: "queue-operation", operation: "enqueue", content: "Hi" };
+    const items = historyItems([queue, user("Hi"), assistant([{ type: "text", text: "Part" }]), user([{ type: "text", text: "[Request interrupted by user]" }])]);
+    expect(items.map((i) => i.kind)).toEqual(["user", "text", "notice"]);
+  });
 });

@@ -79,3 +79,117 @@ pub fn git_file_diff(cwd: String, path: String) -> Option<String> {
     let (_, text) = git(&cwd, &["diff", "--no-index", "--no-color", "--", "/dev/null", &rel])?;
     Some(text)
 }
+
+const MAX_IMAGE_BYTES: u64 = 20 * 1024 * 1024;
+
+/// MIME type for the image formats the viewer shows, by file extension.
+pub fn image_mime(path: &str) -> Option<&'static str> {
+    let ext = Path::new(path).extension()?.to_str()?.to_ascii_lowercase();
+    Some(match ext.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "bmp" => "image/bmp",
+        "ico" => "image/x-icon",
+        "svg" => "image/svg+xml",
+        "avif" => "image/avif",
+        _ => return None,
+    })
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for c in bytes.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        out.push(T[(n >> 18) as usize & 63] as char);
+        out.push(T[(n >> 12) as usize & 63] as char);
+        out.push(if c.len() > 1 { T[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if c.len() > 2 { T[n as usize & 63] as char } else { '=' });
+    }
+    out
+}
+
+/// An image inside the project as a `data:` URL (the page may show data: images, not files).
+#[tauri::command]
+pub fn read_image(cwd: String, path: String) -> Result<String, String> {
+    let full = inside(&cwd, &path)?;
+    let mime = image_mime(&path).ok_or("Not an image")?;
+    let len = std::fs::metadata(&full).map_err(|e| e.to_string())?.len();
+    if len > MAX_IMAGE_BYTES {
+        return Err(format!("Image is too large to show ({} MB)", len / 1024 / 1024));
+    }
+    let bytes = std::fs::read(&full).map_err(|e| e.to_string())?;
+    Ok(format!("data:{mime};base64,{}", base64(&bytes)))
+}
+
+/// `canonicalize` gives `\\?\C:\...` on Windows; other programs want the plain form.
+fn plain(p: &Path) -> String {
+    let s = p.to_string_lossy();
+    s.strip_prefix(r"\\?\").unwrap_or(&s).to_string()
+}
+
+fn on_path(exe: &str) -> Option<PathBuf> {
+    std::env::split_paths(&std::env::var_os("PATH")?).map(|d| d.join(exe)).find(|p| p.is_file())
+}
+
+/// Open a project file in VS Code at `line` if it is installed, else in the default app for its type.
+#[tauri::command]
+pub fn open_in_editor(cwd: String, path: String, line: Option<u32>) -> Result<(), String> {
+    let full = plain(&inside(&cwd, &path)?);
+    if let Some(code) = on_path("code.cmd") {
+        let mut cmd = Command::new(code);
+        cmd.args(["-g", &format!("{full}:{}", line.unwrap_or(1))]);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+        if cmd.spawn().is_ok() {
+            return Ok(());
+        }
+    }
+    tauri_plugin_opener::open_path(&full, None::<&str>).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn base64_matches_known_values() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn image_types_by_extension() {
+        assert_eq!(image_mime("a/b.PNG"), Some("image/png"));
+        assert_eq!(image_mime("x.jpeg"), Some("image/jpeg"));
+        assert_eq!(image_mime("logo.svg"), Some("image/svg+xml"));
+        assert_eq!(image_mime("notes.md"), None);
+        assert_eq!(image_mime("Makefile"), None);
+    }
+
+    #[test]
+    fn plain_strips_the_verbatim_prefix() {
+        assert_eq!(plain(Path::new(r"\\?\C:\a\b.md")), r"C:\a\b.md");
+        assert_eq!(plain(Path::new(r"C:\a")), r"C:\a");
+    }
+
+    #[test]
+    fn paths_outside_the_project_are_refused() {
+        let dir = std::env::temp_dir();
+        let cwd = dir.join("ct-inside-test");
+        std::fs::create_dir_all(&cwd).unwrap();
+        std::fs::write(cwd.join("in.txt"), "x").unwrap();
+        let cwd_s = cwd.to_string_lossy().to_string();
+        assert!(inside(&cwd_s, "in.txt").is_ok());
+        assert!(inside(&cwd_s, "../").is_err());
+        assert!(inside(&cwd_s, "missing.txt").is_err());
+    }
+}

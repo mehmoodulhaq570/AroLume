@@ -3,6 +3,20 @@ import { useEffect, useRef, useState } from "react";
 const BLOCK = "p,li,h1,h2,h3,h4,h5,h6,pre,td,th,blockquote,.fv-line,div";
 const MAX_HITS = 2000;
 
+/** Lower-case one character at a time, so offsets still match the original text
+ *  ("İ".toLowerCase() is two characters long). */
+const fold = (s: string) => Array.from(s, (c) => { const l = c.toLowerCase(); return l.length === c.length ? l : c; }).join("");
+
+/** Start offsets of `query` in `text`, ignoring case, not overlapping, at most `max`. */
+export function findOffsets(text: string, query: string, max = MAX_HITS): number[] {
+  if (!query) return [];
+  const hay = fold(text);
+  const needle = fold(query);
+  const out: number[] = [];
+  for (let i = hay.indexOf(needle); i >= 0 && out.length < max; i = hay.indexOf(needle, i + needle.length)) out.push(i);
+  return out;
+}
+
 /** Text of `root` as one string, with a map back to the text nodes. Line numbers are left out,
  *  and a newline separates blocks so a match never joins two lines. */
 function collect(root: HTMLElement) {
@@ -87,11 +101,9 @@ export function FindBar({ scroller, contentKey, focusTick, onClose }: Props) {
       return;
     }
     const { text, nodes } = collect(root);
-    const hay = text.toLowerCase();
-    const needle = query.toLowerCase();
     const found: Range[] = [];
-    for (let i = hay.indexOf(needle); i >= 0 && found.length < MAX_HITS; i = hay.indexOf(needle, i + needle.length)) {
-      const r = rangeAt(nodes, i, i + needle.length);
+    for (const i of findOffsets(text, query)) {
+      const r = rangeAt(nodes, i, i + query.length);
       if (r) found.push(r);
     }
     setHits(found);

@@ -75,9 +75,14 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
       return [];
     }
   });
+  // Files opened from inside the file view (links), so Alt+Left can go back to them.
+  const backStack = useRef<string[]>([]);
   const open_ = useCallback(
     (path: string) => {
       const p = path.replace(/\\/g, "/");
+      const cur = openFileRef.current;
+      if (cur && cur !== p) backStack.current.push(cur);
+      else if (!cur) backStack.current = [];
       setOpenFile(p);
       setQuick(false);
       setRecent((r) => {
@@ -253,8 +258,19 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
       if (openFileRef.current) setOpenFile(null);
       else if (state.status === "busy") interrupt();
     };
+    // Alt+Left: the previous file, or the chat when there is none.
+    const onBack = (e: KeyboardEvent) => {
+      if (!active || !openFileRef.current || !e.altKey || e.key !== "ArrowLeft") return;
+      if ((e.target as HTMLElement | null)?.closest?.(".term-panel, input, textarea")) return;
+      e.preventDefault();
+      setOpenFile(backStack.current.pop() ?? null);
+    };
+    window.addEventListener("keydown", onBack);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onBack);
+    };
   }, [active, state.status, interrupt]);
 
   const openFileRef = useRef(openFile);

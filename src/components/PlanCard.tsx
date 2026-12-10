@@ -21,10 +21,14 @@ export function PlanCard({ req, onAnswer, fallbackPlan = "" }: Props) {
     first.current?.focus();
   }, [req.requestId]);
 
+  // A bare note came back to Claude like a tool error and was ignored (it re-sent the same plan),
+  // so say plainly that this is the user's change request.
   const keep = () =>
     onAnswer(req, {
       behavior: "deny",
-      message: feedback.trim() || "The user wants to keep planning. Ask what they want changed.",
+      message: feedback.trim()
+        ? `The user did not approve the plan yet and asked for this change: ${feedback.trim()}\nUpdate the plan to include it, then present the revised plan.`
+        : "The user wants to keep planning. Ask what they want changed.",
     });
 
   return (
