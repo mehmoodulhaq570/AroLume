@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Markdown } from "./Markdown";
+import { FindBar } from "./FindBar";
 
 export type AskContext = { label: string; prefix: string };
 type Mode = "rendered" | "source" | "diff";
@@ -78,6 +79,19 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
   const scroller = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const loadedText = useRef<string | null>(null);
+  // Ctrl+F. `finding` counts presses, so a second press puts the cursor back in the box.
+  const [finding, setFinding] = useState(0);
+  const findKey = useMemo(() => ({}), [mode, data, diff]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // Every project keeps its file view mounted; only the one on screen answers.
+      if (!(e.ctrlKey && e.key.toLowerCase() === "f") || !wrap.current?.offsetParent) return;
+      e.preventDefault();
+      setFinding((n) => n + 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const load = useCallback(() => {
     invoke<FileData>("read_file", { cwd, path })
@@ -262,6 +276,7 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
       <div className="fv-row">
         <div className="fv-wrap" ref={wrap}>
           <div className="fv-scroll" ref={scroller} onScroll={onScroll} onMouseUp={onMouseUp} onMouseDown={() => setPop(null)}>{body}</div>
+          {finding ? <FindBar scroller={scroller} contentKey={findKey} focusTick={finding} onClose={() => setFinding(0)} /> : null}
           {pop ? (
             <div className="fv-pop" style={{ left: pop.x, top: pop.y }} onMouseDown={(e) => e.preventDefault()}>
               <button className="go" onClick={ask}>Ask Claude</button>
