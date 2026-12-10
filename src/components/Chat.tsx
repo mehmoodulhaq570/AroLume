@@ -14,6 +14,8 @@ interface Props {
   folderName: string;
   cwd: string | null;
   onStarter: (text: string) => void;
+  /** False while a file view covers the chat. */
+  shown?: boolean;
 }
 
 const STARTERS = [
@@ -44,7 +46,7 @@ function lastPlanFile(items: Item[]): string {
   return "";
 }
 
-export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStarter }: Props) {
+export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStarter, shown = true }: Props) {
   const scroller = useRef<HTMLElement>(null);
   const stick = useRef(true);
 
@@ -53,10 +55,11 @@ export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStar
     const el = scroller.current;
     if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   };
+  // A hidden chat (file view open) can't scroll, so catch up when it is shown again.
   useEffect(() => {
     const el = scroller.current;
-    if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [items, pending]);
+    if (el && shown && stick.current) el.scrollTop = el.scrollHeight;
+  }, [items, pending, shown]);
 
   const last = items[items.length - 1];
   const awaiting = new Set(pending.map((p) => p.toolUseId));

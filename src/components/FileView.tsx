@@ -57,13 +57,15 @@ interface Props {
   git: boolean;
   /** Changes when Claude may have edited files; the file is re-checked. */
   reloadKey: string;
+  /** Questions from Claude waiting in the chat (permissions, plans, questions). */
+  waiting: number;
   onClose: () => void;
   onAsk: (ctx: AskContext) => void;
   onOpenFile: (path: string) => void;
 }
 
 /** Read-only file view: Rendered (markdown), Source and Diff against git HEAD. */
-export function FileView({ cwd, path, git, reloadKey, onClose, onAsk, onOpenFile }: Props) {
+export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, onOpenFile }: Props) {
   const md = isMarkdown(path);
   const [mode, setMode] = useState<Mode>(md ? "rendered" : "source");
   const [data, setData] = useState<FileData | null>(null);
@@ -120,7 +122,8 @@ export function FileView({ cwd, path, git, reloadKey, onClose, onAsk, onOpenFile
   }, [mode, diff, cwd, path]);
 
   const rows = useMemo(() => (diff ? parseDiff(diff) : []), [diff]);
-  const lines = useMemo(() => (data ? data.text.split("\n") : []), [data]);
+  // A final newline ends the last line; it does not start an empty one.
+  const lines = useMemo(() => (data ? data.text.replace(/\r?\n$/, "").split("\n") : []), [data]);
 
   // Outline from the rendered headings.
   useEffect(() => {
@@ -242,6 +245,12 @@ export function FileView({ cwd, path, git, reloadKey, onClose, onAsk, onOpenFile
         </span>
         <button className="fv-btn" onClick={() => navigator.clipboard?.writeText(path)} title="Copy the path">Copy path</button>
       </div>
+      {waiting ? (
+        <div className="fv-stale fv-wait" role="alert">
+          Claude is waiting for your answer in the chat.
+          <button className="fv-btn" onClick={onClose}>Back to chat</button>
+        </div>
+      ) : null}
       {stale ? (
         <div className="fv-stale" role="status">
           This file changed on disk.

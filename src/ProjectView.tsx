@@ -193,7 +193,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   }, [refreshChanges]);
   const touched = new Set<string>();
   for (const i of state.items)
-    if (i.kind === "tool" && ["Edit", "Write", "MultiEdit"].includes(i.name) && typeof i.input?.file_path === "string")
+    if (i.kind === "tool" && i.status === "done" && ["Edit", "Write", "MultiEdit"].includes(i.name) && typeof i.input?.file_path === "string")
       touched.add(relPath(i.input.file_path, folder).replace(/\\/g, "/"));
 
   const resume = useCallback(
@@ -358,7 +358,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
             <OpenFileContext.Provider value={open_}>
               {/* The chat stays mounted behind the file, so it keeps its place and keeps running. */}
               <div style={{ display: openFile ? "none" : "contents" }}>
-                <Chat items={state.items} status={state.status} pending={state.pending} onAnswer={respond} folderName={folderName(folder)} cwd={folder} onStarter={send} />
+                <Chat items={state.items} status={state.status} pending={state.pending} onAnswer={respond} folderName={folderName(folder)} cwd={folder} onStarter={send} shown={!openFile} />
               </div>
               {openFile ? (
                 <FileView
@@ -366,6 +366,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
                   path={openFile}
                   git={!!git}
                   reloadKey={`${doneEdits}:${state.status}`}
+                  waiting={state.pending.length}
                   onClose={() => setOpenFile(null)}
                   onAsk={(c) => {
                     setAttach(c);

@@ -17,6 +17,11 @@
 ### Fixed
 - After a page reload in dev, the old process's exit was shown as "Claude stopped" on the new session.
 - Diffs of whole files no longer end with an empty added line.
+- File view: a bar says when Claude waits for an answer in the chat, with a Back to chat button. Before, the question was hidden behind the file.
+- Going back from a file to the chat now scrolls to the latest message, so a waiting permission card is not hidden under the message box.
+- The "Claude" tag in the Changes panel shows only after an edit is done, not while it waits for approval.
+- Source view no longer shows an empty extra line at the end of files that end with a newline.
+- The status letter of the open file in the sidebar stays right-aligned.
 
 ### Added
 - Message box: model and permission mode are now small pills with a menu, a context meter shows tokens used out of 200k, and the send button is bigger.
