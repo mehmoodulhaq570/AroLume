@@ -7,13 +7,14 @@ function split(p: string) {
 
 /** Files that differ from git HEAD. `touched` holds files Claude edited in this chat. */
 export function ChangesPanel({
-  changes, branch, touched, onRefresh, onClose,
+  changes, branch, touched, onRefresh, onClose, onOpen,
 }: {
   changes: Change[];
   branch: string;
   touched: Set<string>;
   onRefresh: () => void;
   onClose: () => void;
+  onOpen: (path: string) => void;
 }) {
   const staged = changes.filter((c) => c.staged);
   const unstaged = changes.filter((c) => !c.staged);
@@ -23,7 +24,7 @@ export function ChangesPanel({
   const row = (c: Change) => {
     const { name, dir } = split(c.path);
     return (
-      <div key={`${c.staged}:${c.path}`} className="chg-row" title={c.path}>
+      <div key={`${c.staged}:${c.path}`} className="chg-row" title={c.path} onClick={() => c.status !== "D" && onOpen(c.path)} role="button">
         <span className={`chg-st st-${c.status}`}>{c.status}</span>
         <span className="chg-name">{name}{dir ? <span className="chg-dir"> {dir}</span> : null}</span>
         {touched.has(c.path) ? <span className="chg-tag">Claude</span> : null}

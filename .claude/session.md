@@ -4,17 +4,15 @@
 A desktop terminal app for Claude Code with a UI like the VS Code extension. Light on RAM, unlike Warp or Electron apps.
 
 ## Start here next time
-- Changes panel (board 1 of `design/changes/index.html`) is built: `git_changes` in gitinfo.rs, `ChangesPanel.tsx`, title bar button. tsc and cargo check pass; not yet checked in the running app. Left: diff view on click (board 3), summary card in chat (board 2), "This session" tab, undo/stage buttons.
-- Phase 1 (visual pass) is committed in b6d1702. Phase 2 (multi-project) is built, uncommitted, tested in the real app with 2 projects: rail, Ctrl+1..2 switch, background project with a permission request (amber badge, banner, Switch, Allow wrote the file), sleep on start and wake on first view, close project, status bar counts and branch. Rust: `ClaudeState` is a map keyed by project id; every command takes `project`; events carry `project`. React: `useClaude(projectId)`, `ProjectView.tsx` per project (stays mounted, hidden), `App.tsx` is rail + banner + project list (saved in localStorage `projects`, `activeProject`).
-- Phase 2 NOT checked: idle sleep after 10 min (timer only), duplicate-folder warning (needs the folder dialog), Ctrl+3..9, a terminal per project kept running while switched away, 3-project RAM figure. Status bar memory uses working set (sysinfo), so it reads higher than Task Manager's private numbers (849 MB with 1 Claude process in dev).
-- Waking resumes from the saved session, so thinking blocks and subagent output of the old chat are lost (history has none).
-- NOT checked in Phase 1: permission card button row, model chip menu, starter click.
-- Next task: Phase 3 (automated tests for `historyItems`, `toHunks`, plan-file fallback; plan-mode block, Esc, subagent output; installer, auto-update, login handling). Commit Phase 2 first when the user asks.
-- Phase 1 gaps vs the mockup: Edit diffs have no line numbers (only Write does; Edit does not know its place in the file). Status bar has no memory figure yet. Context window is assumed 200k.
-- A stray vite (pid 19136) may still hold port 1420; `tauri dev` fails until it is stopped. The debug exe can be run directly against it.
-- CDP screenshots: Brave holds 127.0.0.1:9222, so the app's WebView2 is only on `http://[::1]:9222`.
-- Run: `npm run tauri dev` (first Rust build ~7 min, then ~1 min).
-- Repo: https://github.com/mehmoodulhaq570/claude-terminal (private). Only the first commit is pushed. Step 4 and the terminal are committed locally (1a357df), not pushed. Step 3 is uncommitted.
+- State (2026-12-09): last commit 50fbf5b (multi-project). Uncommitted: Changes panel follow-up and the new file view (below). `tsc` and `cargo check` pass.
+- File view built, NOT yet checked in the running app: `files.rs` (read_file limited to the project folder, git_file_diff), `FileView.tsx` (Rendered/Source/Diff, outline, Ask Claude on selection, Reload bar), `QuickOpen.tsx` (Ctrl+P), composer attachment chip, sidebar "Recent and changed", "Open" link on edit rows, Changes panel rows open files. Esc closes the file first, then stops a turn. Mockup: `design/markdown/index.html` (v2). Test list: Ctrl+P then Enter, Source/Diff tabs, select text then Ask Claude, Esc, Changes panel click, edit the open file from chat and see the Reload bar.
+- File view NOT built: Ctrl+F find, Mermaid charts (shown as code), Open in editor, Alt+Left, image files, relative images in markdown.
+- Changes panel built (`git_changes`, `ChangesPanel.tsx`, title bar button). Left: summary card in chat, "This session" tab, undo/stage buttons. Mockup: `design/changes/index.html`.
+- Multi-project (Phase 2) is committed and was tested with 2 projects. Not checked: idle sleep after 10 min, duplicate-folder warning, Ctrl+3..9, a terminal per project kept running, RAM with 3 projects. Waking resumes the saved session, so thinking blocks and subagent output of the old chat are lost.
+- Not checked in Phase 1: permission card button row, model chip menu, starter click. Gaps: Edit diffs in chat have no line numbers; context window is assumed 200k.
+- Next: (1) get the app running and check the file view, fix what is wrong; (2) commit; (3) Ctrl+F find; (4) Phase 3 (tests for `historyItems`, `toHunks`, plan-file fallback; installer, auto-update, login).
+- Running the app: a stray vite (pid 19136) holds port 1420, so `npm run tauri dev` fails at the vite step, but the debug exe still starts and uses that vite (it serves new code). To stop it: `! taskkill /PID 19136 /F` (the assistant is not allowed to kill it). For screenshots set `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` before starting; Brave holds 127.0.0.1:9222, so the app is only on `http://[::1]:9222`. A screenshot script is in an old scratchpad (`shot.py`, uses Page.captureScreenshot over websocket).
+- Python on this machine defaults to cp1252: set `PYTHONUTF8=1` and use `encoding="utf8"` when editing source files with Python.
 
 ## Action plan (from the redesign mockup, agreed to start 2026-12-09)
 Order: visual pass first, then multi-project, because multi-project reshapes `App.tsx` and the Rust state. Mockup: `design/redesign/index.html` (6 boards; terminal and multi-project boards are proposed only).
@@ -50,6 +48,11 @@ Phase 3: finish. Automated tests (`historyItems`, `toHunks`, plan-file fallback)
 - Tauri 2 (Rust) + React + TypeScript. Electron dropped for RAM.
 - Rust spawns `claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --permission-prompt-tool stdio` and emits each stdout line as `claude://event`. No Node sidecar.
 - The UI picks a generation number per Claude process so late events from an old process are ignored.
+- Multi-project layout: `claude.rs` keeps a map project id -> process; every command takes `project` and every `claude://event` / `claude://exit` carries it. `useClaude(projectId)` filters on it. `ProjectView.tsx` is one project (stays mounted, `hidden` when not shown, so chat and terminals survive switching). `App.tsx` is only the rail, banners, Ctrl+1..9 and the project list (localStorage `projects`, `activeProject`; old `lastFolder` is migrated). Types in `src/projects.ts`.
+- Sleep rule: a project that is not shown starts asleep (no process) and wakes by resuming its saved session when first shown; a shown-never project or one idle in the background for 10 min (`SLEEP_AFTER_MS` in ProjectView) is stopped with `sleep()`. Closing a project calls `stop_session` from App, not from an unmount cleanup, because StrictMode runs cleanups in dev and would kill a fresh process.
+- Status bar memory comes from `memory_mb` (sysinfo, working set of the app and all its child processes). It counts shared pages, so it reads higher than Task Manager's private figures (849 MB with one Claude process in dev). Treat it as a rough number.
+- Tauri command args are camelCase in JS (`sessionGen`, `requestId`); `gen` is a reserved word in Rust 2024, so use another variable name.
+- Several Claude sessions may edit this repo at once (the Changes panel and file view were built in another session). Check `git status` before committing and do not commit files you did not write without telling the user.
 - The CLI sends `system/init` only after the first message, so a session is "ready" as soon as the process spawns.
 - Build order changed by the user: terminal (step 7) was done before diffs (step 3).
 - System fonts (Segoe UI, Cascadia Mono) instead of web fonts.

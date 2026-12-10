@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- File view: opens any project file in place of the chat (the message box stays). Markdown shows Rendered with a heading outline; every file has Source and Diff (against git HEAD). Open files from the Changes panel, the "Open" link on edit rows, the sidebar list or Ctrl+P. Esc goes back to the chat.
+- Select text in the file view and press "Ask Claude" to send it with your next message.
+- A bar offers Reload when the open file changes on disk.
 - Several projects at once. A rail on the left lists the open folders, each with its own Claude session, chat, terminals and changes. Switch with a click or Ctrl+1 to 9. Add a folder with the + button; close one with the × on hover. Open projects are remembered.
 - Dots on the rail show whether a project is ready, working or asleep. An amber badge counts permission questions waiting in a project you are not looking at.
 - A banner on top says when another project waits for permission, with a Switch button.

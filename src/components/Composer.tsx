@@ -47,6 +47,9 @@ interface Props {
   contextTokens: number;
   onSend: (text: string) => void;
   onStop: () => void;
+  /** Text picked in the file view, sent along with the next message. */
+  attachment?: { label: string; prefix: string } | null;
+  onClearAttachment?: () => void;
 }
 
 export const CONTEXT_MAX = 200_000;
@@ -62,7 +65,7 @@ export function prettyModel(id: string): string {
 
 const fmtTokens = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 
-export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, cwd, contextTokens, onSend, onStop }: Props) {
+export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, cwd, contextTokens, onSend, onStop, attachment, onClearAttachment }: Props) {
   const uid = useId();
   const [text, setText] = useState("");
   const [caret, setCaret] = useState(0);
@@ -107,7 +110,8 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
 
   const submit = () => {
     if (!canSend) return;
-    onSend(text.trim());
+    onSend((attachment?.prefix ?? "") + text.trim());
+    onClearAttachment?.();
     setText("");
   };
 
@@ -138,6 +142,14 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
               </li>
             ))}
           </ul>
+        ) : null}
+        {attachment ? (
+          <div className="attach">
+            <span className="attach-chip" title="Sent with your next message">
+              <span>▤ {attachment.label}</span>
+              <button type="button" onClick={onClearAttachment} aria-label="Remove">✕</button>
+            </span>
+          </div>
         ) : null}
         <label className="sr" htmlFor={uid}>Message Claude</label>
         <textarea

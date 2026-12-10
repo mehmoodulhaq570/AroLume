@@ -1,4 +1,5 @@
 mod claude;
+mod files;
 mod gitinfo;
 mod memory;
 mod pty;
@@ -23,6 +24,8 @@ pub fn run() {
             gitinfo::git_info,
             memory::memory_mb,
             gitinfo::git_changes,
+            files::read_file,
+            files::git_file_diff,
             sessions::list_sessions,
             sessions::load_session,
             pty::pty_shells,

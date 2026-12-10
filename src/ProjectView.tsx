@@ -8,6 +8,9 @@ import { Composer, prettyModel } from "./components/Composer";
 import { TerminalPanel } from "./components/TerminalPanel";
 import { ChangesPanel, type Change } from "./components/ChangesPanel";
 import { relPath } from "./components/DiffView";
+import { FileView, type AskContext } from "./components/FileView";
+import { QuickOpen } from "./components/QuickOpen";
+import { OpenFileContext } from "./components/OpenFile";
 
 function shortAgo(secs: number): string {
   const m = Math.max(0, Math.round((Date.now() / 1000 - secs) / 60));
@@ -59,6 +62,35 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   const [changesOpen, setChangesOpen] = useState(false);
   const [changes, setChanges] = useState<Change[]>([]);
   const [git, setGit] = useState<{ branch: string; changed: number } | null>(null);
+  const [openFile, setOpenFile] = useState<string | null>(null);
+  const [quick, setQuick] = useState(false);
+  const [attach, setAttach] = useState<AskContext | null>(null);
+  const recentKey = `recentFiles:${folder}`;
+  const [recent, setRecent] = useState<string[]>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(recentKey) ?? "[]");
+      return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  });
+  const open_ = useCallback(
+    (path: string) => {
+      const p = path.replace(/\\/g, "/");
+      setOpenFile(p);
+      setQuick(false);
+      setRecent((r) => {
+        const next = [p, ...r.filter((x) => x !== p)].slice(0, 20);
+        try {
+          localStorage.setItem(recentKey, JSON.stringify(next));
+        } catch {
+          /* not critical */
+        }
+        return next;
+      });
+    },
+    [recentKey],
+  );
 
   // Ctrl+` shows or hides the terminal, even while a terminal has focus.
   useEffect(() => {
@@ -68,6 +100,20 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
         e.preventDefault();
         e.stopPropagation();
         setTermOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [active]);
+
+  // Ctrl+P opens the file finder.
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "p" && !(e.target as HTMLElement | null)?.closest?.(".term-panel")) {
+        e.preventDefault();
+        e.stopPropagation();
+        setQuick((q) => !q);
       }
     };
     window.addEventListener("keydown", onKey, true);
@@ -139,13 +185,12 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   // Refresh after each turn and whenever a file-editing tool finishes.
   const doneEdits = state.items.filter((i) => i.kind === "tool" && i.status !== "running" && ["Edit", "Write", "MultiEdit"].includes(i.name)).length;
   useEffect(() => {
-    if (changesOpen && git) refreshChanges();
-  }, [changesOpen, git, doneEdits, refreshChanges]);
+    if (git) refreshChanges();
+  }, [git, doneEdits, refreshChanges]);
   useEffect(() => {
-    if (!changesOpen) return;
     window.addEventListener("focus", refreshChanges);
     return () => window.removeEventListener("focus", refreshChanges);
-  }, [changesOpen, refreshChanges]);
+  }, [refreshChanges]);
   const touched = new Set<string>();
   for (const i of state.items)
     if (i.kind === "tool" && ["Edit", "Write", "MultiEdit"].includes(i.name) && typeof i.input?.file_path === "string")
@@ -153,6 +198,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
 
   const resume = useCallback(
     (id: string) => {
+      setOpenFile(null);
       if (folder) startRaw(folder, { model: picks.current.model || undefined, mode: picks.current.mode, resume: id });
     },
     [folder, startRaw],
@@ -191,19 +237,33 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
     [respondRaw],
   );
 
-  const newSession = useCallback(() => start(folder), [folder, start]);
+  const newSession = useCallback(() => {
+    setOpenFile(null);
+    setAttach(null);
+    start(folder);
+  }, [folder, start]);
 
   // Esc stops the current turn.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const inTerminal = (e.target as HTMLElement | null)?.closest?.(".term-panel");
-      if (active && e.key === "Escape" && state.status === "busy" && !inTerminal) interrupt();
+      if (!active || e.key !== "Escape" || inTerminal) return;
+      // With a file open, Esc goes back to the chat first. Esc again stops a running turn.
+      if (openFileRef.current) setOpenFile(null);
+      else if (state.status === "busy") interrupt();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [active, state.status, interrupt]);
 
+  const openFileRef = useRef(openFile);
+  openFileRef.current = openFile;
   const others = past.filter((p) => p.id !== state.sessionId);
+  // Sidebar list: files changed in git first, then recently opened ones. Kept short.
+  const shownFiles: { path: string; status?: string }[] = [];
+  const seen = new Set<string>();
+  for (const c of changes) if (!seen.has(c.path) && shownFiles.length < 6) (seen.add(c.path), shownFiles.push({ path: c.path, status: c.status }));
+  for (const r of recent) if (!seen.has(r) && shownFiles.length < 9) (seen.add(r), shownFiles.push({ path: r }));
   const firstUser = state.items.find((i) => i.kind === "user");
   const title = firstUser && firstUser.kind === "user" ? firstUser.text : "New session";
 
@@ -277,14 +337,43 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
                   </div>
                 ) : null,
               )}
+              {shownFiles.length ? (
+                <div className="side-group">
+                  <div className="side-label">Recent and changed</div>
+                  {shownFiles.map((f) => (
+                    <button key={f.path} className={`session past file-row${openFile === f.path ? " active" : ""}`} onClick={() => open_(f.path)} title={f.path}>
+                      <span className="session-title mono">{f.path.slice(f.path.lastIndexOf("/") + 1)}<span className="file-dir">{f.path.includes("/") ? " " + f.path.slice(0, f.path.lastIndexOf("/")) : ""}</span></span>
+                      {f.status ? <span className={`chg-st st-${f.status}`}>{f.status}</span> : null}
+                    </button>
+                  ))}
+                  <div className="side-hint">Ctrl+P to find any file</div>
+                </div>
+              ) : null}
             </>
           ) : null}
         </aside>
 
         <main className="main">
           {folder ? (
-            <>
-              <Chat items={state.items} status={state.status} pending={state.pending} onAnswer={respond} folderName={folderName(folder)} cwd={folder} onStarter={send} />
+            <OpenFileContext.Provider value={open_}>
+              {/* The chat stays mounted behind the file, so it keeps its place and keeps running. */}
+              <div style={{ display: openFile ? "none" : "contents" }}>
+                <Chat items={state.items} status={state.status} pending={state.pending} onAnswer={respond} folderName={folderName(folder)} cwd={folder} onStarter={send} />
+              </div>
+              {openFile ? (
+                <FileView
+                  cwd={folder}
+                  path={openFile}
+                  git={!!git}
+                  reloadKey={`${doneEdits}:${state.status}`}
+                  onClose={() => setOpenFile(null)}
+                  onAsk={(c) => {
+                    setAttach(c);
+                    requestAnimationFrame(() => root.current?.querySelector<HTMLTextAreaElement>("textarea.prompt")?.focus());
+                  }}
+                  onOpenFile={open_}
+                />
+              ) : null}
               <Composer
                 status={state.status}
                 model={state.model}
@@ -297,8 +386,10 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
                 contextTokens={state.contextTokens}
                 onSend={send}
                 onStop={interrupt}
+                attachment={attach}
+                onClearAttachment={() => setAttach(null)}
               />
-            </>
+            </OpenFileContext.Provider>
           ) : (
             <div className="empty center">
               <h2>Open a project folder</h2>
@@ -309,9 +400,11 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
           <TerminalPanel open={termOpen} cwd={folder} onClose={() => setTermOpen(false)} onCount={setTermCount} />
         </main>
         {changesOpen && folder && git ? (
-          <ChangesPanel changes={changes} branch={git.branch} touched={touched} onRefresh={refreshChanges} onClose={() => setChangesOpen(false)} />
+          <ChangesPanel changes={changes} branch={git.branch} touched={touched} onRefresh={refreshChanges} onClose={() => setChangesOpen(false)} onOpen={open_} />
         ) : null}
       </div>
+
+      {quick && folder ? <QuickOpen cwd={folder} recent={recent} onPick={open_} onClose={() => setQuick(false)} /> : null}
 
       {(
         <footer className="statusbar">

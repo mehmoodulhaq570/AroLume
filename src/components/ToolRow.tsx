@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { OpenFileContext } from "./OpenFile";
 import type { Item } from "../claude/useClaude";
 import { DiffCounts, DiffView, diffCounts, relPath, toHunks } from "./DiffView";
 
@@ -54,6 +56,7 @@ export function ToolRow({ tool, awaiting = false, cwd }: { tool: Tool; awaiting?
   const hunks = toHunks(tool.name, tool.input);
   const showDiff = hunks && tool.status !== "denied" && tool.status !== "error";
   const cls = `tool tool-${awaiting ? "awaiting" : tool.status}`;
+  const openFile = useContext(OpenFileContext);
 
   if (showDiff && hunks) {
     const fp = filePath(tool);
@@ -69,6 +72,9 @@ export function ToolRow({ tool, awaiting = false, cwd }: { tool: Tool; awaiting?
           <span className="tool-meta">
             {awaiting ? "Waiting for you" : tool.status === "running" ? "Running…" : <DiffCounts {...counts} />}
           </span>
+          {rel && tool.status === "done" ? (
+            <button className="open-link" onClick={() => openFile(rel.replace(/\\/g, "/"))} title="Open this file">Open ↗</button>
+          ) : null}
         </div>
         <DiffView hunks={hunks} initial={8} />
       </div>
