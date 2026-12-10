@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { ProjectView, folderName } from "./ProjectView";
+import { AppIcon } from "./components/AppIcon";
 import type { Overview, Project, ProjectSummary } from "./projects";
 
 const PROJECTS_KEY = "projects";
@@ -175,7 +176,7 @@ export default function App() {
     <div className="app">
       <nav className="rail" aria-label="Projects">
         <div className="rail-logo" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--on-accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="5 16 11 11 5 6" /><line x1="13" y1="18" x2="19" y2="18" /></svg>
+          <AppIcon size={30} />
         </div>
         {projects.map((p, i) => {
           const s = summaries[p.id];

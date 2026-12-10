@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Icon, logo and splash mockup</title>
+<style>
+:root{--font:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#d9dade;color:#1d1e22;font:13px/1.5 var(--font);padding:32px}
+h1{font-size:20px;margin:0 0 4px}p.sub{color:#4a4d55;margin:0 0 8px;max-width:1000px}
+h2{font-size:15px;margin:40px 0 4px}p.note{color:#4a4d55;margin:0 0 12px;max-width:1000px}
+.concepts{display:flex;gap:20px;flex-wrap:wrap}
+.c{width:380px;background:#fff;border-radius:12px;padding:18px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+.c h3{margin:0 0 2px;font-size:14px}.c p{margin:0 0 14px;color:#555;font-size:12.5px}
+.sizes{display:flex;align-items:flex-end;gap:16px;margin-bottom:14px}
+.sizes div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;color:#777}
+.bars{display:flex;flex-direction:column;gap:6px}
+.bar{display:flex;align-items:center;gap:10px;height:40px;border-radius:8px;padding:0 12px;font-size:12px}
+.bar.d{background:#202020;color:#ddd}.bar.l{background:#eef0f3;color:#333}
+.bar .ico{display:flex;gap:4px;padding:4px;border-radius:6px}
+.bar.d .ico.act{background:#3a3a3a}.bar.l .ico.act{background:#dfe2e7}
+.lock{display:flex;align-items:center;gap:10px;margin-top:14px;padding:12px;border-radius:8px}
+.lock.d{background:#16171a;color:#e6e7ea}.lock.l{background:#f7f7f8;color:#1d1e22}
+.lock b{font-size:17px;font-weight:600;letter-spacing:-.01em}.lock span{font-weight:400;opacity:.7}
+.pick{display:inline-block;margin-top:10px;font-size:11px;font-weight:700;color:#2560c8;border:1px solid #2560c8;border-radius:5px;padding:1px 7px}
+/* splash + welcome */
+.row{display:flex;gap:24px;flex-wrap:wrap}
+.win{border-radius:10px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.18);display:flex;flex-direction:column}
+.dk{--bg:#16171a;--panel:#1f2126;--raised:#22242a;--border:#2e3138;--text:#e6e7ea;--muted:#9a9ea8;--faint:#959aa4;--accent:#6aa5ff;--on-accent:#0f1115;--ok:#4cc38a;--warn:#e5b567}
+.lt{--bg:#f7f7f8;--panel:#ffffff;--raised:#f3f4f6;--border:#dcdde2;--text:#1d1e22;--muted:#5f636c;--faint:#646871;--accent:#2560c8;--on-accent:#fff;--ok:#177346;--warn:#865c00}
+.splash{width:480px;height:300px;background:var(--bg);color:var(--text);border:1px solid var(--border);align-items:center;justify-content:center;gap:12px;position:relative}
+.splash b{font-size:20px;font-weight:600}
+.splash .st{color:var(--muted);font-size:12.5px;display:flex;gap:8px;align-items:center}
+.spin{width:12px;height:12px;border-radius:50%;border:2px solid var(--border);border-top-color:var(--accent)}
+.splash .ver{position:absolute;bottom:12px;font-size:11px;color:var(--faint);font-family:var(--mono)}
+.prog{width:140px;height:3px;border-radius:2px;background:var(--border);overflow:hidden}
+.prog i{display:block;width:45%;height:100%;background:var(--accent)}
+.welcome{width:1040px;height:600px;background:var(--bg);color:var(--text);border:1px solid var(--border);align-items:center;justify-content:center}
+.wbox{width:560px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.wbox h2{margin:6px 0 0;font-size:24px;font-weight:600}
+.wbox .lead{color:var(--muted);margin:0;font-size:14px}
+.checks{width:100%;border:1px solid var(--border);background:var(--panel);border-radius:10px;text-align:left;font-size:13px}
+.checks div{display:flex;gap:10px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--border)}
+.checks div:last-child{border:0}
+.checks .ok{color:var(--ok);font-weight:700;width:14px}.checks .w{color:var(--warn);font-weight:700;width:14px}
+.checks small{margin-left:auto;color:var(--faint);font-family:var(--mono)}
+.btns{display:flex;gap:10px}
+.b{border:1px solid var(--border);background:var(--raised);border-radius:8px;padding:8px 16px;font-weight:600}
+.b.p{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.recent{width:100%;text-align:left}
+.recent .h{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:4px}
+.recent div.i{display:flex;gap:10px;padding:6px 10px;border-radius:7px}
+.recent .p{font-family:var(--mono);font-size:12px;color:var(--faint)}
+.tips{color:var(--faint);font-size:12px}.tips kbd{font:11px var(--mono);border:1px solid var(--border);border-radius:4px;padding:0 4px;color:var(--muted)}
+.panel{background:#fff;border-radius:12px;padding:22px;box-shadow:0 4px 18px rgba(0,0,0,.08);max-width:1180px}
+.panel .sizes{gap:28px;margin:0}
+.place{display:flex;gap:18px;align-items:center;margin-bottom:12px}
+.tbar{display:flex;align-items:center;gap:6px;height:48px;border-radius:8px;padding:0 14px;flex:1}
+.tbar.d{background:#1f1f1f;color:#ddd}.tbar.l{background:#f3f3f3;color:#333;border:1px solid #e2e2e2}
+.tbar .slot{width:40px;height:40px;border-radius:6px;display:flex;align-items:center;justify-content:center;position:relative}
+.tbar.d .slot.on{background:#353535}.tbar.l .slot.on{background:#e3e3e3}
+.tbar .slot.on::after{content:"";position:absolute;bottom:2px;width:14px;height:3px;border-radius:2px;background:#5fb2f2}
+.tbar .gen{width:24px;height:24px;border-radius:5px;opacity:.55}
+.start{width:330px;background:#202020;border-radius:10px;padding:16px;color:#ddd;font-size:12px}
+.start .g{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:10px}
+.start .g div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;text-align:center}
+.start .g i{width:40px;height:40px;border-radius:8px;background:#3a3a3a;display:block}
+.mini{width:360px;height:220px;border-radius:10px;overflow:hidden;display:flex;border:1px solid #2e3138;background:#16171a}
+.mini .rail{width:52px;background:#1b1c20;border-right:1px solid #2e3138;display:flex;flex-direction:column;align-items:center;gap:9px;padding-top:9px}
+.mini .ri{width:34px;height:34px;border-radius:9px;background:#22242a;border:1px solid #2e3138;color:#c9ccd3;font:700 11px var(--font);display:flex;align-items:center;justify-content:center}
+.mini .ri.on{border-color:#6aa5ff;color:#e6e7ea}
+.mini .body{flex:1;padding:14px;color:#9a9ea8;font-size:12px;display:flex;flex-direction:column;gap:8px}
+.mini .btn{align-self:flex-start;background:#6aa5ff;color:#0f1115;border-radius:7px;padding:4px 12px;font-weight:600}
+.lockups{display:flex;flex-direction:column;gap:12px}
+</style></head><body>
+<h1>App icon, logo and splash screen</h1>
+<p class="sub">Mockup only. The chosen icon is 33, Glow window, from design/icons: a dark terminal window with a glowing purple-to-orange frame, a prompt and an asterisk. It keeps its own colours; the app itself stays blue. Below: the icon at every size Windows needs, in the taskbar and Start menu, inside the app, on the splash screen and on the welcome screen.</p>
+
+<h2>1. The icon at every size</h2>
+<p class="note">Windows uses the icon from 256 px (Start menu, installer) down to 16 px (title bar, small taskbar). Below 32 px the three window dots smear into one blur, so the small sizes drop them and thicken the lines. Same icon, drawn for its size.</p>
+<div class="panel"><div class="sizes" id="sizes"></div></div>
+
+<h2>2. On the taskbar and in the Start menu</h2>
+<p class="note">The glow keeps it visible on both dark and light taskbars. The open-app state gets the usual highlight behind it.</p>
+<div class="panel" id="places"></div>
+
+<h2>3. Inside the app</h2>
+<p class="note">The small logo at the top of the project rail becomes the glow window. Everything else in the app stays blue, so the icon is the one warm accent. The logo with the name is for the splash screen, the welcome screen and the installer.</p>
+<div class="panel row" id="inapp"></div>
+
+<h2>4. Splash screen while the app starts</h2>
+<p class="note">Shown for the second or so before the window is ready. Same size as a small dialog, no title bar, follows the theme. The line under the name says what is happening: "Starting…", then "Waking claude-terminal…" when the last project resumes.</p>
+<div class="row">
+  <div class="win splash dk" data-splash></div>
+  <div class="win splash lt" data-splash></div>
+</div>
+
+<h2>5. Welcome screen on first start (no folder open yet)</h2>
+<p class="note">Replaces today's plain empty window. It checks that the Claude CLI is installed and signed in before you start, so a missing login shows here instead of as a silent failure later (this is the "login handling" from Phase 3). Recent folders come from the project list.</p>
+<div class="row">
+  <div class="win welcome dk" data-welcome="ok"></div>
+</div>
+<p class="note" style="margin-top:20px">Same screen in light mode, when the CLI is not signed in.</p>
+<div class="row">
+  <div class="win welcome lt" data-welcome="login"></div>
+</div>
+
+<script>
+// Icon 33, Glow window. `small` drops the window dots and thickens lines for 16-24 px.
+let gid = 0;
+function glow(size, small = size <= 24) {
+  const id = "gw" + gid++;
+  const w = small ? 4.6 : 3.6, sw = small ? 4 : 3.2;
+  const star = [0, 45, 90, 135].map((a) => { const t = a * Math.PI / 180, dx = Math.cos(t) * 6.5, dy = Math.sin(t) * 6.5; return `<line x1="${44 - dx}" y1="${36 - dy}" x2="${44 + dx}" y2="${36 + dy}" stroke="#ff6a3d" stroke-width="${sw}" stroke-linecap="round"/>`; }).join("");
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" overflow="visible"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="4" y1="6" x2="60" y2="58"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#ff6a3d"/></linearGradient><filter id="${id}f" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter></defs>
+    <rect x="6" y="10" width="52" height="44" rx="9" fill="none" stroke="url(#${id})" stroke-width="3" filter="url(#${id}f)" opacity=".9"/>
+    <rect x="6" y="10" width="52" height="44" rx="9" fill="#111218" stroke="url(#${id})" stroke-width="${small ? 3.2 : 2.4}"/>
+    ${small ? "" : `<line x1="7" y1="21" x2="57" y2="21" stroke="#23252e" stroke-width="1.2"/><circle cx="13" cy="16" r="2.1" fill="#ff5f57"/><circle cx="18.5" cy="16" r="2.1" fill="#febc2e"/><circle cx="24" cy="16" r="2.1" fill="#28c840"/>`}
+    <polyline points="17,29 24,34 17,39" fill="none" stroke="#f4f5f8" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/><line x1="27" y1="40" x2="33" y2="40" stroke="#f4f5f8" stroke-width="${w}" stroke-linecap="round"/>${star}</svg>`;
+}
+const ICONS = { A: { svg: (s) => glow(s) } };
+
+document.getElementById("sizes").innerHTML = [256, 128, 64, 48, 32, 24, 16].map((s) => `<div>${glow(s)}${s} px${s <= 24 ? " (small)" : ""}</div>`).join("");
+
+const gen = (c) => `<span class="gen" style="background:${c}"></span>`;
+document.getElementById("places").innerHTML = `
+  <div class="place"><div class="tbar d"><span class="slot">${gen("#3b82f6")}</span><span class="slot">${gen("#e5e7eb")}</span><span class="slot on">${glow(24)}</span><span class="slot">${gen("#22c55e")}</span><span style="margin-left:12px">Dark taskbar, app open</span></div></div>
+  <div class="place"><div class="tbar l"><span class="slot">${gen("#3b82f6")}</span><span class="slot">${gen("#6b7280")}</span><span class="slot on">${glow(24)}</span><span class="slot">${gen("#22c55e")}</span><span style="margin-left:12px">Light taskbar, app open</span></div></div>
+  <div class="place"><div class="start">Pinned<div class="g"><div><i></i>Edge</div><div>${glow(40, false)}Claude Terminal</div><div><i></i>Files</div><div><i></i>Settings</div></div></div>
+    <div class="lockups"><div class="lock d">${glow(32, false)}<b>Claude <span>Terminal</span></b></div><div class="lock l">${glow(32, false)}<b>Claude <span>Terminal</span></b></div></div></div>`;
+
+document.getElementById("inapp").innerHTML = `
+  <div class="mini"><div class="rail">${glow(30)}<div class="ri on">CT</div><div class="ri">AP</div></div>
+    <div class="body"><b style="color:#e6e7ea">claude-terminal</b>The rail logo, 30 px, small version.<span class="btn">+ New session</span>Buttons and links stay blue.</div></div>
+  <div class="mini" style="background:#f7f7f8;border-color:#dcdde2"><div class="rail" style="background:#efeff1;border-color:#dcdde2">${glow(30)}<div class="ri on" style="background:#f3f4f6;border-color:#2560c8;color:#1d1e22">CT</div><div class="ri" style="background:#f3f4f6;border-color:#dcdde2;color:#3a3d44">AP</div></div>
+    <div class="body" style="color:#5f636c"><b style="color:#1d1e22">claude-terminal</b>Same logo in light mode: the dark window reads well on light grey.<span class="btn" style="background:#2560c8;color:#fff">+ New session</span></div></div>`;
+
+for (const el of document.querySelectorAll("[data-splash]")) {
+  el.innerHTML = `${ICONS.A.svg(72)}<b>Claude Terminal</b><div class="st"><span class="spin"></span>Starting…</div><div class="prog"><i></i></div><span class="ver">v0.1.0</span>`;
+}
+for (const el of document.querySelectorAll("[data-welcome]")) {
+  const ok = el.dataset.welcome === "ok";
+  el.innerHTML = `<div class="wbox">${ICONS.A.svg(64)}
+    <h2>Welcome to Claude Terminal</h2>
+    <p class="lead">Open a project folder to start a chat with Claude in it.</p>
+    <div class="checks">
+      <div><span class="ok">✓</span>Claude CLI found <small>claude 2.4.1</small></div>
+      ${ok ? '<div><span class="ok">✓</span>Signed in <small>Pro plan</small></div>'
+           : '<div><span class="w">!</span>Not signed in. Claude needs a login before it can answer.<small></small></div>'}
+      <div><span class="ok">✓</span>Git found <small>git 2.51</small></div>
+    </div>
+    <div class="btns">${ok ? '<span class="b p">Open folder…</span>' : '<span class="b p">Sign in</span><span class="b">Open folder…</span>'}</div>
+    ${ok ? `<div class="recent"><div class="h">Recent</div>
+      <div class="i"><b>claude-terminal</b><span class="p">D:\\Projects\\claude-terminal</span></div>
+      <div class="i"><b>api</b><span class="p">D:\\Projects\\api</span></div></div>` : ""}
+    <div class="tips"><kbd>Ctrl+P</kbd> find a file · <kbd>Ctrl+\`</kbd> terminal · <kbd>Ctrl+1</kbd>–<kbd>9</kbd> switch project</div>
+  </div>`;
+}
+</script>
+</body></html>

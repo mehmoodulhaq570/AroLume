@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Light mode mockup</title>
+<style>
+/* Dark tokens = the app today (src/styles.css). Light tokens = the proposal. */
+.dark{--bg:#16171a;--side:#1b1c20;--panel:#1f2126;--raised:#22242a;--hover:#2a2d35;--border:#2e3138;--border-strong:#3a3d46;--text:#e6e7ea;--text-2:#c9ccd3;--muted:#9a9ea8;--faint:#959aa4;--accent:#6aa5ff;--on-accent:#0f1115;--ok:#4cc38a;--err:#ff8a8a;--warn:#e5b567;
+  --add-bg:rgba(76,195,138,.13);--del-bg:rgba(255,138,138,.13);--warn-bg:rgba(229,181,103,.12);--accent-bg:rgba(106,165,255,.12);--shadow:0 6px 20px rgba(0,0,0,.5);--code-bg:#141518;--lnum:#5d616b;--term-bg:#121316;--term-fg:#d4d6db}
+.light{--bg:#f7f7f8;--side:#efeff1;--panel:#ffffff;--raised:#f3f4f6;--hover:#e7e8eb;--border:#dcdde2;--border-strong:#c6c8ce;--text:#1d1e22;--text-2:#3a3d44;--muted:#5f636c;--faint:#646871;--accent:#2560c8;--on-accent:#ffffff;--ok:#177346;--err:#b93236;--warn:#865c00;
+  --add-bg:rgba(29,129,80,.11);--del-bg:rgba(196,55,59,.09);--warn-bg:rgba(201,140,20,.12);--accent-bg:rgba(37,96,200,.09);--shadow:0 6px 20px rgba(20,22,30,.14);--code-bg:#f3f4f6;--lnum:#9a9ea7;--term-bg:#ffffff;--term-fg:#24262b}
+:root{--font:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono","Cascadia Code",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#d9dade;color:#1d1e22;font:13px/1.5 var(--font);padding:32px}
+h1{font-size:20px;margin:0 0 4px}p.sub{color:#4a4d55;margin:0 0 8px;max-width:1000px}
+h2{font-size:15px;margin:40px 0 4px}p.note{color:#4a4d55;margin:0 0 12px;max-width:1000px}
+
+/* window */
+.win{width:1180px;height:640px;background:var(--bg);color:var(--text);border:1px solid var(--border-strong);border-radius:10px;display:flex;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.18)}
+.rail{width:56px;background:var(--side);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:10px}
+.logo{width:28px;height:28px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center}
+.ri{width:38px;height:38px;border-radius:10px;background:var(--raised);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;position:relative;color:var(--text-2)}
+.ri.on{border-color:var(--accent);color:var(--text)}
+.ri .d{position:absolute;right:-2px;bottom:-2px;width:9px;height:9px;border-radius:50%;background:var(--ok);border:2px solid var(--side)}
+.ri .b{position:absolute;right:-5px;top:-5px;min-width:16px;height:16px;border-radius:8px;background:#c98a14;color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center}
+.ri.add{border-style:dashed;background:none;color:var(--faint);font-weight:400;font-size:18px}
+.col{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{height:42px;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 14px;gap:10px;background:var(--bg)}
+.pill{border:1px solid var(--border);border-radius:7px;padding:3px 10px;display:flex;gap:8px;align-items:center;background:var(--panel)}
+.pill b{font-weight:600}.pill span{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.sp{flex:1}
+.tb{display:flex;gap:6px;align-items:center;color:var(--text-2);padding:3px 8px;border-radius:6px}
+.tb.on{background:var(--hover);color:var(--text)}
+.kbd{font:10.5px var(--mono);color:var(--faint);border:1px solid var(--border);border-radius:4px;padding:0 4px}
+.badge{background:var(--accent);color:var(--on-accent);border-radius:9px;padding:0 6px;font-size:11px;font-weight:700}
+.body{flex:1;display:flex;min-height:0}
+.side{width:250px;background:var(--side);border-right:1px solid var(--border);padding:12px;display:flex;flex-direction:column;gap:6px}
+.side .pn{font-weight:600}.side .pp{font:11px var(--mono);color:var(--muted);margin-top:-6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.new{background:var(--accent);color:var(--on-accent);border-radius:8px;text-align:center;padding:7px;font-weight:600;margin:6px 0}
+.ses{padding:6px 10px;border-radius:7px;display:flex;justify-content:space-between;color:var(--text-2)}
+.ses.on{background:var(--hover);color:var(--text);font-weight:500}
+.ses small{color:var(--faint)}
+.lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-top:8px;padding:0 4px}
+.file{font:12px var(--mono);display:flex;justify-content:space-between;padding:4px 10px;color:var(--text-2)}
+.M{color:var(--warn);font-weight:700}.A{color:var(--ok);font-weight:700}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.chat{flex:1;padding:18px 40px 0;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.me{align-self:flex-end;background:var(--raised);border:1px solid var(--border);border-radius:12px;padding:8px 14px;max-width:70%}
+.who{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px;font-weight:600}
+.who i{width:16px;height:16px;border-radius:4px;background:var(--accent-bg);display:inline-flex}
+.txt code{font:12px var(--mono);background:var(--code-bg);border:1px solid var(--border);border-radius:4px;padding:0 4px}
+.tool{border:1px solid var(--border);border-radius:9px;background:var(--panel);padding:7px 12px;display:flex;gap:10px;align-items:center}
+.tool .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.tool b{font-weight:600}.mono{font:12px var(--mono);color:var(--muted)}.tool .r{margin-left:auto;color:var(--faint);font-size:12px}
+.card{border:1px solid var(--border);border-radius:9px;background:var(--panel);overflow:hidden}
+.card .hd{display:flex;gap:8px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--border)}
+.card .hd b{font-weight:600}.plus{color:var(--ok);font:12px var(--mono)}.minus{color:var(--err);font:12px var(--mono)}
+.ln{display:flex;font:12px/1.65 var(--mono)}
+.ln i{width:34px;text-align:right;padding-right:8px;color:var(--lnum);font-style:normal}
+.ln span{padding:0 10px;white-space:pre}
+.ln.a{background:var(--add-bg)}.ln.a span{color:var(--ok)}
+.ln.d{background:var(--del-bg)}.ln.d span{color:var(--err)}
+.perm{border:1px solid var(--accent);border-radius:12px;background:var(--panel);padding:12px 14px;display:flex;flex-direction:column;gap:9px}
+.perm .t{font-weight:600;font-size:14px}
+.btns{display:flex;gap:8px;align-items:center}
+.btn{border:1px solid var(--border);border-radius:8px;padding:5px 12px;background:var(--raised);color:var(--text)}
+.btn.pri{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+.btn small{opacity:.65;margin-left:4px;font-family:var(--mono)}
+.why{flex:1;border:1px solid var(--border);border-radius:8px;padding:5px 10px;color:var(--faint);background:var(--bg)}
+.comp{margin:12px 40px 14px;border:1px solid var(--border);border-radius:12px;background:var(--panel);padding:10px 12px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
+.comp .ph{color:var(--faint)}
+.chips{display:flex;gap:8px;align-items:center}
+.chip{border:1px solid var(--border);background:var(--raised);border-radius:8px;padding:3px 10px;font-size:12px;font-weight:600;color:var(--text-2)}
+.meter{margin-left:auto;display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px}
+.meter s{display:block;width:70px;height:4px;border-radius:2px;background:var(--hover);position:relative;text-decoration:none}
+.meter s::after{content:"";position:absolute;inset:0 70% 0 0;background:var(--accent);border-radius:2px}
+.send{width:34px;height:34px;border-radius:9px;background:var(--accent);display:flex;align-items:center;justify-content:center;color:var(--on-accent);font-weight:700}
+.status{height:26px;border-top:1px solid var(--border);background:var(--side);display:flex;align-items:center;gap:16px;padding:0 12px;font-size:12px;color:var(--muted)}
+.status .th{display:flex;gap:5px;align-items:center;padding:1px 6px;border-radius:5px}
+.status .th.on{background:var(--hover);color:var(--text)}
+/* file view */
+.fbar{height:42px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;padding:0 14px}
+.fb{border:1px solid var(--border);background:var(--raised);border-radius:6px;padding:2px 10px;font-size:12px;color:var(--text)}
+.seg{display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden;font-size:12px}
+.seg span{padding:2px 12px;color:var(--muted)}.seg .on{background:var(--hover);color:var(--text)}
+.wait{display:flex;gap:10px;align-items:center;padding:5px 16px;font-size:12px;background:var(--accent-bg);border-bottom:1px solid var(--border)}
+.stale{display:flex;gap:10px;align-items:center;padding:5px 16px;font-size:12px;background:var(--warn-bg);color:var(--warn);border-bottom:1px solid var(--border)}
+.frow{flex:1;display:flex;min-height:0}
+.doc{flex:1;padding:22px 40px;position:relative}
+.doc h1{font-size:24px;margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.doc h2{font-size:18px;margin:16px 0 6px}
+.doc pre{font:12.5px var(--mono);background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin:8px 0}
+.hl{background:rgba(229,181,103,.35);border-radius:2px}.hl.cur{background:#e5b567;color:#16171b}
+.light .hl{background:rgba(240,190,60,.35)}.light .hl.cur{background:#f0be3c;color:#1d1e22}
+.find{position:absolute;top:8px;right:16px;display:flex;gap:6px;align-items:center;padding:4px 8px 4px 4px;background:var(--panel);border:1px solid var(--border);border-radius:8px;box-shadow:var(--shadow)}
+.find .in{width:170px;border:1px solid var(--accent);border-radius:5px;padding:2px 8px;font:12px var(--mono);background:var(--raised)}
+.find small{color:var(--muted);padding:0 6px}
+.outline{width:200px;border-left:1px solid var(--border);padding:22px 14px;font-size:12.5px;color:var(--text-2)}
+.outline div{padding:3px 4px}.outline .c{color:var(--accent)}
+.term{height:190px;border-top:1px solid var(--border);background:var(--term-bg);display:flex;flex-direction:column}
+.tabs{display:flex;gap:2px;padding:4px 8px;border-bottom:1px solid var(--border);background:var(--side);font-size:12px}
+.tabs span{padding:2px 10px;border-radius:5px;color:var(--muted)}.tabs .on{background:var(--term-bg);color:var(--text);border:1px solid var(--border)}
+.tx{flex:1;padding:8px 14px;font:12.5px/1.6 var(--mono);color:var(--term-fg);white-space:pre}
+.tx .g{color:var(--ok)}.tx .b{color:var(--accent)}.tx .y{color:var(--warn)}
+.chg{width:270px;border-left:1px solid var(--border);background:var(--side);font-size:12.5px}
+.chg .h{padding:9px 12px;border-bottom:1px solid var(--border);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.chg .r{display:flex;gap:8px;padding:4px 12px;align-items:center}.chg .r.s{background:var(--hover)}
+.tag{margin-left:auto;font-size:10px;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 4px}
+/* compare + swatches */
+.pair{display:flex;gap:24px;flex-wrap:wrap}
+.menu{position:absolute;bottom:30px;left:12px;background:var(--panel);border:1px solid var(--border);border-radius:9px;box-shadow:var(--shadow);padding:4px;width:210px;font-size:12.5px;z-index:2;color:var(--text)}
+.menu div{padding:5px 10px;border-radius:6px;display:flex;justify-content:space-between}
+.menu .on{color:var(--accent);background:var(--hover)}
+.menu small{color:var(--faint)}
+table.sw{border-collapse:collapse;background:#fff;font-size:12.5px}
+table.sw td,table.sw th{padding:5px 12px;border-bottom:1px solid #e4e5e9;text-align:left}
+table.sw th{background:#f0f1f3;font-weight:600}
+.s{display:inline-block;width:46px;height:18px;border-radius:4px;border:1px solid rgba(0,0,0,.15);vertical-align:middle;margin-right:6px}
+code.v{font:12px var(--mono);color:#555}
+</style></head><body>
+<h1>Light mode for Claude Terminal</h1>
+<p class="sub">Mockup only. The same screens drawn with the proposed light colours, plus today's dark for comparison. Both themes use one set of colour names, so every part of the app switches together. Default: follow the Windows setting.</p>
+
+<h2>1. Chat in light mode</h2>
+<p class="note">Soft grey background, white cards and message box, a deeper blue accent so buttons and links stay readable on white. Diff and status colours are darker than in dark mode for the same reason.</p>
+<div class="light" data-screen="chat"></div>
+
+<h2>2. Same screen in dark (today)</h2>
+<p class="note">Unchanged, except that the colours typed straight into the CSS today (diff backgrounds, warning bars, shadows) move into the shared colour names.</p>
+<div class="dark" data-screen="chat"></div>
+
+<h2>3. File view, find and terminal in light mode</h2>
+<p class="note">The waiting bar uses a light blue tint, the Reload bar a light amber. Find matches are amber, the current one solid. The terminal turns white with dark text; its colours switch at once without restarting the shell.</p>
+<div class="light" data-screen="file"></div>
+
+<h2>4. Theme switch in the status bar</h2>
+<p class="note">A small button at the left of the status bar opens this menu. System follows Windows and changes when Windows does. The choice is remembered. The window title bar follows too.</p>
+<div class="pair">
+  <div class="light" data-screen="menu"></div>
+  <div class="dark" data-screen="menu"></div>
+</div>
+
+<h2>5. Colour names, dark and light</h2>
+<p class="note">Every text colour meets WCAG AA contrast (4.5:1) on every background in both themes (checked, worst case on hover rows). This needs one small change to dark: hint text goes from #8b909a to #959aa4, which was 4.3:1 on hover rows.</p>
+<table class="sw" id="sw"><tr><th>Name</th><th>Used for</th><th>Dark (today)</th><th>Light (proposed)</th></tr></table>
+
+<template id="t-chat">
+<div class="win">
+  <div class="rail">
+    <div class="logo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--on-accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 16 11 11 5 6"/><line x1="13" y1="18" x2="19" y2="18"/></svg></div>
+    <div class="ri on">CT<span class="d"></span></div>
+    <div class="ri">AP<span class="b">1</span></div>
+    <div class="ri add">+</div>
+  </div>
+  <div class="col">
+    <div class="top"><span class="sp"></span><span class="pill"><b>claude-terminal</b><span>D:\Projects\…</span></span><span class="sp"></span><span class="tb on">Changes <span class="badge">3</span></span><span class="tb">Terminal <span class="kbd">Ctrl+`</span></span></div>
+    <div class="body">
+      <div class="side">
+        <div class="pn">claude-terminal</div><div class="pp">D:\Projects\claude-terminal</div>
+        <div class="new">+ New session</div>
+        <div class="ses on">Add light mode to the app</div>
+        <div class="lbl">Today</div>
+        <div class="ses">Fix file view issues <small>2h</small></div>
+        <div class="ses">Add Ctrl+F find <small>3h</small></div>
+        <div class="lbl">Recent and changed</div>
+        <div class="file">src/styles.css <span class="M">M</span></div>
+        <div class="file">src/theme.ts <span class="A">A</span></div>
+      </div>
+      <div class="main">
+        <div class="chat">
+          <div class="me">Add a light theme that follows Windows.</div>
+          <div class="who"><i></i>Claude</div>
+          <div class="txt">I'll add light colours next to the dark ones in <code>styles.css</code> and a small switch in the status bar.</div>
+          <div class="tool"><span class="dot"></span><b>Read</b><span class="mono">src/styles.css</span><span class="r">364 lines</span></div>
+          <div class="card"><div class="hd"><b>Edited</b><span class="mono">src/styles.css</span><span class="sp"></span><span class="plus">+2</span> <span class="minus">−1</span></div>
+            <div class="ln"><i>2</i><span>  :root {</span></div>
+            <div class="ln d"><i>3</i><span>-   --bg: #16171a;</span></div>
+            <div class="ln a"><i>3</i><span>+   --bg: var(--bg-dark);</span></div>
+            <div class="ln a"><i>4</i><span>+   --bg-light: #f7f7f8;</span></div>
+          </div>
+          <div class="perm"><div class="t">Allow Claude to change src/theme.ts?</div>
+            <div class="btns"><span class="btn pri">Allow once <small>1</small></span><span class="btn">Allow all edits this session <small>2</small></span><span class="btn">Deny <small>3</small></span><span class="why">Tell Claude why, then Enter to deny</span></div></div>
+        </div>
+        <div class="comp"><span class="ph">Ask Claude…  (Enter to send, Shift+Enter for a new line)</span>
+          <div class="chips"><span class="chip">✦ Sonnet 5.5</span><span class="chip">Ask before edits</span><span class="meter"><s></s>56k / 200k</span><span class="send">↑</span></div></div>
+      </div>
+    </div>
+    <div class="status"><span class="th">◐ System</span><span>⎇ main · 3 changed</span><span>● 1 needs you</span><span class="sp"></span><span>Memory 640 MB</span><span>56k / 200k tokens</span><span>Sonnet 5.5</span></div>
+  </div>
+</div>
+</template>
+
+<template id="t-file">
+<div class="win" style="height:700px">
+  <div class="rail"><div class="logo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--on-accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 16 11 11 5 6"/><line x1="13" y1="18" x2="19" y2="18"/></svg></div><div class="ri on">CT<span class="d"></span></div><div class="ri add">+</div></div>
+  <div class="col">
+    <div class="top"><span class="sp"></span><span class="pill"><b>claude-terminal</b><span>D:\Projects\…</span></span><span class="sp"></span><span class="tb on">Changes <span class="badge">1</span></span><span class="tb on">Terminal <span class="kbd">Ctrl+`</span></span></div>
+    <div class="body">
+      <div class="main">
+        <div class="fbar"><span class="fb">← Chat <span class="kbd">Esc</span></span><b style="font:600 13px var(--mono)">README.md</b><span class="sp"></span><span class="seg"><span class="on">Rendered</span><span>Source</span><span>Diff</span></span><span class="fb">Copy path</span></div>
+        <div class="wait">Claude is waiting for your answer in the chat. <span class="fb">Back to chat</span></div>
+        <div class="stale">This file changed on disk. <span class="fb">Reload</span> <span style="color:var(--faint)">Keeps your place.</span></div>
+        <div class="frow">
+          <div class="doc">
+            <div class="find"><span class="in">theme</span><small>1 of 2</small><span>↑</span><span>↓</span><span>✕</span></div>
+            <h1>Claude Terminal</h1>
+            <p>A light desktop app for Claude Code. Pick a <span class="hl cur">theme</span> in the status bar.</p>
+            <h2>Themes</h2>
+            <p>System follows Windows. Light and Dark stay fixed. The <span class="hl">theme</span> is remembered.</p>
+            <pre>npm run tauri dev</pre>
+          </div>
+          <div class="outline"><div style="font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:600">ON THIS PAGE</div><div class="c">Claude Terminal</div><div style="padding-left:14px">Themes</div></div>
+        </div>
+        <div class="term"><div class="tabs"><span class="on">pwsh</span><span>bash</span><span>+</span></div>
+<div class="tx"><span class="g">PS</span> <span class="b">D:\Projects\claude-terminal</span>&gt; npm test
+
+ <span class="g">✓</span> src/components/DiffView.test.ts (9 tests)
+ <span class="g">✓</span> src/components/FileView.test.ts (9 tests)
+ <span class="y">Test Files</span>  4 passed (4)</div></div>
+      </div>
+      <div class="chg"><div class="h">Changes · main</div><div class="r s"><span class="M">M</span> README.md <span class="tag">Claude</span></div><div class="r"><span class="A">A</span> src/theme.ts</div><div style="padding:8px 12px;color:var(--muted)"><span class="plus">+42</span> <span class="minus">−7</span> across 2 files</div></div>
+    </div>
+    <div class="status"><span class="th">☀ Light</span><span>⎇ main · 2 changed</span><span class="sp"></span><span>Memory 640 MB</span></div>
+  </div>
+</div>
+</template>
+
+<template id="t-menu">
+<div class="win" style="width:560px;height:240px;position:relative;flex-direction:column">
+  <div style="flex:1;padding:20px;color:var(--muted)">…</div>
+  <div class="menu"><div class="on">◐ System <small>follows Windows</small></div><div>☀ Light</div><div>☾ Dark</div></div>
+  <div class="status"><span class="th on">◐ System</span><span>⎇ main</span><span class="sp"></span><span>Memory 640 MB</span></div>
+</div>
+</template>
+
+<script>
+for (const el of document.querySelectorAll("[data-screen]")) {
+  el.appendChild(document.getElementById("t-" + el.dataset.screen).content.cloneNode(true));
+}
+const rows = [
+  ["bg","Window background"],["side","Rail, sidebar, status bar"],["panel","Cards, message box"],["raised","Buttons, chips"],["hover","Hover and selected rows"],
+  ["border","Lines between areas"],["text","Main text"],["text-2","Secondary text"],["muted","Labels"],["faint","Hints, placeholders"],
+  ["accent","Buttons, links, focus"],["ok","Added lines, success"],["err","Removed lines, errors"],["warn","Modified, warnings"],
+  ["add-bg","Added line background"],["del-bg","Removed line background"],["code-bg","Inline code, code blocks"],["term-bg","Terminal"],
+];
+const probe = (cls, name) => { const d = document.createElement("div"); d.className = cls; document.body.appendChild(d); const v = getComputedStyle(d).getPropertyValue("--" + name).trim(); d.remove(); return v; };
+const sw = document.getElementById("sw");
+for (const [n, use] of rows) {
+  const a = probe("dark", n), b = probe("light", n);
+  sw.insertAdjacentHTML("beforeend", `<tr><td><code class="v">--${n}</code></td><td>${use}</td><td><span class="s" style="background:${a}"></span><code class="v">${a}</code></td><td><span class="s" style="background:${b}"></span><code class="v">${b}</code></td></tr>`);
+}
+</script>
+</body></html>

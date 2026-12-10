@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- New app icon: a dark terminal window with a glowing purple-to-orange frame. Sizes 32 px and below use a simpler form without the window dots. The logo at the top of the project rail uses the same icon.
 - File view: opens any project file in place of the chat (the message box stays). Markdown shows Rendered with a heading outline; every file has Source and Diff (against git HEAD). Open files from the Changes panel, the "Open" link on edit rows, the sidebar list or Ctrl+P. Esc goes back to the chat.
 - Select text in the file view and press "Ask Claude" to send it with your next message.
 - A bar offers Reload when the open file changes on disk.

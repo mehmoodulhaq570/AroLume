@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>20 icon ideas</title>
+<style>
+:root{--font:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#0d0f14;color:#e6e9f0;font:13px/1.5 var(--font);padding:36px}
+h1{font-size:22px;margin:0 0 6px}
+p.sub{color:#9aa3b5;margin:0 0 6px;max-width:1100px}
+.rules{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 28px}
+.rules span{border:1px solid #2a3040;border-radius:20px;padding:2px 12px;color:#b8c0d0;font-size:12px}
+.rules span.no{color:#e08a8a;border-color:#4a2a2e}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:18px;max-width:1400px}
+.card{background:#151924;border:1px solid #232938;border-radius:14px;padding:18px 16px 14px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.n{align-self:flex-start;font-size:11px;color:#6f7890;font-weight:700;letter-spacing:.05em}
+.big{filter:drop-shadow(0 8px 18px rgba(0,0,0,.45))}
+.card h3{margin:2px 0 0;font-size:14px;font-weight:600;text-align:center}
+.card p{margin:0;color:#9aa3b5;font-size:12px;text-align:center;min-height:54px}
+.small{display:flex;gap:10px;align-items:center;justify-content:center;width:100%;padding:8px;border-radius:8px}
+.small.d{background:#202020}.small.l{background:#eef0f3}
+.from{font-size:11px;color:#7f8aa3;border-top:1px solid #232938;width:100%;padding-top:8px;text-align:center}
+</style></head><body>
+<h1>20 icon ideas, each from something the app does</h1>
+<p class="sub">Mockup only. Method: start from what the app does that a plain terminal does not (you approve every change, every edit is a diff, projects sleep to save memory, several projects run side by side, it plans before it builds, it calls you when it needs you), and draw that one idea as simply as possible. Blue is you and the app, mint is Claude's side. Each icon is shown large, then at 32 and 16 px on a dark and a light taskbar.</p>
+<div class="rules"><span class="no">no &gt;_ prompt</span><span class="no">no spark or asterisk</span><span class="no">no window dots</span><span class="no">no orange</span><span>one idea per icon</span><span>readable at 16 px</span><span>works with any app name</span></div>
+<div class="grid" id="grid"></div>
+
+<h1 style="margin-top:48px">21–32: closer to our theme</h1>
+<p class="sub">Same method, but each one keeps the terminal at its heart: the block cursor, lines of output, the Enter key, the shell pipe, the shell itself. Still in the app's own blue, mint and dark tiles, still without the &gt;_ prompt, a spark, window dots or orange.</p>
+<div class="grid" id="grid2" style="margin-top:20px"></div>
+
+<h1 style="margin-top:48px">33–44: from the window reference</h1>
+<p class="sub">Variations on the reference you sent: a terminal window with a glowing purple-to-orange border, the &gt;_ prompt and an asterisk. 33 stays close to it; the others change one thing each, several of them borrowing this app's own ideas (status dots, stacked projects, approval, our blue and mint).</p>
+<div class="grid" id="grid3" style="margin-top:20px"></div>
+
+<h1 style="margin-top:48px">45–50: Glow window in our app colours</h1>
+<p class="sub">Your pick, 33, redrawn with the exact colours from src/styles.css: window #16171a, text #e6e7ea, accent blue #6aa5ff, green #4cc38a, red #ff8a8a, amber #e5b567, and the light mode accent #2560c8. The three window dots use the app's own red, amber and green.</p>
+<div class="grid" id="grid4" style="margin-top:20px"></div>
+
+<script>
+const B = "#5b9bff", M = "#45d6a4", W = "#e9edf5";
+const tile = (id, light) => light
+  ? `<rect x="2" y="2" width="60" height="60" rx="14" fill="#eef2f8"/>`
+  : `<defs><linearGradient id="g${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1c2740"/><stop offset="1" stop-color="#121621"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="14" fill="url(#g${id})"/>`;
+// Text cursor (I-beam) at x from y1 to y2.
+const ib = (x, y1, y2, c, w = 5) => `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/><line x1="${x - 4.5}" y1="${y1}" x2="${x + 4.5}" y2="${y1}" stroke="${c}" stroke-width="3.5" stroke-linecap="round"/><line x1="${x - 4.5}" y1="${y2}" x2="${x + 4.5}" y2="${y2}" stroke="${c}" stroke-width="3.5" stroke-linecap="round"/>`;
+const S = `fill="none" stroke-linecap="round" stroke-linejoin="round"`;
+
+const IDEAS = [
+  { name: "Two-hand check", from: "You approve every change",
+    note: "A check mark in two colours: Claude makes the short stroke, you finish it. Nothing lands without both.",
+    art: () => `<g ${S} stroke-width="7"><line x1="16" y1="33" x2="27" y2="44" stroke="${M}"/><line x1="27" y1="44" x2="48" y2="20" stroke="${B}"/></g>` },
+  { name: "Plus over minus", from: "Every edit is a diff",
+    note: "The minus and plus of a diff, stacked. What was removed, what was added, nothing hidden.",
+    art: () => `<g ${S} stroke-width="6"><line x1="20" y1="22" x2="44" y2="22" stroke="${W}" stroke-opacity=".75"/><line x1="32" y1="32" x2="32" y2="52" stroke="${M}"/><line x1="22" y1="42" x2="42" y2="42" stroke="${M}"/></g>` },
+  { name: "Resting moon", from: "Idle projects sleep",
+    note: "A crescent with a small status dot. Projects you are not using go to sleep and free their memory.",
+    art: () => `<path d="M38 13 A19 19 0 1 0 51 42 A15 15 0 1 1 38 13 Z" fill="${B}"/><circle cx="46" cy="21" r="4.5" fill="${M}"/>` },
+  { name: "Feather", from: "Light on memory",
+    note: "A feather whose spine is a text cursor. Built to stay light, unlike heavy editor shells.",
+    art: () => `<path d="M46 13 C26 15 15 32 18 51 C36 49 49 34 46 13 Z" fill="${B}"/><line x1="19" y1="50" x2="40" y2="23" stroke="${M}" stroke-width="3.5" stroke-linecap="round"/><line x1="15" y1="53" x2="22" y2="47" stroke="${M}" stroke-width="3.5" stroke-linecap="round"/>` },
+  { name: "Overlap", from: "You and Claude, one project", light: true,
+    note: "Two rings, you and Claude. The work happens where they overlap.",
+    art: () => `<g fill="none" stroke-width="5"><circle cx="25" cy="32" r="13" stroke="#2560c8"/><circle cx="39" cy="32" r="13" stroke="#17a27a"/></g>` },
+  { name: "Spoken cursor", from: "Ask in words, get code",
+    note: "A text cursor with sound waves. You say it, it gets typed.",
+    art: () => `${ib(21, 19, 45, M)}<g ${S} stroke="${B}" stroke-width="4.5"><path d="M31 24 A11 11 0 0 1 31 40"/><path d="M38 17 A19 19 0 0 1 38 47"/></g>` },
+  { name: "Raised gate", from: "Permission before action",
+    note: "A barrier arm, raised. Claude waits at the gate until you let the change through.",
+    art: () => `<line x1="18" y1="28" x2="18" y2="50" stroke="${W}" stroke-width="5" stroke-linecap="round"/><line x1="18" y1="28" x2="48" y2="14" stroke="${B}" stroke-width="6" stroke-linecap="round"/><circle cx="18" cy="28" r="5" fill="${M}"/><line x1="12" y1="50" x2="26" y2="50" stroke="${W}" stroke-width="4" stroke-linecap="round" stroke-opacity=".6"/>` },
+  { name: "Context ring", from: "Knows how much room is left",
+    note: "A ring that fills like the context meter. Always shows how much of the conversation still fits.",
+    art: () => `<circle cx="32" cy="32" r="17" fill="none" stroke="#2a3348" stroke-width="7"/><circle cx="32" cy="32" r="17" fill="none" stroke="${M}" stroke-width="7" stroke-linecap="round" stroke-dasharray="78 107" transform="rotate(-90 32 32)"/><circle cx="32" cy="32" r="5" fill="${B}"/>` },
+  { name: "Three states", from: "Working, needs you, asleep",
+    note: "The three status dots from the project rail, stacked. The whole state of your work in one glance.",
+    art: () => `<circle cx="32" cy="17" r="6.5" fill="${B}"/><circle cx="32" cy="32" r="6.5" fill="${M}"/><circle cx="32" cy="47" r="5.5" fill="none" stroke="${W}" stroke-opacity=".6" stroke-width="2.5"/>` },
+  { name: "Branch that talks", from: "Git-aware changes",
+    note: "A git branch whose new tip is a speech bubble. Every conversation leaves a trail in your history.",
+    art: () => `<line x1="21" y1="14" x2="21" y2="50" stroke="${W}" stroke-width="4.5" stroke-linecap="round" stroke-opacity=".8"/><path d="M21 42 C21 30 30 28 37 26" fill="none" stroke="${B}" stroke-width="4.5" stroke-linecap="round"/><rect x="35" y="14" width="17" height="13" rx="4" fill="${M}"/><path d="M39 26 L37 32 L44 27 Z" fill="${M}"/>` },
+  { name: "Steps", from: "Plans before it builds",
+    note: "A short staircase with the goal at the top. Claude lays out the plan, you approve, then it climbs.",
+    art: () => `<polyline points="13,49 25,49 25,39 37,39 37,29 49,29" ${S} stroke="${B}" stroke-width="5"/><circle cx="49" cy="18" r="5" fill="${M}"/>` },
+  { name: "Ping", from: "Calls you when it needs you",
+    note: "A dot with rings going out. When a project waits on you, it lets you know, even in the background.",
+    art: () => `<circle cx="29" cy="35" r="7" fill="${B}"/><circle cx="29" cy="35" r="14" fill="none" stroke="${M}" stroke-width="3.5"/><circle cx="29" cy="35" r="21" fill="none" stroke="${M}" stroke-width="2.5" stroke-opacity=".4"/>` },
+  { name: "Shared page", from: "One file, two writers", light: true,
+    note: "A tile split across the diagonal, your half and Claude's, with one cursor on the seam where you meet.",
+    art: (id) => `<defs><clipPath id="c${id}"><rect x="2" y="2" width="60" height="60" rx="14"/></clipPath></defs><g clip-path="url(#c${id})"><polygon points="2,2 62,2 2,62" fill="#2560c8"/><polygon points="62,2 62,62 2,62" fill="#17a27a"/></g>${ib(32, 20, 44, "#ffffff")}` },
+  { name: "Held", from: "Claude works inside your project",
+    note: "Two brackets holding a single point. Claude stays inside the folder you opened, never outside it.",
+    art: () => `<g ${S} stroke="${B}" stroke-width="5"><path d="M24 15 Q12 32 24 49"/><path d="M40 15 Q52 32 40 49"/></g><circle cx="32" cy="32" r="5.5" fill="${M}"/>` },
+  { name: "Folded page", from: "Reads and writes your files",
+    note: "A page with its corner turned in mint: the part Claude just changed. Open any file to see it.",
+    art: () => `<path d="M17 12 H38 L48 22 V52 H17 Z" ${S} stroke="${W}" stroke-width="4"/><path d="M38 12 V22 H48 Z" fill="${M}"/><g stroke="${B}" stroke-width="4" stroke-linecap="round"><line x1="23" y1="32" x2="41" y2="32"/><line x1="23" y1="41" x2="35" y2="41"/></g>` },
+  { name: "Sprout", from: "Code that grows from a prompt",
+    note: "Two leaves growing out of a text cursor. A small ask grows into working code.",
+    art: () => `<path d="M32 31 C31 21 22 16 15 18 C17 27 24 31 32 31 Z" fill="${B}"/><path d="M32 31 C33 22 41 15 49 17 C47 26 40 31 32 31 Z" fill="${B}" fill-opacity=".7"/>${ib(32, 31, 51, M)}` },
+  { name: "Pinned cursor", from: "Always in the right folder",
+    note: "A map pin with a text cursor inside. Each chat is anchored to one place on your disk.",
+    art: () => `<path d="M32 53 C22 41 15 34 15 26 A17 17 0 0 1 49 26 C49 34 42 41 32 53 Z" fill="${B}"/>${ib(32, 19, 34, M, 4.5)}` },
+  { name: "Live folder", from: "A project that is running",
+    note: "A folder with a pulse line. Your project is alive: a session is open and working in it.",
+    art: () => `<path d="M11 21 a4 4 0 0 1 4 -4 h10 l5 5 h19 a4 4 0 0 1 4 4 v20 a4 4 0 0 1 -4 4 h-34 a4 4 0 0 1 -4 -4 z" ${S} stroke="${B}" stroke-width="4"/><polyline points="16,36 24,36 28,28 33,44 37,32 40,36 48,36" ${S} stroke="${M}" stroke-width="3.5"/>` },
+  { name: "Bookmark", from: "Pick up any past session",
+    note: "A card with a ribbon. Every conversation is kept, so you can resume it where you left off.",
+    art: () => `<rect x="21" y="11" width="29" height="35" rx="5" fill="none" stroke="${W}" stroke-opacity=".4" stroke-width="3"/><rect x="14" y="18" width="30" height="36" rx="5" fill="${B}"/><path d="M33 18 V34 L37.5 30 L42 34 V18 Z" fill="${M}"/>` },
+  { name: "One of four", from: "Several projects side by side", light: true,
+    note: "Four tiles, one lit. Many projects open at once, and you always know which one you are in.",
+    art: () => `<g fill="none" stroke="#2560c8" stroke-width="3.5"><rect x="14" y="14" width="16" height="16" rx="4"/><rect x="14" y="34" width="16" height="16" rx="4"/><rect x="34" y="34" width="16" height="16" rx="4"/></g><rect x="34" y="14" width="16" height="16" rx="4" fill="#17a27a"/>` },
+];
+
+const D = "#141a26";
+const IDEAS2 = [
+  { name: "Cursor that asks", from: "Terminal + you approve every change",
+    note: "The solid block cursor of a terminal, with a check cut out of it. A terminal that waits for your OK.",
+    art: () => `<rect x="18" y="14" width="28" height="36" rx="4" fill="${M}"/><polyline points="24,33 30,39 40,26" ${S} stroke="${D}" stroke-width="5"/>` },
+  { name: "Split cursor", from: "Terminal + you and Claude typing",
+    note: "One block cursor in two halves, yours and Claude's. Two typists, one command line.",
+    art: () => `<rect x="19" y="14" width="12" height="36" rx="3" fill="${B}"/><rect x="33" y="14" width="12" height="36" rx="3" fill="${M}"/>` },
+  { name: "Output that talks", from: "Terminal output + conversation",
+    note: "Lines of terminal output, and the last line is a speech bubble. The terminal answers you in words.",
+    art: () => `<g stroke-linecap="round" stroke-width="4"><line x1="14" y1="16" x2="40" y2="16" stroke="${W}" stroke-opacity=".55"/><line x1="14" y1="25" x2="48" y2="25" stroke="${B}"/></g><rect x="12" y="32" width="32" height="13" rx="6.5" fill="${M}"/><path d="M18 44 L15 52 L26 44 Z" fill="${M}"/>` },
+  { name: "Lit line", from: "Scrollback + every edit is a diff",
+    note: "A screen of output where one line lights up: the line Claude changed, never lost in the scroll.",
+    art: () => `<g stroke-linecap="round" stroke-width="3.5" stroke="${W}" stroke-opacity=".35"><line x1="14" y1="15" x2="44" y2="15"/><line x1="14" y1="23" x2="36" y2="23"/><line x1="14" y1="41" x2="40" y2="41"/><line x1="14" y1="49" x2="30" y2="49"/></g><rect x="9" y="27" width="46" height="10" rx="3" fill="${M}" fill-opacity=".22"/><line x1="14" y1="32" x2="48" y2="32" stroke="${M}" stroke-width="4" stroke-linecap="round"/>` },
+  { name: "Enter", from: "The return key sends to Claude",
+    note: "The return arrow, with Claude's side at the tip. In a terminal, Enter runs a command; here it starts a conversation.",
+    art: () => `<path d="M46 15 V34 H21" ${S} stroke="${B}" stroke-width="6"/><polyline points="28,26 20,34 28,42" ${S} stroke="${M}" stroke-width="6"/>` },
+  { name: "Rail cursor", from: "Project rail + terminal cursor",
+    note: "Three project tiles, and the one you are in is a live cursor. Many terminals, one blinking.",
+    art: () => `<g fill="none" stroke="${B}" stroke-opacity=".55" stroke-width="3"><rect x="22" y="9" width="20" height="11" rx="4"/><rect x="22" y="44" width="20" height="11" rx="4"/></g><rect x="25" y="24" width="14" height="16" rx="3" fill="${M}"/>` },
+  { name: "Character grid", from: "The terminal's cell grid",
+    note: "A terminal is a grid of character cells. Typed cells in blue, empty cells dim, and Claude's cursor in the next one.",
+    art: () => [20, 32, 44].map((y, r) => [20, 32, 44].map((x, c) => r === 2 && c === 2 ? `<rect x="${x - 4}" y="${y - 6}" width="8" height="12" rx="1.5" fill="${M}"/>` : `<rect x="${x - 4}" y="${y - 1.5}" width="8" height="3" rx="1.5" fill="${r === 0 || (r === 1 && c < 2) ? B : W}" fill-opacity="${r === 0 || (r === 1 && c < 2) ? 1 : .3}"/>`).join("")).join("") },
+  { name: "Pipe", from: "Shell pipe: you | Claude",
+    note: "The shell pipe between you and Claude. Whatever you send flows straight through to the other side.",
+    art: () => `<circle cx="16" cy="32" r="6.5" fill="${B}"/><line x1="32" y1="13" x2="32" y2="51" stroke="${W}" stroke-width="5" stroke-linecap="round"/><circle cx="48" cy="32" r="6.5" fill="${M}"/>` },
+  { name: "Cursor rises", from: "Underscore cursor + approval",
+    note: "The underscore cursor runs along the line, then rises into a check. Typing becomes a finished change.",
+    art: () => `<line x1="13" y1="44" x2="31" y2="44" stroke="${B}" stroke-width="6" stroke-linecap="round"/><line x1="31" y1="44" x2="49" y2="19" stroke="${M}" stroke-width="6" stroke-linecap="round"/>` },
+  { name: "Stream", from: "Live streaming output",
+    note: "Lines of text flowing into a cursor. Replies stream in as they are written, like output in a terminal.",
+    art: () => `<g stroke-linecap="round" stroke-width="4" stroke="${B}"><line x1="11" y1="22" x2="33" y2="22" stroke-opacity=".45"/><line x1="11" y1="32" x2="37" y2="32"/><line x1="11" y1="42" x2="33" y2="42" stroke-opacity=".45"/></g><rect x="41" y="21" width="11" height="22" rx="2.5" fill="${M}"/>` },
+  { name: "Sleeping cursor", from: "Idle projects sleep",
+    note: "A dimmed block cursor dozing off. A terminal you are not using rests and gives its memory back.",
+    art: () => `<rect x="15" y="24" width="17" height="26" rx="3" fill="${B}" fill-opacity=".5"/><path d="M36 14 h9 l-9 10 h9" ${S} stroke="${M}" stroke-width="3.5"/><path d="M45 31 h6 l-6 7 h6" ${S} stroke="${M}" stroke-width="3" stroke-opacity=".7"/>` },
+  { name: "Shell", from: "A shell, literally",
+    note: "A seashell spiral drawn in one line, ending in a cursor. The terminal's shell, made friendly.",
+    art: () => `<path d="M32 32 A4 4 0 0 1 36 36 A8 8 0 0 1 28 44 A12 12 0 0 1 16 32 A16 16 0 0 1 32 16 A18 18 0 0 1 50 34" ${S} stroke="${B}" stroke-width="4.5"/><rect x="45.5" y="39" width="9" height="13" rx="2" fill="${M}"/>` },
+];
+
+// Window style from the reference: dark window, title bar dots, glowing gradient border.
+const P = "#8b5cf6", O = "#ff6a3d";
+const grad = (id, a, b) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="4" y1="6" x2="60" y2="58"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><filter id="${id}f" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>`;
+const star = (cx, cy, r, c, w = 3.2) => [0, 45, 90, 135].map((a) => { const t = a * Math.PI / 180, dx = Math.cos(t) * r, dy = Math.sin(t) * r; return `<line x1="${cx - dx}" y1="${cy - dy}" x2="${cx + dx}" y2="${cy + dy}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`; }).join("");
+const prompt = (x, y, c = "#f4f5f8", w = 3.6) => `<polyline points="${x},${y - 5} ${x + 7},${y} ${x},${y + 5}" ${S} stroke="${c}" stroke-width="${w}"/><line x1="${x + 10}" y1="${y + 6}" x2="${x + 16}" y2="${y + 6}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+const dots = (cols = ["#ff5f57", "#febc2e", "#28c840"]) => cols.map((c, i) => `<circle cx="${13 + i * 5.5}" cy="16" r="2.1" fill="${c}"/>`).join("");
+const win = (id, o = {}) => {
+  const a = o.a ?? P, b = o.b ?? O, fill = o.fill ?? "#111218";
+  const x = o.x ?? 6, y = o.y ?? 10, w = o.w ?? 52, h = o.h ?? 44, rx = o.rx ?? 9;
+  return `<defs>${grad(id, a, b)}</defs>
+    ${o.glow === false ? "" : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="none" stroke="url(#${id})" stroke-width="3" filter="url(#${id}f)" opacity=".9"/>`}
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}" stroke="url(#${id})" stroke-width="2.4"/>
+    ${o.bar === false ? "" : `<line x1="${x + 1}" y1="${y + 11}" x2="${x + w - 1}" y2="${y + 11}" stroke="${o.light ? "#e3e5ea" : "#23252e"}" stroke-width="1.2"/>${dots(o.dots)}`}`;
+};
+const IDEAS3 = [
+  { name: "Glow window", from: "Your reference, as is", bare: true,
+    note: "Dark window, three dots, purple-to-orange glowing frame, prompt and asterisk. The starting point for the rest.",
+    art: (id) => `${win(id)}${prompt(17, 34)}${star(44, 36, 6, O)}` },
+  { name: "Quiet frame", from: "Reference, calmer", bare: true,
+    note: "Same window, but the glow only warms the bottom corner and the dots are grey. Less busy on a taskbar.",
+    art: (id) => `${win(id, { a: "#3a3d4a", b: O, dots: ["#4a4d58", "#4a4d58", "#4a4d58"] })}${prompt(17, 34)}${star(44, 36, 6, O)}` },
+  { name: "Status lights", from: "Reference + the project rail", bare: true,
+    note: "The three window dots become the app's status dots: working, needs you, asleep. The frame tells you something.",
+    art: (id) => `${win(id, { dots: [B, "#e5b567", "#5a5e6a"] })}${prompt(17, 34)}${star(44, 36, 6, O)}` },
+  { name: "Two windows", from: "Reference + several projects", bare: true,
+    note: "A second window peeks out behind the first. Several projects, each in its own terminal.",
+    art: (id) => `<rect x="14" y="5" width="44" height="36" rx="8" fill="#191b23" stroke="#3a2f5a" stroke-width="2"/>${win(id, { x: 5, y: 15, w: 46, h: 42, rx: 8 }).replace(/cy="16"/g, 'cy="21"').replace(/cx="(\d+(\.\d+)?)"/g, (m, v) => `cx="${Number(v) - 1}"`)}${prompt(13, 39)}${star(39, 41, 5.5, O)}` },
+  { name: "Light window", from: "Reference, light theme", bare: true,
+    note: "The same window in white with the glowing frame, for light mode and light taskbars.",
+    art: (id) => `${win(id, { fill: "#fbfbfd", light: true })}${prompt(17, 34, "#1d1e22")}${star(44, 36, 6, O)}` },
+  { name: "Asterisk as cursor", from: "Reference, one glyph less", bare: true,
+    note: "The asterisk takes the place of the underscore cursor: Claude is where your cursor would be.",
+    art: (id) => `${win(id)}<polyline points="16,29 24,35 16,41" ${S} stroke="#f4f5f8" stroke-width="3.8"/>${star(38, 37, 7, O, 3.6)}` },
+  { name: "Approve", from: "Reference + you approve every change", bare: true,
+    note: "The prompt asks, the asterisk acts, and a check in the corner of the frame says you allowed it.",
+    art: (id) => `${win(id)}${prompt(17, 34)}${star(44, 36, 6, O)}<circle cx="54" cy="50" r="7.5" fill="#28c840" stroke="#111218" stroke-width="2.5"/><polyline points="50.5,50 53,52.5 57.5,47.5" ${S} stroke="#fff" stroke-width="2.2"/>` },
+  { name: "Talking window", from: "Reference + conversation", bare: true,
+    note: "The window gets a speech-bubble tail at the bottom. The terminal you talk to.",
+    art: (id) => `${win(id, { h: 40 })}<path d="M16 49 L13 58 L25 49" fill="#111218" stroke="url(#${id})" stroke-width="2.4" stroke-linejoin="round"/><rect x="15" y="47" width="11" height="4" fill="#111218"/>${prompt(17, 33)}${star(44, 34, 6, O)}` },
+  { name: "Ring", from: "Reference, no title bar", bare: true,
+    note: "The window softened into a rounded tile with a glowing ring. Cleanest at 16 px.",
+    art: (id) => `${win(id, { x: 5, y: 5, w: 54, h: 54, rx: 16, bar: false })}${prompt(16, 30)}${star(44, 32, 6.5, O)}` },
+  { name: "Line art", from: "Reference, outline only", bare: true,
+    note: "No fill: the frame, the prompt and the asterisk are all drawn with the gradient line. Light and modern.",
+    art: (id) => `${win(id, { fill: "none", glow: false, bar: false, x: 5, y: 8, h: 48 })}<line x1="6" y1="18" x2="58" y2="18" stroke="url(#${id})" stroke-width="2"/><g stroke="url(#${id})">${prompt(16, 34, `url(#${id})`)}${star(44, 36, 6, `url(#${id})`)}</g>` },
+  { name: "Our colours", from: "Reference + our blue and mint", bare: true,
+    note: "The reference shape in this app's own colours: blue-to-mint glow and a mint asterisk. Same feel, our theme.",
+    art: (id) => `${win(id, { a: B, b: M })}${prompt(17, 34)}${star(44, 36, 6, M)}` },
+  { name: "Split fill", from: "Reference + you and Claude", bare: true,
+    note: "The window body is split on the diagonal, your half and Claude's, with the prompt on one side and the asterisk on the other.",
+    art: (id) => `${win(id)}<defs><clipPath id="${id}c"><rect x="6" y="21" width="52" height="33" rx="0"/></clipPath></defs><polygon points="58,21 58,54 18,54" fill="${P}" fill-opacity=".22" clip-path="url(#${id}c)"/>${prompt(15, 33)}${star(45, 40, 6, O)}` },
+];
+
+// Exact app tokens (src/styles.css, plus light mode from design/light).
+const A = { bg: "#16171a", text: "#e6e7ea", accent: "#6aa5ff", ok: "#4cc38a", err: "#ff8a8a", warn: "#e5b567", accentL: "#2560c8", okL: "#177346" };
+const appDots = [A.err, A.warn, A.ok];
+const IDEAS4 = [
+  { name: "Accent glow", from: "Blue accent, deep to light", bare: true,
+    note: "Frame glows from the light-mode blue to the dark-mode blue. Blue asterisk. The calmest, most 'our app' version.",
+    art: (id) => `${win(id, { a: A.accentL, b: A.accent, fill: A.bg, dots: appDots })}${prompt(17, 34, A.text)}${star(44, 36, 6, A.accent)}` },
+  { name: "Blue to green", from: "Accent to the 'done' green", bare: true,
+    note: "Frame runs from accent blue to the green the app uses for added lines and success. Green asterisk: Claude's work landing.",
+    art: (id) => `${win(id, { a: A.accent, b: A.ok, fill: A.bg, dots: appDots })}${prompt(17, 34, A.text)}${star(44, 36, 6, A.ok)}` },
+  { name: "Blue to amber", from: "Closest to the reference's warmth", bare: true,
+    note: "Accent blue into the app's amber, with an amber asterisk. Keeps the warm-to-cool glow you liked, using only our colours.",
+    art: (id) => `${win(id, { a: A.accent, b: A.warn, fill: A.bg, dots: appDots })}${prompt(17, 34, A.text)}${star(44, 36, 6, A.warn)}` },
+  { name: "Blue glow, green star", from: "One colour frame, one colour mark", bare: true,
+    note: "A plain blue glowing frame, so the green asterisk is the only second colour. Reads best at 16 px.",
+    art: (id) => `${win(id, { a: A.accent, b: A.accent, fill: A.bg, dots: appDots })}${prompt(17, 34, A.text)}${star(44, 36, 6, A.ok)}` },
+  { name: "Light mode", from: "Glow window for light mode", bare: true,
+    note: "White window with the light-mode blue-to-green frame and a blue asterisk, for light taskbars and the light theme.",
+    art: (id) => `${win(id, { a: A.accentL, b: A.okL, fill: "#fbfbfd", light: true, dots: appDots })}${prompt(17, 34, "#1d1e22")}${star(44, 36, 6, A.accentL)}` },
+  { name: "Three colours", from: "All the app's signal colours", bare: true,
+    note: "Frame from blue through green to amber, matching the status bar: working, done, needs you. The liveliest version.",
+    art: (id) => `${win(id, { a: A.accent, b: A.warn, fill: A.bg, dots: appDots }).replace(`<stop offset="1"`, `<stop offset=".5" stop-color="${A.ok}"/><stop offset="1"`)}${prompt(17, 34, A.text)}${star(44, 36, 6, A.ok)}` },
+];
+
+let uid = 0;
+const icon = (idea, size) => {
+  const id = `i${uid++}`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" overflow="visible">${idea.bare ? "" : tile(id, idea.light)}${idea.art(id)}</svg>`;
+};
+const render = (list, el, start) => list.forEach((idea, i) => {
+  el.insertAdjacentHTML("beforeend", `<div class="card">
+    <span class="n">${String(start + i).padStart(2, "0")}</span>
+    <span class="big">${icon(idea, 104)}</span>
+    <h3>${idea.name}</h3>
+    <p>${idea.note}</p>
+    <div class="small d">${icon(idea, 32)}${icon(idea, 16)}</div>
+    <div class="small l">${icon(idea, 32)}${icon(idea, 16)}</div>
+    <div class="from">From: ${idea.from}</div>
+  </div>`);
+});
+render(IDEAS, document.getElementById("grid"), 1);
+render(IDEAS2, document.getElementById("grid2"), 21);
+render(IDEAS3, document.getElementById("grid3"), 33);
+render(IDEAS4, document.getElementById("grid4"), 45);
+</script>
+</body></html>

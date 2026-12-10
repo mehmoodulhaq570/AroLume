@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="2 2 60 60">
+<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="4" y1="6" x2="60" y2="58"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#ff6a3d"/></linearGradient>
+<filter id="f" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter></defs>
+<rect x="6" y="10" width="52" height="44" rx="9" fill="none" stroke="url(#g)" stroke-width="3" filter="url(#f)" opacity=".9"/>
+<rect x="6" y="10" width="52" height="44" rx="9" fill="#111218" stroke="url(#g)" stroke-width="3.2"/>
+
+<polyline points="17,29 24,34 17,39" fill="none" stroke="#f4f5f8" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="27" y1="40" x2="33" y2="40" stroke="#f4f5f8" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="37.50" y1="36.00" x2="50.50" y2="36.00" stroke="#ff6a3d" stroke-width="4" stroke-linecap="round"/><line x1="39.40" y1="31.40" x2="48.60" y2="40.60" stroke="#ff6a3d" stroke-width="4" stroke-linecap="round"/><line x1="44.00" y1="29.50" x2="44.00" y2="42.50" stroke="#ff6a3d" stroke-width="4" stroke-linecap="round"/><line x1="48.60" y1="31.40" x2="39.40" y2="40.60" stroke="#ff6a3d" stroke-width="4" stroke-linecap="round"/>
+</svg>
