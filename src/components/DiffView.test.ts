@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { diffCounts, relPath, toHunks } from "./DiffView";
+import { diffCounts, patchHunks, relPath, toHunks } from "./DiffView";
 
 const kinds = (h: { lines: { kind: string }[] }) => h.lines.map((l) => l.kind);
+
+describe("patchHunks", () => {
+  it("numbers lines from Claude Code's structuredPatch", () => {
+    const [h] = patchHunks([{ oldStart: 4, oldLines: 3, newStart: 4, newLines: 3, lines: [" ## One", "-Some text.", "+Changed.", " end", "\\ No newline at end of file"] }])!;
+    expect(h.lines.map((l) => [l.kind, l.n, l.text])).toEqual([["ctx", 4, "## One"], ["del", 5, "Some text."], ["add", 5, "Changed."], ["ctx", 6, "end"]]);
+    expect([h.added, h.removed]).toEqual([1, 1]);
+    expect(patchHunks(undefined)).toBeNull();
+    expect(patchHunks([])).toBeNull();
+  });
+});
 
 describe("toHunks", () => {
   it("returns null for tools that do not edit", () => {

@@ -2,7 +2,7 @@ import { useContext } from "react";
 import { OpenFileContext } from "./OpenFile";
 import type { Item, SubStep } from "../claude/useClaude";
 import { Markdown } from "./Markdown";
-import { DiffCounts, DiffView, diffCounts, relPath, toHunks } from "./DiffView";
+import { DiffCounts, DiffView, diffCounts, patchHunks, relPath, toHunks } from "./DiffView";
 
 export type Tool = Extract<Item, { kind: "tool" }>;
 
@@ -56,7 +56,8 @@ const Dot = () => <span className="dot" aria-hidden="true" />;
 
 /** One tool call. Click to see its output. Edit, MultiEdit and Write show a diff card. */
 export function ToolRow({ tool, awaiting = false, cwd }: { tool: Tool; awaiting?: boolean; cwd?: string | null }) {
-  const hunks = toHunks(tool.name, tool.input);
+  // After the edit, Claude Code's own patch has the real line numbers; before it, show the diff from the input.
+  const hunks = patchHunks(tool.patch) ?? toHunks(tool.name, tool.input);
   const showDiff = hunks && tool.status !== "denied" && tool.status !== "error";
   const cls = `tool tool-${awaiting ? "awaiting" : tool.status}`;
   const openFile = useContext(OpenFileContext);

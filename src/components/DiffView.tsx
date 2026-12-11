@@ -43,6 +43,30 @@ export function toHunks(name: string, input: Record<string, any> | null | undefi
   return null;
 }
 
+/**
+ * Hunks from Claude Code's structuredPatch ({oldStart, newStart, lines: ["+x", "-y", " z"]}), with real line numbers:
+ * the new file's number for kept and added lines, the old file's number for removed ones.
+ */
+export function patchHunks(patch: unknown): Hunk[] | null {
+  if (!Array.isArray(patch) || !patch.length) return null;
+  const out: Hunk[] = [];
+  for (const p of patch) {
+    if (!Array.isArray(p?.lines) || typeof p.oldStart !== "number" || typeof p.newStart !== "number") return null;
+    let o = p.oldStart;
+    let n = p.newStart;
+    const h: Hunk = { lines: [], added: 0, removed: 0 };
+    for (const raw of p.lines as string[]) {
+      if (typeof raw !== "string" || raw.startsWith("\\")) continue; // "\ No newline at end of file"
+      const text = raw.slice(1);
+      if (raw[0] === "+") (h.lines.push({ kind: "add", text, n: n++ }), h.added++);
+      else if (raw[0] === "-") (h.lines.push({ kind: "del", text, n: o++ }), h.removed++);
+      else h.lines.push({ kind: "ctx", text, n: (o++, n++) });
+    }
+    out.push(h);
+  }
+  return out;
+}
+
 export function diffCounts(hunks: Hunk[]) {
   return hunks.reduce((n, h) => ({ added: n.added + h.added, removed: n.removed + h.removed }), { added: 0, removed: 0 });
 }

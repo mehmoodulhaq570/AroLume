@@ -21,6 +21,8 @@ export type Item =
       result: string | null;
       /** Tool calls made by a helper agent this call started (Agent/Task tool). */
       steps?: SubStep[];
+      /** Edit/Write result's structuredPatch: the hunks with real line numbers. */
+      patch?: any[];
     }
   | { kind: "notice"; key: string; text: string; tone: "info" | "error" };
 
@@ -134,6 +136,14 @@ export function contextWindowOf(usage: any, model: string | null): number {
   let best = 0;
   for (const u of Object.values<any>(usage)) if (typeof u?.contextWindow === "number" && u.contextWindow > best) best = u.contextWindow;
   return best;
+}
+
+/** The structuredPatch of an Edit/Write result. The result object has no tool id, so only use it when the message holds a single tool result. */
+function patchOf(result: any, content: any): any[] | undefined {
+  const p = result?.structuredPatch;
+  if (!Array.isArray(p) || !p.length) return undefined;
+  const n = Array.isArray(content) ? content.filter((b: any) => b?.type === "tool_result").length : 0;
+  return n === 1 ? p : undefined;
 }
 
 /** Text of a CLI tag such as <command-name>, or null. */
@@ -289,6 +299,8 @@ export function historyItems(lines: any[]): Item[] {
         if (t) {
           t.result = toolResultText(b.content) || null;
           if (b.is_error) t.status = "error";
+          const patch = patchOf(line.toolUseResult, content);
+          if (patch) t.patch = patch;
         }
       }
     }
@@ -469,10 +481,12 @@ function applyEvent(s: ClaudeState, data: any): ClaudeState {
         if (b.type !== "tool_result") continue;
         const it = items.find((x) => x.kind === "tool" && x.toolId === b.tool_use_id);
         if (it) {
+          const patch = patchOf(data.tool_use_result ?? data.toolUseResult, content);
           items = updateItem(items, it.key, (x) => ({
             ...x,
             status: x.status === "denied" ? "denied" : b.is_error ? "error" : "done",
             result: toolResultText(b.content),
+            ...(patch ? { patch } : {}),
           }));
         }
       }
@@ -535,7 +549,8 @@ export function reducer(s: ClaudeState, a: Action): ClaudeState {
   switch (a.type) {
     case "starting":
       // The command list is the same for a new session in the same folder: keep it until the new one comes.
-      return { ...initial, status: "starting", gen: a.gen, commands: s.commands, models: s.models };
+      // The window is a property of the model and current models share it, so keep it until the next result says otherwise.
+      return { ...initial, status: "starting", gen: a.gen, commands: s.commands, models: s.models, contextWindow: s.contextWindow };
     case "asleep":
       return { ...s, status: "asleep", gen: a.gen, pending: [], msgId: null };
     case "helper": {
