@@ -2,13 +2,15 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
+First release.
+
 ### Added
 - MCP servers are off by default to save RAM. Turn them on per project with the new MCP chip under the message box. Switching restarts Claude and keeps the chat.
-- The app is now called AroLume. Saved projects and settings carry over.
 - A card at the end of each reply that changed files lists them with added and removed lines. Click a file to open it, or Open Changes to show the panel.
 - The Changes panel has two tabs: Working tree (every changed file) and This session (only files Claude changed in this chat).
 - Hover a file in the Changes panel to stage it (+), unstage it (−) or undo its changes (↶). Undo asks first and is not offered for new files.
-- The app is now called Ember. Its description is "A desktop app for Claude Code"; it is not made by Anthropic.
 - New app icon: a dark terminal window with a glowing purple-to-orange frame, a prompt and a purple spark. Sizes 32 px and below use a simpler form without the window dots. The logo at the top of the project rail uses the same icon.
 - Light mode. A switch in the status bar picks System, Light or Dark; System follows Windows. The terminal and the window title bar change with it.
 - Welcome screen when no project is open. It checks that the Claude Code CLI is installed and signed in and that git is installed, has a Sign in button that opens `claude auth login`, and lists recently closed folders.

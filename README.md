@@ -10,6 +10,8 @@
 [![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%202-24C8DB?logo=tauri&logoColor=white)](https://tauri.app)
 [![Rust](https://img.shields.io/badge/backend-Rust-DEA584?logo=rust&logoColor=white)](src-tauri/Cargo.toml)
 [![React](https://img.shields.io/badge/UI-React%20%2B%20TypeScript-3178C6?logo=typescript&logoColor=white)](package.json)
+[![Release](https://img.shields.io/github/v/release/mehmoodulhaq570/AroLume?color=blue)](https://github.com/mehmoodulhaq570/AroLume/releases/latest)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 <br>
 
@@ -118,3 +120,7 @@ AroLume keeps its settings and open projects in `%LOCALAPPDATA%\com.arolume.app`
 ## Documentation
 
 - [Changelog](CHANGELOG.md): what changed in each release
+
+## License
+
+[MIT](LICENSE)
