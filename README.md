@@ -32,6 +32,19 @@ Open a folder from the title bar. To start in a folder directly:
 npm run tauri dev -- -- D:\path\to\project
 ```
 
+## RAM use
+
+Measured on the release build with one project open (private memory, 2026-12-11):
+
+| Part | RAM |
+|---|---|
+| AroLume (Rust) | 16 MB |
+| Window (WebView2) | 152 MB |
+| Claude Code CLI | 223 MB |
+| MCP servers, when turned on | about 220 MB (depends on your servers) |
+
+The app itself is about 170 MB. Task Manager shows less (about 90 MB) because it leaves out memory shared with Windows and Edge. MCP servers are off by default; turn them on per project with the MCP chip under the message box. Projects you are not looking at go to sleep after 10 minutes and free their RAM.
+
 ## Build output
 
 `src-tauri/.cargo/config.toml` puts Rust build output in `D:\cargo-target\arolume`, outside the repo. Remove that file to build in `src-tauri/target` again.
