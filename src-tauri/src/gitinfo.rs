@@ -104,9 +104,58 @@ pub fn git_changes(cwd: String) -> Option<Vec<Change>> {
     Some(list)
 }
 
+/// A path from `git status`: relative, and never leaving the project folder.
+/// Deleted files no longer exist, so this checks the text instead of the disk.
+fn safe_rel(path: &str) -> bool {
+    use std::path::{Component, Path};
+    !path.is_empty()
+        && !path.starts_with('-')
+        && Path::new(path).components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
+}
+
+/// Stage, unstage or discard one file from the Changes panel.
+/// "discard" puts the file back as it is in HEAD; the panel asks the user first.
+#[tauri::command]
+pub fn git_file_action(cwd: String, path: String, action: String) -> Result<(), String> {
+    if !safe_rel(&path) {
+        return Err("File is outside the project folder".into());
+    }
+    let args: &[&str] = match action.as_str() {
+        "stage" => &["add", "--"],
+        "unstage" => &["reset", "-q", "HEAD", "--"],
+        "discard" => &["checkout", "HEAD", "--"],
+        _ => return Err(format!("Unknown action {action}")),
+    };
+    let mut cmd = Command::new("git");
+    cmd.args(["-C", &cwd]).args(args).arg(&path);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let out = cmd.output().map_err(|e| e.to_string())?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn safe_paths() {
+        assert!(safe_rel("src/a.ts"));
+        assert!(safe_rel("README.md"));
+        assert!(!safe_rel("../outside.txt"));
+        assert!(!safe_rel("src/../../x"));
+        assert!(!safe_rel("C:/Windows/x"));
+        assert!(!safe_rel("/etc/passwd"));
+        assert!(!safe_rel("--force"));
+        assert!(!safe_rel(""));
+    }
 
     fn info(branch: &str, changed: usize) -> Option<GitInfo> {
         Some(GitInfo { branch: branch.into(), changed })

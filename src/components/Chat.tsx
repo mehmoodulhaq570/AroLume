@@ -5,6 +5,7 @@ import { LOOKUP_TOOLS, ToolGroup, ToolRow, type Tool } from "./ToolRow";
 import { PermissionCard } from "./PermissionCard";
 import { PlanCard } from "./PlanCard";
 import { QuestionCard } from "./QuestionCard";
+import { editsByTurn, SummaryCard } from "./SummaryCard";
 
 interface Props {
   items: Item[];
@@ -16,6 +17,8 @@ interface Props {
   onStarter: (text: string) => void;
   /** False while a file view covers the chat. */
   shown?: boolean;
+  /** Opens the Changes panel from a reply's summary card. */
+  onOpenChanges?: () => void;
 }
 
 const STARTERS = [
@@ -46,7 +49,7 @@ export function lastPlanFile(items: Item[]): string {
   return "";
 }
 
-export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStarter, shown = true }: Props) {
+export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStarter, shown = true, onOpenChanges }: Props) {
   const scroller = useRef<HTMLElement>(null);
   const stick = useRef(true);
 
@@ -59,7 +62,7 @@ export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStar
   useEffect(() => {
     const el = scroller.current;
     if (el && shown && stick.current) el.scrollTop = el.scrollHeight;
-  }, [items, pending, shown]);
+  }, [items, pending, shown, status]); // status: the reply's summary card appears when Claude finishes
 
   const last = items[items.length - 1];
   const awaiting = new Set(pending.map((p) => p.toolUseId));
@@ -68,7 +71,14 @@ export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStar
   // One block per item; two or more lookups in a row become one line. A "Claude" label opens each reply.
   const blocks: { key: string; label: boolean; node: React.ReactNode }[] = [];
   let afterUser = true;
+  // A card after each finished reply that changed files.
+  const edits = editsByTurn(items, cwd, status !== "busy");
+  const card = (key: string) => {
+    const files = edits.get(key);
+    if (files) blocks.push({ key: `sum:${key}`, label: false, node: <SummaryCard files={files} onOpenChanges={onOpenChanges} /> });
+  };
   for (let i = 0; i < items.length; i++) {
+    if (i > 0) card(items[i - 1].key);
     const it = items[i];
     if (it.kind === "user") {
       blocks.push({ key: it.key, label: false, node: <div className="bubble">{it.text}</div> });
@@ -107,6 +117,7 @@ export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStar
       blocks.push({ key: it.key, label, node: <ToolRow tool={it} awaiting={awaiting.has(it.toolId)} cwd={cwd} /> });
     }
   }
+  if (last) card(last.key);
 
   return (
     <section className="chat" aria-label="Conversation" ref={scroller} onScroll={onScroll}>

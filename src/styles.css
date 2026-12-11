@@ -561,3 +561,33 @@ button { font: inherit; color: inherit; }
 .slash-menu .slash-name { font-family: var(--mono); font-size: 12.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
 .slash-menu .slash-hint { color: var(--muted); }
 .slash-menu .slash-desc { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Changes panel: tabs, per-file buttons, undo confirm */
+.chg-panel { position: relative; }
+.chg-tabs { display: flex; gap: 4px; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.chg-tab { background: none; border: 1px solid transparent; border-radius: 6px; padding: 2px 8px; color: var(--muted); font: inherit; cursor: pointer; }
+.chg-tab:hover { color: var(--text); }
+.chg-tab.on { background: var(--raised); border-color: var(--border); color: var(--text); }
+.chg-tab-n { color: var(--faint); margin-left: 2px; }
+.chg-acts { display: none; gap: 3px; }
+.chg-row:hover .chg-acts, .chg-row:focus-within .chg-acts { display: inline-flex; }
+.chg-act { width: 22px; height: 20px; display: grid; place-items: center; padding: 0; border: 1px solid var(--border); border-radius: 5px; background: var(--panel); color: var(--text); font-size: 13px; cursor: pointer; }
+.chg-act:hover { border-color: var(--border-strong); background: var(--raised); }
+.chg-error { margin: 6px 10px 0; padding: 6px 8px; border: 1px solid var(--err-line); border-radius: 6px; color: var(--err); font-size: 12px; }
+.chg-confirm { position: absolute; left: 10px; right: 10px; top: 80px; padding: 14px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.35); z-index: 5; }
+.chg-confirm b { display: block; margin-bottom: 6px; font-size: 13px; word-break: break-all; }
+.chg-confirm p { margin: 0 0 12px; color: var(--muted); }
+.chg-confirm-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.chg-confirm .btn { height: 28px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--raised); color: var(--text); font: inherit; cursor: pointer; }
+.chg-confirm .btn.danger { background: var(--err); border-color: var(--err); color: var(--on-accent); font-weight: 600; }
+
+/* Summary card at the end of a reply that changed files */
+.sum-card { border: 1px solid var(--border); background: var(--panel); border-radius: 8px; overflow: hidden; }
+.sum-head { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--border); }
+.sum-sp { flex: 1; }
+.sum-btn { height: 26px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--raised); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.sum-btn:hover { background: var(--hover); }
+.sum-row { display: flex; width: 100%; align-items: center; gap: 10px; padding: 4px 12px; border: 0; background: none; color: var(--text); font: 12.5px var(--mono); text-align: left; cursor: pointer; }
+.sum-row:hover { background: var(--hover); }
+.sum-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sum-dir { color: var(--faint); }

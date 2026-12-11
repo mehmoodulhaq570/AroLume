@@ -6,7 +6,7 @@ import { useClaude, type PermissionDecision, type PermissionMode, type Permissio
 import { Chat } from "./components/Chat";
 import { CONTEXT_MAX, Composer, fmtTokens, prettyModel } from "./components/Composer";
 import { TerminalPanel } from "./components/TerminalPanel";
-import { ChangesPanel, type Change } from "./components/ChangesPanel";
+import { ChangesPanel, type Change, type FileAction } from "./components/ChangesPanel";
 import { relPath } from "./components/DiffView";
 import { FileView, type AskContext } from "./components/FileView";
 import { QuickOpen } from "./components/QuickOpen";
@@ -191,6 +191,20 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
     if (!folder) return;
     invoke<Change[] | null>("git_changes", { cwd: folder }).then((c) => setChanges(c ?? [])).catch(() => setChanges([]));
   }, [folder]);
+  // Stage, unstage or undo from the Changes panel. `gitTick` reloads an open file the action changed.
+  const [gitTick, setGitTick] = useState(0);
+  const fileAction = useCallback(
+    async (path: string, action: FileAction) => {
+      if (!folder) return;
+      try {
+        await invoke("git_file_action", { cwd: folder, path, action });
+      } finally {
+        refreshChanges();
+        setGitTick((t) => t + 1);
+      }
+    },
+    [folder, refreshChanges],
+  );
   // Refresh after each turn and whenever a file-editing tool finishes.
   const doneEdits = state.items.filter((i) => i.kind === "tool" && i.status !== "running" && ["Edit", "Write", "MultiEdit"].includes(i.name)).length;
   useEffect(() => {
@@ -395,14 +409,14 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
             <OpenFileContext.Provider value={open_}>
               {/* The chat stays mounted behind the file, so it keeps its place and keeps running. */}
               <div style={{ display: openFile ? "none" : "contents" }}>
-                <Chat items={state.items} status={state.status} pending={state.pending} onAnswer={respond} folderName={folderName(folder)} cwd={folder} onStarter={send} shown={!openFile} />
+                <Chat items={state.items} status={state.status} pending={state.pending} onAnswer={respond} folderName={folderName(folder)} cwd={folder} onStarter={send} shown={!openFile} onOpenChanges={git ? () => setChangesOpen(true) : undefined} />
               </div>
               {openFile ? (
                 <FileView
                   cwd={folder}
                   path={openFile}
                   git={!!git}
-                  reloadKey={`${doneEdits}:${state.status}`}
+                  reloadKey={`${doneEdits}:${state.status}:${gitTick}`}
                   waiting={state.pending.length}
                   onClose={() => setOpenFile(null)}
                   onAsk={(c) => {
@@ -441,7 +455,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
           <TerminalPanel open={termOpen} cwd={folder} onClose={() => setTermOpen(false)} onCount={setTermCount} />
         </main>
         {changesOpen && folder && git ? (
-          <ChangesPanel changes={changes} branch={git.branch} touched={touched} onRefresh={refreshChanges} onClose={() => setChangesOpen(false)} onOpen={open_} />
+          <ChangesPanel changes={changes} branch={git.branch} touched={touched} onRefresh={refreshChanges} onClose={() => setChangesOpen(false)} onOpen={open_} onAction={fileAction} />
         ) : null}
       </div>
 

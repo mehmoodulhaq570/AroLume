@@ -30,6 +30,7 @@ pub fn run() {
             gitinfo::git_info,
             memory::memory_mb,
             gitinfo::git_changes,
+            gitinfo::git_file_action,
             files::read_file,
             files::git_file_diff,
             files::read_image,
