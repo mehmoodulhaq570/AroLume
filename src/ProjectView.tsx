@@ -52,11 +52,16 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   const { state, start: startRaw, sleep, send: sendRaw, interrupt, respond: respondRaw, setMode: setModeLive } = useClaude(id);
   const [modelPick, setModelPick] = useState("");
   const [mode, setMode] = useState<PermissionMode>("default");
+  // MCP servers per project, off unless turned on: each one can hold hundreds of MB of RAM.
+  const mcpKey = `ct.mcp:${folder}`;
+  const [mcpSaved, setMcpSaved] = useState(() => ({ key: mcpKey, on: localStorage.getItem(mcpKey) === "on" }));
+  // Read again from storage when the project's folder changes.
+  const mcp = mcpSaved.key === mcpKey ? mcpSaved.on : localStorage.getItem(mcpKey) === "on";
   // Refs keep `start` stable, so changing the mode never restarts the session by itself.
-  const picks = useRef({ model: "", mode: "default" as PermissionMode });
-  picks.current = { model: modelPick, mode };
+  const picks = useRef({ model: "", mode: "default" as PermissionMode, mcp: false });
+  picks.current = { model: modelPick, mode, mcp };
   const start = useCallback(
-    (cwd: string) => startRaw(cwd, { model: picks.current.model || undefined, mode: picks.current.mode }),
+    (cwd: string) => startRaw(cwd, { model: picks.current.model || undefined, mode: picks.current.mode, mcp: picks.current.mcp }),
     [startRaw],
   );
   const root = useRef<HTMLDivElement>(null);
@@ -141,7 +146,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   // Waking resumes the old session, so the chat and Claude's memory of it come back.
   useEffect(() => {
     if (active && state.status === "asleep") {
-      startRaw(folder, { model: picks.current.model || undefined, mode: picks.current.mode, resume: state.sessionId ?? undefined });
+      startRaw(folder, { model: picks.current.model || undefined, mode: picks.current.mode, mcp: picks.current.mcp, resume: state.sessionId ?? undefined });
     }
   }, [active, state.status, state.sessionId, folder, startRaw]);
 
@@ -222,7 +227,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   const resume = useCallback(
     (id: string) => {
       setOpenFile(null);
-      if (folder) startRaw(folder, { model: picks.current.model || undefined, mode: picks.current.mode, resume: id });
+      if (folder) startRaw(folder, { model: picks.current.model || undefined, mode: picks.current.mode, mcp: picks.current.mcp, resume: id });
     },
     [folder, startRaw],
   );
@@ -234,6 +239,22 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
       if (folder) start(folder);
     },
     [folder, start],
+  );
+
+  // Restart Claude with or without MCP servers. A chat already going is resumed, so nothing is lost.
+  const pickMcp = useCallback(
+    (on: boolean) => {
+      setMcpSaved({ key: mcpKey, on });
+      picks.current.mcp = on;
+      try {
+        localStorage.setItem(mcpKey, on ? "on" : "off");
+      } catch {
+        /* storage blocked */
+      }
+      const resume = state.items.some((i) => i.kind === "user") ? state.sessionId ?? undefined : undefined;
+      if (folder) startRaw(folder, { model: picks.current.model || undefined, mode: picks.current.mode, mcp: on, resume });
+    },
+    [folder, mcpKey, startRaw, state.items, state.sessionId],
   );
 
   const pickMode = useCallback(
@@ -435,6 +456,8 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
                 onModel={pickModel}
                 mode={mode}
                 onMode={pickMode}
+                mcp={mcp}
+                onMcp={pickMcp}
                 cwd={folder}
                 contextTokens={state.contextTokens}
                 contextWindow={state.contextWindow}

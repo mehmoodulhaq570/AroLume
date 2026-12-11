@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- MCP servers are off by default to save RAM. Turn them on per project with the new MCP chip under the message box. Switching restarts Claude and keeps the chat.
 - The app is now called AroLume. Saved projects and settings carry over.
 - A card at the end of each reply that changed files lists them with added and removed lines. Click a file to open it, or Open Changes to show the panel.
 - The Changes panel has two tabs: Working tree (every changed file) and This session (only files Claude changed in this chat).

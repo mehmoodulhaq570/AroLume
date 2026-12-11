@@ -22,6 +22,10 @@ export function modelOptions(models: ModelInfo[]): { value: string; label: strin
     ...more.map((m) => ({ value: m.value, label: m.label, group: "More models" })),
   ];
 }
+const MCP_OPTIONS = [
+  { value: "off", label: "MCP off", description: "Saves RAM. Claude starts no MCP servers." },
+  { value: "on", label: "MCP on", description: "Claude starts your MCP and plugin servers." },
+] as const;
 const MODES: { value: PermissionMode; label: string }[] = [
   { value: "default", label: "Ask before edits" },
   { value: "acceptEdits", label: "Accept edits" },
@@ -56,6 +60,9 @@ interface Props {
   onModel: (m: string) => void;
   mode: PermissionMode;
   onMode: (m: PermissionMode) => void;
+  /** MCP servers for this project. Off saves RAM; changing it restarts Claude and keeps the chat. */
+  mcp?: boolean;
+  onMcp?: (on: boolean) => void;
   cwd: string | null;
   contextTokens: number;
   /** The model's context window; 0 when not known yet. */
@@ -87,7 +94,7 @@ export function prettyModel(id: string): string {
 export const fmtTokens = (n: number) =>
   n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 
-export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, cwd, contextTokens, contextWindow = 0, onSend, onStop, attachment, onClearAttachment, commands = [], models = [] }: Props) {
+export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, mcp = false, onMcp, cwd, contextTokens, contextWindow = 0, onSend, onStop, attachment, onClearAttachment, commands = [], models = [] }: Props) {
   const uid = useId();
   const ctxMax = contextWindow || CONTEXT_MAX;
   const [text, setText] = useState("");
@@ -300,6 +307,18 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
             tone={mode !== "default" ? "accent" : "plain"}
             icon={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={mode === "default" ? "var(--ok)" : "currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>}
           />
+          {onMcp ? (
+            <Chip
+              label="MCP servers"
+              value={mcp ? "on" : "off"}
+              options={[...MCP_OPTIONS]}
+              onChange={(v) => onMcp(v === "on")}
+              disabled={busy}
+              title={mcp ? "MCP servers are on for this project" : "MCP servers are off for this project, which saves RAM"}
+              tone={mcp ? "accent" : "plain"}
+              icon={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4" /></svg>}
+            />
+          ) : null}
           <span className="grow-left" />
           {contextTokens > 0 ? (
             <span className="meter" title={`${contextTokens.toLocaleString()} tokens in context`}>

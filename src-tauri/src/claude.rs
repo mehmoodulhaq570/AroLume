@@ -64,6 +64,7 @@ pub fn start_session(
     model: Option<String>,
     resume: Option<String>,
     permission_mode: Option<String>,
+    mcp: Option<bool>,
 ) -> Result<(), String> {
     let mut map = state.running.lock().map_err(|e| e.to_string())?;
     map.remove(&project); // drops and kills the old process of this project
@@ -94,6 +95,11 @@ pub fn start_session(
     }
     if let Some(id) = resume.filter(|id| !id.is_empty()) {
         cmd.args(["--resume", &id]);
+    }
+    // MCP servers are off unless the project turns them on: a local server such as a
+    // plugin's browser tool can hold a few hundred MB of RAM per open project.
+    if !mcp.unwrap_or(false) {
+        cmd.arg("--strict-mcp-config");
     }
     cmd.current_dir(&cwd)
         .env_remove("CLAUDECODE")

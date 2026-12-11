@@ -697,7 +697,7 @@ export function useClaude(project: string) {
     };
   }, [project]);
 
-  const start = useCallback(async (cwd: string, opts: { model?: string; resume?: string; mode?: PermissionMode } = {}) => {
+  const start = useCallback(async (cwd: string, opts: { model?: string; resume?: string; mode?: PermissionMode; mcp?: boolean } = {}) => {
     const gen = ++genRef.current;
     cwdRef.current = cwd;
     dispatch({ type: "starting", gen });
@@ -710,7 +710,7 @@ export function useClaude(project: string) {
       }
     }
     try {
-      await invoke("start_session", { project, sessionGen: gen, cwd, model: opts.model, resume: opts.resume, permissionMode: opts.mode });
+      await invoke("start_session", { project, sessionGen: gen, cwd, model: opts.model, resume: opts.resume, permissionMode: opts.mode, mcp: opts.mcp ?? false });
       dispatch({ type: "spawned", gen });
       invoke("list_commands", { project }).catch(() => {});
     } catch (e) {
