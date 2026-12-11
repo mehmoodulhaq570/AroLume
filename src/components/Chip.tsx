@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 interface Option<T extends string> {
   value: T;
   label: string;
+  /** Second line in the menu. */
+  description?: string;
+  /** A heading is shown where the group changes, such as "More models". */
+  group?: string;
 }
 
 interface Props<T extends string> {
@@ -63,20 +67,25 @@ export function Chip<T extends string>({ label, icon, value, options, onChange, 
       </button>
       {open ? (
         <ul className="chip-menu" role="listbox" aria-label={label}>
-          {options.map((o) => (
-            <li
-              key={o.value}
-              role="option"
-              aria-selected={o.value === value}
-              className={o.value === value ? "on" : ""}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                onChange(o.value);
-                setOpen(false);
-              }}
-            >
-              {o.label}
-            </li>
+          {options.map((o, i) => (
+            <Fragment key={o.value}>
+              {o.group && o.group !== options[i - 1]?.group ? (
+                <li role="presentation" className="chip-group">{o.group}</li>
+              ) : null}
+              <li
+                role="option"
+                aria-selected={o.value === value}
+                className={o.value === value ? "on" : ""}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  onChange(o.value);
+                  setOpen(false);
+                }}
+              >
+                {o.label}
+                {o.description ? <span className="chip-desc">{o.description}</span> : null}
+              </li>
+            </Fragment>
           ))}
         </ul>
       ) : null}

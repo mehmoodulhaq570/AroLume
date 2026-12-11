@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchCommands, parseSlash, slashAt } from "./slash";
+import { matchCommands, parseSlash, slashAt, withAppCommands } from "./slash";
 import { toCommands } from "../claude/useClaude";
 import { plain } from "./ToolRow";
 
@@ -32,6 +32,13 @@ describe("slash commands", () => {
     expect(matchCommands(cmds, "reset").map((c) => c.name)).toEqual(["clear"]);
     expect(matchCommands(cmds, "usage").map((c) => c.name)).toEqual(["context"]);
     expect(matchCommands(cmds, "")).toHaveLength(5);
+  });
+
+  it("adds the app's own commands the CLI left out, so /resume is not matched to a plugin", () => {
+    const all = withAppCommands([...cmds, { name: "ecc:resume-session", description: "(ecc) Resume", argumentHint: "", aliases: [] }]);
+    expect(all.filter((c) => c.name === "clear")).toHaveLength(1);
+    expect(matchCommands(all, "resume")[0].name).toBe("resume");
+    expect(parseSlash("/resume", all)).toEqual({ name: "resume", args: "" });
   });
 
   it("parses a command and resolves aliases", () => {

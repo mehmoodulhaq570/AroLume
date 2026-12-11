@@ -4,26 +4,37 @@
 A desktop terminal app for Claude Code with a UI like the VS Code extension. Light on RAM, unlike Warp or Electron apps.
 
 ## Start here next time
-- State (2026-12-10): file view and Ctrl+F find are committed (last b6b0371) and were checked in the running app (Ctrl+P, Source/Diff, Ask Claude, Esc order, Changes panel click, waiting bar, Reload bar, find in all three modes). Not pushed.
-- File view: `files.rs`, `FileView.tsx`, `QuickOpen.tsx`, `FindBar.tsx` (CSS Custom Highlight API, no DOM changes; matches may cross inline tags but not blocks). Esc order: find box, then file, then stop turn. Mockup: `design/markdown/index.html` (v2).
-- File view extras done (2026-12-10): Mermaid charts (lazy-loaded), Open in editor (VS Code `code -g`, else default app), Alt+Left back stack, image files (`read_image` returns a data: URL), relative images in markdown.
-- Test folder for the file view: a git repo with README.md in the session scratchpad, added as project "fv" via localStorage. The scratchpad is temporary; make a new one if it is gone.
+- State (2026-12-11): all work committed, not pushed. Committed today: session titles skip commands, /resume picker (`ResumePicker.tsx`), app commands always in the / menu (`withAppCommands` in slash.ts), /compact notice + meter + reload fix, model menu from the CLI (`models` in the initialize answer -> `toModels` in useClaude, `modelOptions` in Composer, groups/descriptions in Chip), icon zoomed ~5% (viewBox in icon.svg and icon-small.svg). Tests: 58 Vitest, 21 Rust, all pass.
+- Not explained: once, after the app was rebuilt, the fv project was missing from the rail. Could not reproduce (close + reload keeps the list). Maybe WebView2 lost unsaved localStorage when the dev process was killed.
+- Checked in the real app 2026-12-11: /resume picker (keys and filter), /compact (live notice, meter drops, reloaded chat), /clear, /model haiku (answers claude-haiku-5-5), duplicate-folder warning, Open in editor (VS Code, takes 5-8 s).
+- Open question for user: the ECC plugin's `llm-summary.js` runs `claude -p` on /compact, which leaves sessions titled "Below is a conversation log..." in the folder's list. Hide them in the app or leave them?
+- C: drive is nearly full (0.7 GB free). Rust builds fail with os error 112 when it runs out; `debug/incremental` in the cargo target folder can be deleted safely.
+- Native folder dialog can be driven with `pick4.ps1` (UI Automation finds the hwnds of Edit 1152 and the "Select Folder" Button, then WM_SETTEXT and BM_CLICK). Scratchpad only.
+- Before publishing: new public name ("Ember" clashes with Ember Code on PyPI and Ember.js), then installer and auto-update (user: later).
+
+### Where things are
+- Chat events: `src/claude/useClaude.ts` (`reducer`, `historyItems`, the event listener that saves thinking and reads helper files). Rust side: `claude.rs` (process, CLI args, `list_commands`), `sessions.rs` (`list_sessions`, `load_session`, `load_helper`, `save_thinking`).
+- Slash commands: `list_commands` sends the `initialize` control request; its answer and `system/commands_changed` give names, descriptions and argument hints. `/` menu in `Composer.tsx` with `slash.ts`. The app handles /clear, /resume and /model (before the first message); the rest goes to the CLI. Command output arrives as an assistant message with model `<synthetic>`; saved sessions keep it as `system/local_command`. Terminal-only commands (doctor, color, focus, reload-plugins) are hidden.
+- Helper agents: tool calls and messages show as steps under the Agent row (`SubSteps` in ToolRow.tsx). Live events leave out the helper's text, so when an Agent call finishes the app reads `<session>/subagents/agent-*.jsonl` (`load_helper`, matched by `toolUseId` in `.meta.json`). Reloaded chats read the same files.
+- Thinking: the CLI streams and stores thinking with empty text unless `showThinkingSummaries` is on. The app passes `--settings {"showThinkingSummaries":true}` (claude.rs), so a summary streams. The app saves it to `<app data>/thinking/<session>.jsonl` (`save_thinking`); `load_session` puts it back by message id. App data: `%APPDATA%/com.local.claudeterminal`.
+- File view: `files.rs`, `FileView.tsx`, `QuickOpen.tsx`, `FindBar.tsx`. Mermaid charts (lazy-loaded), images (`read_image` returns a data: URL), relative images in markdown, Open in editor (VS Code `code -g`, else default app), Alt+Left back stack. Esc order: find box, then file, then stop turn.
+- Changes panel: `git_changes`, `ChangesPanel.tsx`. Not built: summary card in chat, "This session" tab, undo/stage buttons. Mockup: `design/changes/index.html`.
+- Multi-project: tested with 2 projects. Sleep, Ctrl+1..3, terminals kept across sleep, wake resumes the chat. RAM about 330 MB per awake project in dev.
+- Name and icon: app is "Ember". Only user-visible names changed; npm/crate name, folder and identifier `com.local.claudeterminal` stay (changing the identifier resets saved projects). Icon sources `design/brand/icon.svg` + `icon-small.svg`; re-make with `python design/brand/make_icons.py`; then `touch src-tauri/build.rs` so Cargo re-embeds the icon.
+- Light mode: colours are variables in `:root` of styles.css, light values in `:root[data-theme="light"]`; `src/theme.ts` (localStorage `ct.theme`). Welcome screen `Welcome.tsx` + `envcheck.rs`. Splash in index.html; the window starts hidden and is shown after the splash is drawn.
+- Mockups (local only): `design/brand/index.html`, `design/light/index.html`, `design/icons/index.html`, `design/redesign/index.html`, `design/changes/index.html`, `design/markdown/index.html`.
+- Tests: 55 Vitest (`npm test`, files `*.test.ts` next to the code), 17 Rust (`cargo test` in src-tauri). FindBar's DOM part is not covered (needs jsdom).
+- Not checked from Phase 1: permission card button row, model chip menu, starter click. Gaps: Edit diffs in chat have no line numbers; context window is assumed 200k.
+
+### Running and testing the app
+- `npm run tauri dev` with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`. The debug port was on `[::1]:9222` earlier and on `127.0.0.1:9222` on the last run: check `curl http://127.0.0.1:9222/json` and `http://[::1]:9222/json`.
+- Scripts `qa.py` (click/send/chat/wait/idle/js/shot) and `drive.py` (key:/type:/js:/wait:) are in the session scratchpad, which is temporary. Test folder: a git repo "fv" in the scratchpad. Re-make them if gone.
+- Every project has its own status bar and chat: pick visible elements (`offsetParent`). Chip menus react to mousedown, so use real CDP mouse events, not `.click()`.
+- Editing ProjectView.tsx makes vite do a full reload, which starts a fresh Claude session (not a bug).
 - The global edit hook (Fact-Forcing Gate) also runs inside Claude sessions the app starts, so a first Edit there often shows "Didn't work". Not an app bug.
-- Changes panel built (`git_changes`, `ChangesPanel.tsx`, title bar button). Left: summary card in chat, "This session" tab, undo/stage buttons. Mockup: `design/changes/index.html`.
-- Multi-project (Phase 2) is committed and was tested with 2 projects. Checked 2026-12-10: sleep (timer set to 20 s for the test), Ctrl+1..3, terminal kept across sleep, wake resumes the chat, RAM about 330 MB per awake project in dev. Not checked: duplicate-folder warning (needs the native picker; test by hand). Waking resumes the saved session, so thinking blocks and subagent output of the old chat are lost.
-- Not checked in Phase 1: permission card button row, model chip menu, starter click. Gaps: Edit diffs in chat have no line numbers; context window is assumed 200k.
-- Tests: Vitest, `npm test` (29 tests: historyItems, toHunks/diffCounts/relPath, lastPlanFile, parseDiff/resolveLink/isMarkdown). Test files sit next to the code (`*.test.ts`). Not covered yet: FindBar (needs a DOM, e.g. jsdom), the event reducer `applyEvent`, Rust code.
-- Name and icon (2026-12-10): app is "Ember" (user picked from design/brand section 0). Only user-visible names changed (window title, productName, index.html, README, one error text). npm/crate name, folder and identifier `com.local.claudeterminal` stay: changing the identifier would reset saved projects. Icon 33 Glow window with a purple spark instead of the orange asterisk. Sources `design/brand/icon.svg` + `icon-small.svg`; re-make all icon files with `python design/brand/make_icons.py`. Rail logo and welcome logo: `src/components/AppIcon.tsx` (`full` = with window dots).
-- Cargo does not notice icon changes: `touch src-tauri/build.rs` to re-embed the icon in the exe.
-- Light mode (2026-12-10): all colours are variables in `:root` of styles.css; light values in `:root[data-theme="light"]`. `src/theme.ts` keeps the choice (localStorage `ct.theme`, default system) and sets the title bar (capability `core:window:allow-set-theme`). Switch: `ThemeSwitch.tsx` in the status bar and on the welcome screen. xterm has DARK/LIGHT themes and recolours live.
-- Welcome screen: `Welcome.tsx` (shown when no project is open). Rust `envcheck.rs`: `env_check` runs `claude --version`, `claude auth status --json`, `git --version`; `claude_login` opens a console with `claude auth login`. Recent list: localStorage `recentFolders`, written when a project is closed.
-- Splash: static `#splash` in index.html (inline theme script picks colours before paint); main.tsx fades it out after the first frame and fills in the version.
-- No dark flash at start: the window starts hidden (`visible: false`); an inline script at the end of index.html's splash calls `plugin:window|show`, main.tsx calls show() as backup, and Rust `setup` shows it after 3 s as a last resort. Tested: with the fallback at 15 s the window still showed at 3.6 s in dev, so the page call works. Dev start is ~3.5 s of nothing visible (Vite serves many files); a built app loads from disk and is faster.
-- Testing tip: every project has its own status bar, so pick visible elements in CDP (`offsetParent`).
-- Before publishing (checked 2026-12-10): Anthropic's trademark page bans implying endorsement or affiliation and changing their marks; it does not say whether "for Claude Code" in a description is allowed. Name "Ember" clashes: "Ember Code" (PyPI ignite-ember) is an AI coding terminal tool, and Ember.js is a big JS framework. User to decide on the name.
-- Next: Phase 3 rest (installer, auto-update; Phase 3 checks list in the plan below).
-- Running the app: `npm run tauri dev` with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`. Brave holds 127.0.0.1:9222, so the app is only on `http://[::1]:9222`. Driver script `drive.py` (steps key:/type:/js:/wait:, then a screenshot) is in the session scratchpad; copy it forward if the scratchpad is cleared. Editing ProjectView.tsx makes vite do a full reload, which restarts the Claude session.
-- Python on this machine defaults to cp1252: set `PYTHONUTF8=1` and use `encoding="utf8"` when editing source files with Python.
+- Git Bash turns a leading `/word` argument into a Windows path (`/context` -> `C:/Program Files/Git/context`). Use `MSYS_NO_PATHCONV=1` when passing slash commands to the CLI from a shell.
+- Python on this machine defaults to cp1252: set `PYTHONUTF8=1` and use `encoding="utf8"`.
+- Anthropic's trademark page bans implying endorsement or affiliation; it does not say whether "for Claude Code" in a description is allowed.
 
 ## Action plan (from the redesign mockup, agreed to start 2026-12-09)
 Order: visual pass first, then multi-project, because multi-project reshapes `App.tsx` and the Rust state. Mockup: `design/redesign/index.html` (6 boards; terminal and multi-project boards are proposed only).
@@ -90,16 +101,12 @@ Phase 3: finish. Automated tests (`historyItems`, `toHunks`, plan-file fallback)
 - Memory (dev build): app 5 MB + WebView2 ~133 MB private. claude CLI ~236 MB on top. One pwsh tab ~37 MB.
 
 ## Left to do
-- Helper agents: tool calls and messages show as steps under the Agent row. Live events leave out the helper's text, so when an Agent call finishes the app reads `<session>/subagents/agent-*.jsonl` (`load_helper`, matched by `toolUseId` in `.meta.json`). Reloaded chats read the same files.
-- Thinking: the CLI stores thinking with empty text and streams it empty unless `showThinkingSummaries` is on. The app passes `--settings {"showThinkingSummaries":true}` (claude.rs), so a summary streams (checked 2026-12-10). When text does stream, the app saves it to `<app data>/thinking/<session>.jsonl` (`save_thinking`) and `load_session` puts it back by message id.
-- Slash commands (2026-12-10): `list_commands` sends the `initialize` control request; its answer and `system/commands_changed` give names, descriptions and argument hints. `/` menu in the Composer (`slash.ts`). App handles /clear, /resume and /model before the first message; the rest goes to the CLI. Command output comes as an assistant message with model `<synthetic>`; saved sessions keep it as `system/local_command`.
-- Stop / Esc tested in the app (stops in about 0.3 s, shows "Stopped."). Plan mode, multi-select and the Keep planning note were also tested in the app.
-- Tests: 55 Vitest (`npm test`), 17 Rust (`cargo test` in src-tauri).
-- No automated tests yet.
-- Later, for shipping: installer, auto-update, login handling.
+- Decide on hiding ECC summary sessions (see Start here).
+- Changes panel extras (summary card, "This session" tab, undo/stage).
+- Before publishing: public name, installer, auto-update, login handling.
 
 ## Open questions
 - None right now.
 
 ## Testing notes
-- Drive the app with CDP, never SendKeys: run with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`, then use a script against http://127.0.0.1:9222. SendKeys once typed into another window.
+- Drive the app with CDP, never SendKeys (SendKeys once typed into another window).

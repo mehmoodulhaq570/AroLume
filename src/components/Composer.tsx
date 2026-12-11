@@ -1,15 +1,27 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import type { PermissionMode, SlashCommand, Status } from "../claude/useClaude";
+import type { ModelInfo, PermissionMode, SlashCommand, Status } from "../claude/useClaude";
 import { Chip } from "./Chip";
 import { matchCommands, slashAt } from "./slash";
 
-const MODELS = [
+/** Used until the CLI sends its own list. */
+const FALLBACK_MODELS = [
   { value: "", label: "Default model" },
   { value: "opus", label: "Opus" },
   { value: "sonnet", label: "Sonnet" },
   { value: "haiku", label: "Haiku" },
 ];
+
+/** Menu options from the CLI's model list: its main models first, older ones under "More models". */
+export function modelOptions(models: ModelInfo[]): { value: string; label: string; description?: string; group?: string }[] {
+  if (!models.length) return FALLBACK_MODELS;
+  const main = models.filter((m) => !m.more);
+  const more = models.filter((m) => m.more);
+  return [
+    ...main.map((m) => ({ value: m.value, label: m.label, description: m.description || undefined })),
+    ...more.map((m) => ({ value: m.value, label: m.label, group: "More models" })),
+  ];
+}
 const MODES: { value: PermissionMode; label: string }[] = [
   { value: "default", label: "Ask before edits" },
   { value: "acceptEdits", label: "Accept edits" },
@@ -53,6 +65,8 @@ interface Props {
   onClearAttachment?: () => void;
   /** Slash commands for the / menu. */
   commands?: SlashCommand[];
+  /** Models the CLI offers; the built-in short list is used until it answers. */
+  models?: ModelInfo[];
 }
 
 export const CONTEXT_MAX = 200_000;
@@ -68,7 +82,7 @@ export function prettyModel(id: string): string {
 
 const fmtTokens = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 
-export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, cwd, contextTokens, onSend, onStop, attachment, onClearAttachment, commands = [] }: Props) {
+export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, cwd, contextTokens, onSend, onStop, attachment, onClearAttachment, commands = [], models = [] }: Props) {
   const uid = useId();
   const [text, setText] = useState("");
   const [caret, setCaret] = useState(0);
@@ -265,7 +279,7 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
           <Chip
             label="Model"
             value={modelPick}
-            options={MODELS}
+            options={modelOptions(models)}
             onChange={onModel}
             disabled={!canPickModel || busy}
             title={model ? `Running: ${model}` : "Model"}

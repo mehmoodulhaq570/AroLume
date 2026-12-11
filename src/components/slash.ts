@@ -27,6 +27,19 @@ export function matchCommands(commands: SlashCommand[], query: string, max = 50)
   return scored.slice(0, max).map((x) => x[1]);
 }
 
+/** Commands the app handles itself. The CLI's list leaves some out in -p mode (resume), so the menu would pick a plugin match instead. */
+const APP_COMMANDS: SlashCommand[] = [
+  { name: "clear", description: "Start a new session", argumentHint: "", aliases: ["reset", "new"] },
+  { name: "resume", description: "Resume a past session of this folder", argumentHint: "", aliases: ["continue"] },
+  { name: "model", description: "Set the model for this session", argumentHint: "[opus|sonnet|haiku|default]", aliases: [] },
+];
+
+/** The CLI's commands plus any app command it left out. */
+export function withAppCommands(commands: SlashCommand[]): SlashCommand[] {
+  const missing = APP_COMMANDS.filter((a) => !commands.some((c) => c.name === a.name));
+  return missing.length ? [...commands, ...missing] : commands;
+}
+
 /** Split "/model opus" into the command name, with aliases resolved, and its arguments. */
 export function parseSlash(text: string, commands: SlashCommand[]): { name: string; args: string } | null {
   const m = /^\/(\S+)\s*([\s\S]*)$/.exec(text.trim());

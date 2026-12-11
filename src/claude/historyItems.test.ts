@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { historyItems } from "./useClaude";
+import { compactText, historyItems } from "./useClaude";
 
 const user = (content: unknown) => ({ type: "user", message: { role: "user", content } });
 const assistant = (content: unknown[]) => ({ type: "assistant", message: { role: "assistant", content } });
@@ -94,5 +94,17 @@ describe("historyItems", () => {
     const queue = { type: "queue-operation", operation: "enqueue", content: "Hi" };
     const items = historyItems([queue, user("Hi"), assistant([{ type: "text", text: "Part" }]), user([{ type: "text", text: "[Request interrupted by user]" }])]);
     expect(items.map((i) => i.kind)).toEqual(["user", "text", "notice"]);
+  });
+
+  it("shows a /compact marker as a notice with the token change", () => {
+    const boundary = { type: "system", subtype: "compact_boundary", compactMetadata: { trigger: "manual", preTokens: 55625, postTokens: 18104 } };
+    const items = historyItems([user("Hi"), boundary]);
+    expect(items[1]).toMatchObject({ kind: "notice", text: "Conversation compacted (55.6k → 18.1k tokens)." });
+    const cmd = user("<command-name>/compact</command-name>\n<command-message>compact</command-message>\n<command-args></command-args>");
+    const order = historyItems([user("Hi"), boundary, cmd]).map((i) => i.kind);
+    expect(order[1]).not.toBe("notice");
+    expect(order[order.length - 1]).toBe("notice");
+    expect(compactText({ pre_tokens: 9000 })).toBe("Conversation compacted (was 9.0k tokens).");
+    expect(compactText(undefined)).toBe("Conversation compacted.");
   });
 });

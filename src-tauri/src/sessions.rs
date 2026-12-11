@@ -56,23 +56,40 @@ fn user_text(msg: &Value) -> Option<String> {
 }
 
 fn is_real(line: &Value) -> bool {
-    line.get("isMeta").and_then(Value::as_bool) != Some(true)
-        && line.get("isSidechain").and_then(Value::as_bool) != Some(true)
+    let flag = |k: &str| line.get(k).and_then(Value::as_bool) == Some(true);
+    // isCompactSummary: the summary /compact writes as a user line; not something the user typed.
+    !flag("isMeta") && !flag("isSidechain") && !flag("isCompactSummary")
+}
+
+/// True for a slash command such as "/context" or "/model opus".
+fn is_command(t: &str) -> bool {
+    let Some(rest) = t.strip_prefix('/') else { return false };
+    let name = rest.split_whitespace().next().unwrap_or("");
+    !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | ':'))
 }
 
 /// The session's first real prompt, on one line and at most 80 characters.
+/// A session with only commands is titled by its first command.
 fn session_title(lines: impl Iterator<Item = Value>) -> Option<String> {
+    let mut first_command = None;
     let title = lines.into_iter().find_map(|v| match v.get("type").and_then(Value::as_str) {
         Some("user") if is_real(&v) => user_text(&v),
         // A prompt stopped before Claude answered is only stored as a queue entry.
-        Some("queue-operation") if v.get("operation").and_then(Value::as_str) == Some("enqueue") => v
-            .get("content")
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|t| !t.is_empty() && !t.starts_with('<'))
-            .map(String::from),
+        // Commands are queued too, with their raw text.
+        Some("queue-operation") if v.get("operation").and_then(Value::as_str) == Some("enqueue") => {
+            let t = v.get("content").and_then(Value::as_str).map(str::trim).unwrap_or("");
+            if is_command(t) {
+                first_command.get_or_insert_with(|| t.to_string());
+                None
+            } else if t.is_empty() || t.starts_with('<') {
+                None
+            } else {
+                Some(t.to_string())
+            }
+        }
         _ => None,
-    })?;
+    });
+    let title = title.or(first_command)?;
     Some(title.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect())
 }
 
@@ -120,8 +137,8 @@ pub fn load_session(app: tauri::AppHandle, cwd: String, id: String) -> Result<Ve
         .filter_map(|l| serde_json::from_str::<Value>(&l).ok())
         .filter(|v| match v.get("type").and_then(Value::as_str) {
             Some("user" | "assistant") => is_real(v),
-            // Output of a command such as /context.
-            Some("system") => v.get("subtype").and_then(Value::as_str) == Some("local_command"),
+            // Output of a command such as /context, and the /compact marker.
+            Some("system") => matches!(v.get("subtype").and_then(Value::as_str), Some("local_command" | "compact_boundary")),
             // Kept so a prompt stopped before Claude answered still shows (see historyItems).
             Some("queue-operation") => v.get("operation").and_then(Value::as_str) == Some("enqueue"),
             _ => false,
@@ -265,6 +282,41 @@ mod tests {
             user(json!([{ "type": "text", "text": "[Request interrupted by user]" }])),
         ];
         assert_eq!(session_title(lines.into_iter()).as_deref(), Some("Write an essay"));
+    }
+
+    #[test]
+    fn title_skips_a_queued_command() {
+        let lines = vec![
+            json!({ "type": "queue-operation", "operation": "enqueue", "content": "/context" }),
+            user(json!("<command-name>/context</command-name>")),
+            json!({ "type": "queue-operation", "operation": "enqueue", "content": "Fix the bug" }),
+            user(json!("Fix the bug")),
+        ];
+        assert_eq!(session_title(lines.into_iter()).as_deref(), Some("Fix the bug"));
+    }
+
+    #[test]
+    fn title_is_the_command_when_there_is_no_prompt() {
+        let lines = vec![
+            json!({ "type": "queue-operation", "operation": "enqueue", "content": "/context" }),
+            user(json!("<command-name>/context</command-name>")),
+        ];
+        assert_eq!(session_title(lines.into_iter()).as_deref(), Some("/context"));
+    }
+
+    #[test]
+    fn the_compact_summary_is_not_a_prompt() {
+        let mut summary = user(json!("This session is being continued from a previous conversation"));
+        summary["isCompactSummary"] = json!(true);
+        assert!(!is_real(&summary));
+        assert!(is_real(&user(json!("hi"))));
+    }
+
+    #[test]
+    fn a_path_is_not_a_command() {
+        assert!(is_command("/model opus"));
+        assert!(!is_command("/src/main.rs is broken"));
+        assert!(!is_command("fix /context"));
     }
 
     #[test]

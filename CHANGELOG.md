@@ -23,7 +23,8 @@
 - Helper agents: the tools an Agent call uses (Read, Grep and so on) show under its row in the chat, with the last 6 and a count of earlier ones.
 - Questions that allow several answers say "Pick one or more".
 - Slash commands: typing / at the start of a message lists every command the Claude Code CLI offers in this folder (built-in, skills, plugins, your own), with descriptions. Arrows to move, Tab to fill in, Enter to run. Terminal-only commands (/doctor, /color, /focus, /reload-plugins) are left out.
-- /clear starts a new session, /model opus|sonnet|haiku picks the model before the first message, and /resume points to the past sessions in the sidebar. Other commands go to Claude Code as typed; output such as /context or /usage shows in the chat.
+- The model menu lists the models Claude Code offers for your account (such as Opus 5.5, Fable 5.2, Sonnet 5.5, Haiku 5.5), each with a short description. Older models are under "More models". Before, the menu had only Default, Opus, Sonnet and Haiku.
+- /clear starts a new session, /model opus|sonnet|haiku picks the model before the first message, and /resume opens a list of past sessions of the folder to pick from (type to filter, arrows and Enter). Other commands go to Claude Code as typed; output such as /context or /usage shows in the chat.
 - Helper agents: their messages show under the Agent row too, as one line that opens to the full text.
 - Claude's thinking shows again, as a short summary in a folded "Thought" line, as in Claude Code's own screen. The app turns on the CLI's `showThinkingSummaries` setting for the sessions it starts; your settings file is not changed.
 - File view: Mermaid charts in markdown are drawn as charts. A chart with an error shows its text with a note.
@@ -46,6 +47,10 @@
 - The "Claude" tag in the Changes panel shows only after an edit is done, not while it waits for approval.
 - Source view no longer shows an empty extra line at the end of files that end with a newline.
 - The status letter of the open file in the sidebar stays right-aligned.
+- A session that starts with a command such as /context is now titled by its first real message. A session with only commands keeps the command as its title.
+- Typing /resume and pressing Enter could run a plugin command with "resume" in its name, because the CLI does not list /resume in this mode. The app's own /clear, /resume and /model are now always in the / menu.
+- The app icon is a little bigger, so it matches the size of other icons in the taskbar.
+- /compact now shows "Conversation compacted (55.6k → 18.1k tokens)." in the chat and lowers the context meter. Before, nothing showed. A reopened chat shows the same note instead of the long summary as if you had typed it.
 
 ### Added
 - Message box: model and permission mode are now small pills with a menu, a context meter shows tokens used out of 200k, and the send button is bigger.

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ProjectSummary, Overview } from "./projects";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
@@ -10,8 +10,9 @@ import { ChangesPanel, type Change } from "./components/ChangesPanel";
 import { relPath } from "./components/DiffView";
 import { FileView, type AskContext } from "./components/FileView";
 import { QuickOpen } from "./components/QuickOpen";
+import { ResumePicker } from "./components/ResumePicker";
 import { OpenFileContext } from "./components/OpenFile";
-import { parseSlash } from "./components/slash";
+import { parseSlash, withAppCommands } from "./components/slash";
 import { ThemeSwitch } from "./components/ThemeSwitch";
 
 function shortAgo(secs: number): string {
@@ -48,7 +49,7 @@ interface Props {
 
 /** Everything for one project: sessions, chat, terminals and changes. Stays mounted when you switch away. */
 export function ProjectView({ id, folder, active, overview, onFolder, onSummary }: Props) {
-  const { state, start: startRaw, sleep, send: sendRaw, interrupt, respond: respondRaw, setMode: setModeLive, notice } = useClaude(id);
+  const { state, start: startRaw, sleep, send: sendRaw, interrupt, respond: respondRaw, setMode: setModeLive } = useClaude(id);
   const [modelPick, setModelPick] = useState("");
   const [mode, setMode] = useState<PermissionMode>("default");
   // Refs keep `start` stable, so changing the mode never restarts the session by itself.
@@ -66,6 +67,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   const [git, setGit] = useState<{ branch: string; changed: number } | null>(null);
   const [openFile, setOpenFile] = useState<string | null>(null);
   const [quick, setQuick] = useState(false);
+  const [resumeOpen, setResumeOpen] = useState(false);
   const [attach, setAttach] = useState<AskContext | null>(null);
   const recentKey = `recentFiles:${folder}`;
   const [recent, setRecent] = useState<string[]>(() => {
@@ -250,18 +252,21 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
     start(folder);
   }, [folder, start]);
 
+  const commands = useMemo(() => withAppCommands(state.commands), [state.commands]);
+
   /** Slash commands the app does itself; everything else goes to the CLI as typed. */
   const send = useCallback(
     (text: string) => {
-      const cmd = parseSlash(text, state.commands);
+      const cmd = parseSlash(text, commands);
       if (cmd?.name === "clear") return newSession();
-      if (cmd?.name === "resume") return notice("Past sessions are listed in the sidebar. Click one to open it.");
+      if (cmd?.name === "resume") return setResumeOpen(true);
       const model = cmd?.name === "model" ? cmd.args.toLowerCase() : null;
       const fresh = !state.items.some((i) => i.kind === "user");
-      if (model !== null && fresh && ["opus", "sonnet", "haiku", "default"].includes(model)) return pickModel(model === "default" ? "" : model);
+      const known = model === "default" || ["opus", "sonnet", "haiku"].includes(model ?? "") || state.models.some((m) => m.value === model);
+      if (model !== null && fresh && known) return pickModel(model === "default" ? "" : model);
       sendRaw(text);
     },
-    [state.commands, state.items, newSession, notice, pickModel, sendRaw],
+    [commands, state.items, state.models, newSession, pickModel, sendRaw],
   );
 
   // Esc stops the current turn.
@@ -411,6 +416,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
                 status={state.status}
                 model={state.model}
                 modelPick={modelPick}
+                models={state.models}
                 canPickModel={!state.items.some((i) => i.kind === "user")}
                 onModel={pickModel}
                 mode={mode}
@@ -421,7 +427,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
                 onStop={interrupt}
                 attachment={attach}
                 onClearAttachment={() => setAttach(null)}
-                commands={state.commands}
+                commands={commands}
               />
             </OpenFileContext.Provider>
           ) : (
@@ -439,6 +445,16 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
       </div>
 
       {quick && folder ? <QuickOpen cwd={folder} recent={recent} onPick={open_} onClose={() => setQuick(false)} /> : null}
+      {resumeOpen && folder ? (
+        <ResumePicker
+          sessions={others.map((p) => ({ id: p.id, title: p.title, ago: shortAgo(p.modified) }))}
+          onPick={(id) => {
+            setResumeOpen(false);
+            resume(id);
+          }}
+          onClose={() => setResumeOpen(false)}
+        />
+      ) : null}
 
       {(
         <footer className="statusbar">

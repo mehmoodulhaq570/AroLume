@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { initial, reducer, type ClaudeState, type Item } from "./useClaude";
+import { modelOptions } from "../components/Composer";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -138,6 +139,21 @@ describe("reducer: live events", () => {
     expect(s.commands.map((c) => [c.name, c.argumentHint])).toEqual([["context", ""], ["my-skill", "<file>"]]);
     // A new session in the same folder keeps the list until the new one arrives.
     expect(reducer(s, { type: "starting", gen: 9 }).commands).toHaveLength(2);
+  });
+
+  it("keeps the CLI's model list, main models first and older ones under More models", () => {
+    const models = [
+      { value: "default", displayName: "Default (recommended)", description: "Opus 5.5 · Best for everyday tasks" },
+      { value: "fable", displayName: "Fable 5.2", description: "For your toughest challenges" },
+      { value: "claude-opus-4-8", displayName: "Opus 4.8", description: "Older", overflow: true },
+    ];
+    const s = feed(busy(), { type: "control_response", response: { subtype: "success", request_id: "cmds-1", response: { commands: [], models } } });
+    expect(s.models.map((m) => [m.value, m.label, m.more])).toEqual([["", "Default (recommended)", false], ["fable", "Fable 5.2", false], ["claude-opus-4-8", "Opus 4.8", true]]);
+    expect(reducer(s, { type: "starting", gen: 9 }).models).toHaveLength(3);
+    const opts = modelOptions(s.models);
+    expect(opts[1]).toEqual({ value: "fable", label: "Fable 5.2", description: "For your toughest challenges" });
+    expect(opts[2]).toEqual({ value: "claude-opus-4-8", label: "Opus 4.8", group: "More models" });
+    expect(modelOptions([]).map((o) => o.label)).toEqual(["Default model", "Opus", "Sonnet", "Haiku"]);
   });
 
   it("drops events from an older process", () => {

@@ -340,6 +340,12 @@ button { font: inherit; color: inherit; }
 .chip-menu li { padding: 6px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; }
 .chip-menu li:hover { background: var(--hover); }
 .chip-menu li.on { color: var(--accent); }
+.chip-menu { max-height: min(60vh, 520px); overflow-y: auto; }
+.chip-menu .chip-desc { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.chip-menu:has(.chip-desc) { min-width: 300px; }
+.chip-menu li.on .chip-desc { color: var(--muted); }
+.chip-menu li.chip-group { padding: 8px 10px 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--faint); cursor: default; }
+.chip-menu li.chip-group:hover { background: none; }
 .meter { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .meter-bar { width: 60px; height: 4px; border-radius: 2px; background: var(--hover); overflow: hidden; }
 .meter-fill { display: block; height: 100%; background: var(--accent); }
@@ -488,6 +494,9 @@ button { font: inherit; color: inherit; }
 .qo-list li { display: flex; gap: 10px; padding: 5px 14px; font: 12.5px var(--mono); cursor: pointer; }
 .qo-list li.on { background: var(--hover); }
 .qo-dir { color: var(--faint); }
+.qo.resume .qo-list li { font: 13px var(--font); justify-content: space-between; }
+.qo.resume .qo-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.qo.resume .qo-dir { flex: none; }
 .qo-empty { color: var(--faint); cursor: default !important; }
 .qo-ft { display: flex; gap: 14px; padding: 6px 14px; border-top: 1px solid var(--border); color: var(--faint); font-size: 11.5px; }
 

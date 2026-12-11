@@ -104,6 +104,28 @@ export function toCommands(list: any, terminalOnly: string[] = TERMINAL_ONLY): S
     }));
 }
 
+/** A model the CLI offers. `value` is passed to --model; "" means the CLI's default. */
+export interface ModelInfo {
+  value: string;
+  label: string;
+  description: string;
+  /** Older models the CLI keeps out of its main list. */
+  more: boolean;
+}
+
+/** The `models` list of the CLI's initialize answer. */
+export function toModels(list: any): ModelInfo[] {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((m: any) => typeof m?.value === "string" && m.value)
+    .map((m: any) => ({
+      value: m.value === "default" ? "" : m.value,
+      label: String(m.displayName || m.value),
+      description: String(m.description || ""),
+      more: m.overflow === true,
+    }));
+}
+
 /** Text of a CLI tag such as <command-name>, or null. */
 const tag = (text: string, name: string) => new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(text)?.[1] ?? null;
 
@@ -122,6 +144,8 @@ export interface ClaudeState {
   stopping: boolean;
   /** Slash commands for the / menu. */
   commands: SlashCommand[];
+  /** Models for the model menu; empty until the CLI answers. */
+  models: ModelInfo[];
 }
 
 export const initial: ClaudeState = {
@@ -137,6 +161,7 @@ export const initial: ClaudeState = {
   pending: [],
   stopping: false,
   commands: [],
+  models: [],
 };
 
 export type Action =
@@ -166,12 +191,26 @@ function toolResultText(content: any): string {
 }
 
 /** Chat items for a stored session. Thinking is left out; tool results are matched by id. */
+/** "Conversation compacted (55.6k → 18.1k tokens)". Live events use snake_case, saved lines camelCase. */
+export function compactText(meta: any): string {
+  const pre = meta?.pre_tokens ?? meta?.preTokens;
+  const post = meta?.post_tokens ?? meta?.postTokens;
+  const k = (n: number) => `${(n / 1000).toFixed(1)}k`;
+  if (typeof pre === "number" && typeof post === "number") return `Conversation compacted (${k(pre)} → ${k(post)} tokens).`;
+  if (typeof pre === "number") return `Conversation compacted (was ${k(pre)} tokens).`;
+  return "Conversation compacted.";
+}
+
 export function historyItems(lines: any[]): Item[] {
   const items: Item[] = [];
   const tools = new Map<string, Extract<Item, { kind: "tool" }>>();
   // A prompt stopped before Claude answered is stored only as a queue entry, not as a user line.
   let queued: string | null = null;
   for (const line of lines) {
+    if (line?.type === "system" && line.subtype === "compact_boundary") {
+      items.push({ kind: "notice", key: nextKey("n"), text: compactText(line.compactMetadata), tone: "info" });
+      continue;
+    }
     if (line?.type === "system") {
       const out = typeof line.content === "string" ? (tag(line.content, "local-command-stdout") ?? tag(line.content, "local-command-stderr")) : null;
       if (out?.trim()) items.push({ kind: "text", key: nextKey("t"), text: out.trim(), streaming: false });
@@ -241,6 +280,11 @@ export function historyItems(lines: any[]): Item[] {
       }
     }
   }
+  // The CLI saves the compact marker before the "/compact" line; show the command first.
+  for (let i = 0; i + 1 < items.length; i++) {
+    const a = items[i], b = items[i + 1];
+    if (a.kind === "notice" && a.text.startsWith("Conversation compacted") && b.kind === "user" && b.text.startsWith("/compact")) [items[i], items[i + 1]] = [b, a];
+  }
   return items;
 }
 
@@ -280,11 +324,21 @@ function applyEvent(s: ClaudeState, data: any): ClaudeState {
   switch (data?.type) {
     case "control_response": {
       const list = data.response?.response?.commands;
-      return Array.isArray(list) ? { ...s, commands: toCommands(list) } : s;
+      const models = toModels(data.response?.response?.models);
+      return Array.isArray(list) ? { ...s, commands: toCommands(list), models: models.length ? models : s.models } : s;
     }
 
     case "system":
       if (data.subtype === "commands_changed" && Array.isArray(data.commands)) return { ...s, commands: toCommands(data.commands) };
+      if (data.subtype === "compact_boundary") {
+        const meta = data.compact_metadata ?? data.compactMetadata;
+        const post = meta?.post_tokens ?? meta?.postTokens;
+        return {
+          ...s,
+          items: [...s.items, { kind: "notice", key: nextKey("n"), text: compactText(meta), tone: "info" }],
+          contextTokens: typeof post === "number" ? post : s.contextTokens,
+        };
+      }
       if (data.subtype === "init") {
         return {
           ...s,
@@ -467,7 +521,7 @@ export function reducer(s: ClaudeState, a: Action): ClaudeState {
   switch (a.type) {
     case "starting":
       // The command list is the same for a new session in the same folder: keep it until the new one comes.
-      return { ...initial, status: "starting", gen: a.gen, commands: s.commands };
+      return { ...initial, status: "starting", gen: a.gen, commands: s.commands, models: s.models };
     case "asleep":
       return { ...s, status: "asleep", gen: a.gen, pending: [], msgId: null };
     case "helper": {
