@@ -8,7 +8,7 @@ A desktop terminal app for Claude Code with a UI like the VS Code extension. Lig
 - Not explained: once, after the app was rebuilt, the fv project was missing from the rail. Could not reproduce (close + reload keeps the list). Maybe WebView2 lost unsaved localStorage when the dev process was killed.
 - Checked in the real app 2026-12-11: /resume picker (keys and filter), /compact (live notice, meter drops, reloaded chat), /clear, /model haiku (answers claude-haiku-5-5), duplicate-folder warning, Open in editor (VS Code, takes 5-8 s).
 - Open question for user: the ECC plugin's `llm-summary.js` runs `claude -p` on /compact, which leaves sessions titled "Below is a conversation log..." in the folder's list. Hide them in the app or leave them?
-- C: drive is nearly full (0.7 GB free). Rust builds fail with os error 112 when it runs out; `debug/incremental` in the cargo target folder can be deleted safely.
+- Rust builds fail with os error 112 when the drive runs out; `debug/incremental` in the cargo target folder can be deleted safely.
 - Native folder dialog can be driven with `pick4.ps1` (UI Automation finds the hwnds of Edit 1152 and the "Select Folder" Button, then WM_SETTEXT and BM_CLICK). Scratchpad only.
 - Before publishing: new public name ("Ember" clashes with Ember Code on PyPI and Ember.js), then installer and auto-update (user: later).
 
@@ -78,7 +78,7 @@ Phase 3: finish. Automated tests (`historyItems`, `toHunks`, plan-file fallback)
 - The CLI sends `system/init` only after the first message, so a session is "ready" as soon as the process spawns.
 - Build order changed by the user: terminal (step 7) was done before diffs (step 3).
 - System fonts (Segoe UI, Cascadia Mono) instead of web fonts.
-- Rust build output goes to C:\Users\mehmo\.cargo-target\claude-terminal (D: is nearly full). Set in src-tauri/.cargo/config.toml.
+- Rust build output goes to D:\cargo-target\claude-terminal (moved from C: on 2026-12-11, C: was full). Set in src-tauri/.cargo/config.toml. A debug build is about 3.4 GB; D: has about 5 GB free.
 
 ## Done
 - Design mockup: https://claude.ai/artifact/T6p3VQen59fjErD1e4wWXT, source in `design/`.
