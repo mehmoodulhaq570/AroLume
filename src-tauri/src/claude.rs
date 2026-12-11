@@ -257,7 +257,7 @@ pub fn stop_session(state: State<'_, ClaudeState>, project: String) -> Result<()
     Ok(())
 }
 
-/// Folder passed on the command line (`claude-terminal D:\my\project`), if any.
+/// Folder passed on the command line (`arolume D:\my\project`), if any.
 #[tauri::command]
 pub fn initial_folder() -> Option<String> {
     let arg = std::env::args().nth(1)?;

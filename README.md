@@ -1,6 +1,6 @@
-# Ember
+# AroLume
 
-A light desktop app for Claude Code on Windows. Ember is an independent project, not made by Anthropic. It shows Claude's work as a chat with tool calls, like the VS Code extension, and has a real terminal panel. It uses Tauri instead of Electron to keep memory use low.
+A light desktop app for Claude Code on Windows. AroLume is an independent project, not made by Anthropic. It shows Claude's work as a chat with tool calls, like the VS Code extension, and has a real terminal panel. It uses Tauri instead of Electron to keep memory use low.
 
 It runs your installed `claude` CLI in stream-json mode and draws its events. Your normal Claude Code login, settings, skills and hooks apply.
 
@@ -34,7 +34,7 @@ npm run tauri dev -- -- D:\path\to\project
 
 ## Build output
 
-`src-tauri/.cargo/config.toml` puts Rust build output in `C:\Users\mehmo\.cargo-target\claude-terminal` because drive D: is nearly full. Remove that file to build in `src-tauri/target` again.
+`src-tauri/.cargo/config.toml` puts Rust build output in `D:\cargo-target\arolume`, outside the repo. Remove that file to build in `src-tauri/target` again.
 
 ## Layout
 

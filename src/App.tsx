@@ -37,7 +37,7 @@ function save(key: string, value: string) {
   }
 }
 
-/** "claude-terminal" -> "CT", "api" -> "AP" */
+/** "my-project" -> "MP", "api" -> "AP" */
 function initials(folder: string): string {
   const words = folderName(folder).split(/[^A-Za-z0-9]+/).filter(Boolean);
   if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();

@@ -66,7 +66,7 @@ export function Welcome({ onOpen, onOpenFolder }: { onOpen: () => void; onOpenFo
   return (
     <div className="welcome">
       <AppIcon size={64} full />
-      <h2>Welcome to Ember</h2>
+      <h2>Welcome to AroLume</h2>
       <p className="lead">Open a project folder to start a Claude Code chat in it.</p>
 
       <div className="checks" aria-live="polite">
