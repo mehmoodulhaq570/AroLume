@@ -93,6 +93,13 @@ fn session_title(lines: impl Iterator<Item = Value>) -> Option<String> {
     Some(title.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect())
 }
 
+/// Sessions that a plugin started for itself, not ones the user had. The ECC plugin
+/// runs `claude -p` with this prompt to summarize a session (for example on /compact).
+fn is_tool_run(title: &str) -> bool {
+    const PREFIXES: [&str; 1] = ["Below is a conversation log from a Claude Code coding session."];
+    PREFIXES.iter().any(|p| title.starts_with(p))
+}
+
 /// Past sessions for a folder, newest first (at most 30).
 #[tauri::command]
 pub fn list_sessions(cwd: String) -> Vec<SessionInfo> {
@@ -116,6 +123,9 @@ pub fn list_sessions(cwd: String) -> Vec<SessionInfo> {
         // The first real prompt is near the top; do not read whole transcripts.
         let lines = BufReader::new(file).lines().take(200).flatten().filter_map(|l| serde_json::from_str::<Value>(&l).ok());
         let Some(title) = session_title(lines) else { continue };
+        if is_tool_run(&title) {
+            continue;
+        }
         out.push(SessionInfo { id, title, modified });
     }
     out.sort_by(|a, b| b.modified.cmp(&a.modified));
@@ -310,6 +320,13 @@ mod tests {
         summary["isCompactSummary"] = json!(true);
         assert!(!is_real(&summary));
         assert!(is_real(&user(json!("hi"))));
+    }
+
+    #[test]
+    fn plugin_summary_runs_are_not_listed() {
+        let lines = vec![json!({ "type": "queue-operation", "operation": "enqueue", "content": "Below is a conversation log from a Claude Code coding session.\nCreate a summary" })];
+        assert!(is_tool_run(&session_title(lines.into_iter()).unwrap()));
+        assert!(!is_tool_run("Below is my plan"));
     }
 
     #[test]
