@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { initial, reducer, type ClaudeState, type Item } from "./useClaude";
-import { modelOptions } from "../components/Composer";
+import { contextWindowOf, initial, reducer, type ClaudeState, type Item } from "./useClaude";
+import { fmtTokens, modelOptions } from "../components/Composer";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -154,6 +154,17 @@ describe("reducer: live events", () => {
     expect(opts[1]).toEqual({ value: "fable", label: "Fable 5.2", description: "For your toughest challenges" });
     expect(opts[2]).toEqual({ value: "claude-opus-4-8", label: "Opus 4.8", group: "More models" });
     expect(modelOptions([]).map((o) => o.label)).toEqual(["Default model", "Opus", "Sonnet", "Haiku"]);
+  });
+
+  it("takes the context window from the result, preferring the session's own model", () => {
+    const usage = { "claude-haiku-5-5": { contextWindow: 200_000 }, "claude-opus-5-5": { contextWindow: 1_000_000 } };
+    expect(contextWindowOf(usage, "claude-haiku-5-5")).toBe(200_000);
+    expect(contextWindowOf(usage, null)).toBe(1_000_000);
+    expect(contextWindowOf(undefined, "x")).toBe(0);
+    const s = feed(busy(), { type: "result", subtype: "success", modelUsage: usage });
+    expect(s.contextWindow).toBe(1_000_000);
+    expect(fmtTokens(1_000_000)).toBe("1M");
+    expect(fmtTokens(18_400)).toBe("18k");
   });
 
   it("drops events from an older process", () => {

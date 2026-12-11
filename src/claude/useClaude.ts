@@ -126,6 +126,16 @@ export function toModels(list: any): ModelInfo[] {
     }));
 }
 
+/** Context window of the session's model from a result's `modelUsage` (keyed by model id). Helper agents may add other models, so the session's own model wins; else the largest. */
+export function contextWindowOf(usage: any, model: string | null): number {
+  if (!usage || typeof usage !== "object") return 0;
+  const own = model ? usage[model]?.contextWindow : undefined;
+  if (typeof own === "number" && own > 0) return own;
+  let best = 0;
+  for (const u of Object.values<any>(usage)) if (typeof u?.contextWindow === "number" && u.contextWindow > best) best = u.contextWindow;
+  return best;
+}
+
 /** Text of a CLI tag such as <command-name>, or null. */
 const tag = (text: string, name: string) => new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(text)?.[1] ?? null;
 
@@ -137,6 +147,8 @@ export interface ClaudeState {
   items: Item[];
   contextTokens: number;
   costUsd: number;
+  /** The model's context window from the CLI's last result; 0 until the first turn ends. */
+  contextWindow: number;
   stderrTail: string[];
   msgId: string | null;
   pending: PermissionRequest[];
@@ -156,6 +168,7 @@ export const initial: ClaudeState = {
   items: [],
   contextTokens: 0,
   costUsd: 0,
+  contextWindow: 0,
   stderrTail: [],
   msgId: null,
   pending: [],
@@ -490,6 +503,7 @@ function applyEvent(s: ClaudeState, data: any): ClaudeState {
         pending: [],
         costUsd: s.costUsd + (data.total_cost_usd ?? 0),
         sessionId: data.session_id ?? s.sessionId,
+        contextWindow: contextWindowOf(data.modelUsage, s.model) || s.contextWindow,
         items: [...items, ...extra],
       };
     }

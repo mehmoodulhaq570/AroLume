@@ -58,6 +58,8 @@ interface Props {
   onMode: (m: PermissionMode) => void;
   cwd: string | null;
   contextTokens: number;
+  /** The model's context window; 0 when not known yet. */
+  contextWindow?: number;
   onSend: (text: string) => void;
   onStop: () => void;
   /** Text picked in the file view, sent along with the next message. */
@@ -69,6 +71,7 @@ interface Props {
   models?: ModelInfo[];
 }
 
+/** Used until the CLI reports the model's real window after the first turn. */
 export const CONTEXT_MAX = 200_000;
 
 /** "claude-sonnet-5-5" -> "Sonnet 5.5" */
@@ -80,10 +83,13 @@ export function prettyModel(id: string): string {
   return ver ? `${name} ${ver}` : name;
 }
 
-const fmtTokens = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
+/** 950 -> "950", 18_400 -> "18k", 1_000_000 -> "1M" */
+export const fmtTokens = (n: number) =>
+  n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 
-export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, cwd, contextTokens, onSend, onStop, attachment, onClearAttachment, commands = [], models = [] }: Props) {
+export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, cwd, contextTokens, contextWindow = 0, onSend, onStop, attachment, onClearAttachment, commands = [], models = [] }: Props) {
   const uid = useId();
+  const ctxMax = contextWindow || CONTEXT_MAX;
   const [text, setText] = useState("");
   const [caret, setCaret] = useState(0);
   const [index, setIndex] = useState(0);
@@ -297,8 +303,8 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
           <span className="grow-left" />
           {contextTokens > 0 ? (
             <span className="meter" title={`${contextTokens.toLocaleString()} tokens in context`}>
-              <span className="meter-bar"><span className="meter-fill" style={{ width: `${Math.min(100, (contextTokens / CONTEXT_MAX) * 100)}%` }} /></span>
-              {fmtTokens(contextTokens)} / {fmtTokens(CONTEXT_MAX)}
+              <span className="meter-bar"><span className="meter-fill" style={{ width: `${Math.min(100, (contextTokens / ctxMax) * 100)}%` }} /></span>
+              {fmtTokens(contextTokens)} / {fmtTokens(ctxMax)}
             </span>
           ) : null}
           {busy ? (

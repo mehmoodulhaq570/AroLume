@@ -49,6 +49,8 @@
 - The status letter of the open file in the sidebar stays right-aligned.
 - A session that starts with a command such as /context is now titled by its first real message. A session with only commands keeps the command as its title.
 - Typing /resume and pressing Enter could run a plugin command with "resume" in its name, because the CLI does not list /resume in this mode. The app's own /clear, /resume and /model are now always in the / menu.
+- The context meter used a fixed 200k limit. It now uses the window Claude Code reports for the model (1M for the current models) after the first reply. The status bar does the same.
+- Sessions the ECC plugin starts to write a summary ("Below is a conversation log…") are no longer listed as past sessions.
 - The app icon is a little bigger, so it matches the size of other icons in the taskbar.
 - /compact now shows "Conversation compacted (55.6k → 18.1k tokens)." in the chat and lowers the context meter. Before, nothing showed. A reopened chat shows the same note instead of the long summary as if you had typed it.
 
