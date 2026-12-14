@@ -1,3 +1,4 @@
+mod accounts;
 mod claude;
 mod envcheck;
 mod files;
@@ -17,6 +18,7 @@ pub fn run() {
         .manage(pty::PtyState::default())
         .invoke_handler(tauri::generate_handler![
             claude::start_session,
+            accounts::list_accounts,
             envcheck::env_check,
             envcheck::claude_login,
             claude::send_message,

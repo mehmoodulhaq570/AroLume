@@ -7,7 +7,7 @@ import { listen } from "@tauri-apps/api/event";
 export type ToolStatus = "running" | "done" | "error" | "denied";
 
 export type Item =
-  | { kind: "user"; key: string; text: string }
+  | { kind: "user"; key: string; text: string; images?: string[] }
   | { kind: "text"; key: string; text: string; streaming: boolean }
   | { kind: "thinking"; key: string; text: string; streaming: boolean }
   | {
@@ -81,7 +81,18 @@ export type PermissionDecision =
   | { behavior: "allow"; always?: boolean; input?: Record<string, any>; permissions?: PermissionSuggestion[] }
   | { behavior: "deny"; message?: string };
 
-export type PermissionMode = "default" | "acceptEdits" | "plan";
+export type PermissionMode = "default" | "acceptEdits" | "plan" | "bypassPermissions";
+
+export const isPermissionMode = (m: unknown): m is PermissionMode =>
+  m === "default" || m === "acceptEdits" || m === "plan" || m === "bypassPermissions";
+
+/** An image attached to a message: media type and base64 data, plus a data URL to show it. */
+export interface Attachment {
+  mediaType: string;
+  data: string;
+  url: string;
+  name: string;
+}
 
 /** A slash command the CLI accepts, from its command list. */
 export interface SlashCommand {
@@ -193,7 +204,7 @@ export type Action =
   | { type: "asleep"; gen: number }
   | { type: "events"; events: { gen: number; data: any }[] }
   | { type: "exit"; gen: number }
-  | { type: "user"; text: string }
+  | { type: "user"; text: string; images?: string[] }
   | { type: "answered"; requestId: string; deniedToolId: string | null }
   | { type: "history"; gen: number; items: Item[]; sessionId: string }
   | { type: "helper"; gen: number; toolId: string; lines: any[] }
@@ -222,6 +233,13 @@ export function compactText(meta: any): string {
   if (typeof pre === "number" && typeof post === "number") return `Conversation compacted (${k(pre)} → ${k(post)} tokens).`;
   if (typeof pre === "number") return `Conversation compacted (was ${k(pre)} tokens).`;
   return "Conversation compacted.";
+}
+
+/** Data URLs of the base64 image blocks in a user message. */
+function userImages(blocks: any[]): string[] {
+  return blocks
+    .filter((b) => b?.type === "image" && b.source?.type === "base64" && typeof b.source.data === "string" && typeof b.source.media_type === "string")
+    .map((b) => `data:${b.source.media_type};base64,${b.source.data}`);
 }
 
 export function historyItems(lines: any[]): Item[] {
@@ -254,6 +272,13 @@ export function historyItems(lines: any[]): Item[] {
       continue;
     }
     const blocks: any[] = typeof content === "string" ? [{ type: "text", text: content }] : Array.isArray(content) ? content : [];
+    // Images the user attached sit next to the prompt's text in the same message.
+    const images = line?.type === "user" ? userImages(blocks) : [];
+    if (images.length && !blocks.some((b) => b?.type === "text" && typeof b.text === "string" && b.text.trim())) {
+      queued = null;
+      items.push({ kind: "user", key: nextKey("u"), text: "", images });
+      continue;
+    }
     for (const b of blocks) {
       if (b?.type === "thinking" && line.type === "assistant") {
         if (typeof b.thinking === "string" && b.thinking.trim()) items.push({ kind: "thinking", key: nextKey("th"), text: b.thinking, streaming: false });
@@ -277,7 +302,7 @@ export function historyItems(lines: any[]): Item[] {
             continue;
           }
           queued = null;
-          items.push({ kind: "user", key: nextKey("u"), text });
+          items.push(images.length ? { kind: "user", key: nextKey("u"), text, images } : { kind: "user", key: nextKey("u"), text });
         } else {
           items.push({ kind: "text", key: nextKey("t"), text: b.text, streaming: false });
         }
@@ -598,7 +623,7 @@ export function reducer(s: ClaudeState, a: Action): ClaudeState {
       return {
         ...s,
         status: "busy",
-        items: [...s.items, { kind: "user", key: nextKey("u"), text: a.text }],
+        items: [...s.items, a.images?.length ? { kind: "user", key: nextKey("u"), text: a.text, images: a.images } : { kind: "user", key: nextKey("u"), text: a.text }],
       };
     case "answered": {
       const pending = s.pending.filter((p) => p.requestId !== a.requestId);
@@ -621,6 +646,8 @@ export function useClaude(project: string) {
   // Start from the clock so a reloaded page never reuses the number of an older process.
   const genRef = useRef(Date.now());
   const cwdRef = useRef<string | null>(null);
+  // The project's login folder ("" = default); history is read from there too.
+  const accountRef = useRef("");
 
   useEffect(() => {
     // Batch events per animation frame so fast token streams don't re-render per token.
@@ -662,7 +689,7 @@ export function useClaude(project: string) {
         agents.delete(b.tool_use_id);
         const tool = b.tool_use_id;
         if (cwdRef.current && think.session)
-          invoke<any[]>("load_helper", { cwd: cwdRef.current, session: think.session, tool })
+          invoke<any[]>("load_helper", { cwd: cwdRef.current, session: think.session, tool, account: accountRef.current })
             .then((lines) => dispatch({ type: "helper", gen, toolId: tool, lines }))
             .catch(() => {});
       }
@@ -697,20 +724,22 @@ export function useClaude(project: string) {
     };
   }, [project]);
 
-  const start = useCallback(async (cwd: string, opts: { model?: string; resume?: string; mode?: PermissionMode; mcp?: boolean } = {}) => {
+  const start = useCallback(async (cwd: string, opts: { model?: string; resume?: string; mode?: PermissionMode; mcp?: boolean; account?: string } = {}) => {
     const gen = ++genRef.current;
     cwdRef.current = cwd;
+    const account = opts.account ?? "";
+    accountRef.current = account;
     dispatch({ type: "starting", gen });
     if (opts.resume) {
       try {
-        const lines = await invoke<any[]>("load_session", { cwd, id: opts.resume });
+        const lines = await invoke<any[]>("load_session", { cwd, id: opts.resume, account });
         dispatch({ type: "history", gen, items: historyItems(lines), sessionId: opts.resume });
       } catch (e) {
         dispatch({ type: "notice", text: `Could not load the old messages: ${e}`, tone: "error" });
       }
     }
     try {
-      await invoke("start_session", { project, sessionGen: gen, cwd, model: opts.model, resume: opts.resume, permissionMode: opts.mode, mcp: opts.mcp ?? false });
+      await invoke("start_session", { project, sessionGen: gen, cwd, model: opts.model, resume: opts.resume, permissionMode: opts.mode, mcp: opts.mcp ?? false, account });
       dispatch({ type: "spawned", gen });
       invoke("list_commands", { project }).catch(() => {});
     } catch (e) {
@@ -724,10 +753,10 @@ export function useClaude(project: string) {
     await invoke("stop_session", { project }).catch(() => {});
   }, [project]);
 
-  const send = useCallback(async (text: string) => {
-    dispatch({ type: "user", text });
+  const send = useCallback(async (text: string, images: Attachment[] = []) => {
+    dispatch({ type: "user", text, images: images.map((i) => i.url) });
     try {
-      await invoke("send_message", { project, text });
+      await invoke("send_message", { project, text, images: images.map(({ mediaType, data }) => ({ mediaType, data })) });
     } catch (e) {
       dispatch({ type: "notice", text: String(e), tone: "error" });
     }

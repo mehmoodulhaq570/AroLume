@@ -81,7 +81,20 @@ export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStar
     if (i > 0) card(items[i - 1].key);
     const it = items[i];
     if (it.kind === "user") {
-      blocks.push({ key: it.key, label: false, node: <div className="bubble">{it.text}</div> });
+      blocks.push({
+        key: it.key,
+        label: false,
+        node: (
+          <div className="bubble">
+            {it.images?.length ? (
+              <div className="bubble-imgs">
+                {it.images.map((src, n) => <img key={n} src={src} alt={`Image ${n + 1}`} />)}
+              </div>
+            ) : null}
+            {it.text}
+          </div>
+        ),
+      });
       afterUser = true;
       continue;
     }

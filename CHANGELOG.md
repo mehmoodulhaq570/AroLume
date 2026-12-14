@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+- Account chip under the message box. Each project can use its own Claude login. The app finds every `~/.claude-*` folder that has a login and shows its email and plan. Switching starts a new chat. The built-in terminal and /resume use the project's login too.
+- New permission mode "Allow everything". Claude edits files and runs commands without asking. The app asks you to confirm once per project before turning it on.
+- Shift+Tab in the message box switches between permission modes.
+- Images in messages. Paste them with Ctrl+V, drop them on the message box, or use the image button. PNG, JPEG, GIF and WebP up to 5 MB, at most 10 per message. Images stay visible in the chat and come back with /resume.
+
+### Changed
+- Closing a project now asks first. The question says so when Claude is still working or waiting for permission.
+
 ## [0.1.0] - 2026-12-11
 
 First release.

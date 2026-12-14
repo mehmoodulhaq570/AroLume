@@ -65,6 +65,7 @@ pub fn start_session(
     resume: Option<String>,
     permission_mode: Option<String>,
     mcp: Option<bool>,
+    account: Option<String>,
 ) -> Result<(), String> {
     let mut map = state.running.lock().map_err(|e| e.to_string())?;
     map.remove(&project); // drops and kills the old process of this project
@@ -90,7 +91,10 @@ pub fn start_session(
     if let Some(m) = model.filter(|m| !m.is_empty()) {
         cmd.args(["--model", &m]);
     }
-    if let Some(m) = permission_mode.filter(|m| matches!(m.as_str(), "default" | "acceptEdits" | "plan")) {
+    // Lets the user switch to "Allow everything" (bypassPermissions) during a session.
+    // It does not turn it on by itself.
+    cmd.arg("--allow-dangerously-skip-permissions");
+    if let Some(m) = permission_mode.filter(|m| is_mode(m)) {
         cmd.args(["--permission-mode", &m]);
     }
     if let Some(id) = resume.filter(|id| !id.is_empty()) {
@@ -100,6 +104,10 @@ pub fn start_session(
     // plugin's browser tool can hold a few hundred MB of RAM per open project.
     if !mcp.unwrap_or(false) {
         cmd.arg("--strict-mcp-config");
+    }
+    // The project's login (see accounts.rs); without one the CLI uses the app's own setting.
+    if let Some(dir) = crate::accounts::env_for(account.as_deref()) {
+        cmd.env("CLAUDE_CONFIG_DIR", dir);
     }
     cmd.current_dir(&cwd)
         .env_remove("CLAUDECODE")
@@ -158,13 +166,51 @@ fn write_line(state: &State<'_, ClaudeState>, project: &str, value: Value) -> Re
         .map_err(|e| format!("Could not write to claude: {e}"))
 }
 
+fn is_mode(m: &str) -> bool {
+    matches!(m, "default" | "acceptEdits" | "plan" | "bypassPermissions")
+}
+
+/// An image attached to a message: base64 data without the `data:` prefix.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageIn {
+    media_type: String,
+    data: String,
+}
+
+/// The API takes PNG, JPEG, GIF and WebP, up to 5 MB each.
+const IMAGE_TYPES: [&str; 4] = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+const IMAGE_MAX_B64: usize = 5 * 1024 * 1024 * 4 / 3 + 4;
+
+/// Message content: plain text, or image blocks followed by the text.
+fn user_content(text: String, images: Vec<ImageIn>) -> Result<Value, String> {
+    if images.is_empty() {
+        return Ok(Value::String(text));
+    }
+    let mut blocks = Vec::with_capacity(images.len() + 1);
+    for img in images {
+        if !IMAGE_TYPES.contains(&img.media_type.as_str()) {
+            return Err(format!("Images must be PNG, JPEG, GIF or WebP, not {}", img.media_type));
+        }
+        if img.data.len() > IMAGE_MAX_B64 {
+            return Err("An image is larger than 5 MB".into());
+        }
+        blocks.push(json!({ "type": "image", "source": { "type": "base64", "media_type": img.media_type, "data": img.data } }));
+    }
+    if !text.trim().is_empty() {
+        blocks.push(json!({ "type": "text", "text": text }));
+    }
+    Ok(Value::Array(blocks))
+}
+
 /// Send one user message to the running session.
 #[tauri::command]
-pub fn send_message(state: State<'_, ClaudeState>, project: String, text: String) -> Result<(), String> {
+pub fn send_message(state: State<'_, ClaudeState>, project: String, text: String, images: Option<Vec<ImageIn>>) -> Result<(), String> {
+    let content = user_content(text, images.unwrap_or_default())?;
     write_line(
         &state,
         &project,
-        json!({ "type": "user", "message": { "role": "user", "content": text } }),
+        json!({ "type": "user", "message": { "role": "user", "content": content } }),
     )
 }
 
@@ -211,7 +257,7 @@ pub fn list_commands(state: State<'_, ClaudeState>, project: String) -> Result<(
 /// Change the permission mode of the running session without restarting it.
 #[tauri::command]
 pub fn set_permission_mode(state: State<'_, ClaudeState>, project: String, mode: String) -> Result<(), String> {
-    if !matches!(mode.as_str(), "default" | "acceptEdits" | "plan") {
+    if !is_mode(&mode) {
         return Err(format!("Unknown mode: {mode}"));
     }
     let session = state.running.lock().map_err(|e| e.to_string())?.get(&project).map_or(0, |r| r.generation);
@@ -261,6 +307,48 @@ pub fn stop_session(state: State<'_, ClaudeState>, project: String) -> Result<()
     let mut map = state.running.lock().map_err(|e| e.to_string())?;
     map.remove(&project);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn img(t: &str, data: &str) -> ImageIn {
+        ImageIn { media_type: t.into(), data: data.into() }
+    }
+
+    #[test]
+    fn text_only_stays_a_string() {
+        assert_eq!(user_content("hi".into(), vec![]).unwrap(), json!("hi"));
+    }
+
+    #[test]
+    fn images_come_before_the_text() {
+        let v = user_content("look".into(), vec![img("image/png", "AAAA")]).unwrap();
+        assert_eq!(v[0]["type"], "image");
+        assert_eq!(v[0]["source"]["media_type"], "image/png");
+        assert_eq!(v[0]["source"]["data"], "AAAA");
+        assert_eq!(v[1], json!({ "type": "text", "text": "look" }));
+    }
+
+    #[test]
+    fn image_without_text_has_no_empty_text_block() {
+        let v = user_content("  ".into(), vec![img("image/jpeg", "AAAA")]).unwrap();
+        assert_eq!(v.as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn bad_images_are_refused() {
+        assert!(user_content("x".into(), vec![img("image/bmp", "AAAA")]).is_err());
+        assert!(user_content("x".into(), vec![img("image/png", &"A".repeat(IMAGE_MAX_B64 + 1))]).is_err());
+    }
+
+    #[test]
+    fn known_modes() {
+        assert!(is_mode("bypassPermissions"));
+        assert!(is_mode("plan"));
+        assert!(!is_mode("dontAsk"));
+    }
 }
 
 /// Folder passed on the command line (`arolume D:\my\project`), if any.

@@ -18,6 +18,20 @@ describe("historyItems", () => {
     expect(items[0]).toMatchObject({ kind: "user", text: "real" });
   });
 
+  it("keeps the images a prompt was sent with", () => {
+    const img = { type: "image", source: { type: "base64", media_type: "image/png", data: "AAAA" } };
+    const items = historyItems([user([img, { type: "text", text: "look" }]), user([img])]);
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({ kind: "user", text: "look", images: ["data:image/png;base64,AAAA"] });
+    expect(items[1]).toMatchObject({ kind: "user", text: "", images: ["data:image/png;base64,AAAA"] });
+  });
+
+  it("does not show an image inside a tool result as a prompt", () => {
+    const img = { type: "image", source: { type: "base64", media_type: "image/png", data: "AAAA" } };
+    const items = historyItems([user([{ type: "tool_result", tool_use_id: "t1", content: [img] }])]);
+    expect(items.filter((i) => i.kind === "user")).toHaveLength(0);
+  });
+
   it("shows thinking that has text, and skips thinking stored without it", () => {
     const items = historyItems([
       assistant([{ type: "thinking", thinking: "hmm" }, { type: "text", text: "done" }]),

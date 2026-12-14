@@ -15,6 +15,8 @@ interface Tab {
   key: number;
   shell: Shell;
   cwd: string | null; // fixed when the tab opens
+  /** The project's login folder when the tab opened ("" = default). */
+  account: string;
   exited: boolean;
 }
 
@@ -55,7 +57,7 @@ const DARK = {
 };
 
 /** One xterm.js view wired to one shell process. Stays mounted while hidden. */
-function XTerm({ shell, cwd, active, onExit }: { shell: string; cwd: string | null; active: boolean; onExit: () => void }) {
+function XTerm({ shell, cwd, account, active, onExit }: { shell: string; cwd: string | null; account: string; active: boolean; onExit: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
@@ -122,7 +124,7 @@ function XTerm({ shell, cwd, active, onExit }: { shell: string; cwd: string | nu
     ]);
     unlisten.then(() => {
       if (disposed) return;
-      invoke("pty_spawn", { id, shell, cwd, cols: term.cols, rows: term.rows }).catch((err) => {
+      invoke("pty_spawn", { id, shell, cwd, cols: term.cols, rows: term.rows, account }).catch((err) => {
         term.write(`\x1b[31m${String(err)}\x1b[0m\r\n`);
         onExitRef.current();
       });
@@ -165,12 +167,14 @@ function loadHeight(): number {
 interface Props {
   open: boolean;
   cwd: string | null;
+  /** Login folder for `claude` typed in a new tab ("" = default). */
+  account?: string;
   onClose: () => void;
   onCount?: (running: number) => void;
 }
 
 /** Bottom panel with shell tabs. Hidden, not unmounted, so shells keep running. */
-export function TerminalPanel({ open, cwd, onClose, onCount }: Props) {
+export function TerminalPanel({ open, cwd, account = "", onClose, onCount }: Props) {
   const [shells, setShells] = useState<Shell[]>([]);
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [active, setActive] = useState<number | null>(null);
@@ -187,10 +191,10 @@ export function TerminalPanel({ open, cwd, onClose, onCount }: Props) {
 
   const addTab = useCallback((shell: Shell) => {
     const key = ++tabSeq;
-    setTabs((t) => [...t, { key, shell, cwd, exited: false }]);
+    setTabs((t) => [...t, { key, shell, cwd, account, exited: false }]);
     setActive(key);
     setMenu(false);
-  }, [cwd]);
+  }, [cwd, account]);
 
   // Opening the panel with no tabs starts the default shell.
   useEffect(() => {
@@ -268,6 +272,7 @@ export function TerminalPanel({ open, cwd, onClose, onCount }: Props) {
             key={t.key}
             shell={t.shell.id}
             cwd={t.cwd}
+            account={t.account}
             active={open && t.key === active}
             onExit={() => setTabs((all) => all.map((x) => (x.key === t.key ? { ...x, exited: true } : x)))}
           />

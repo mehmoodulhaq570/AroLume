@@ -3,8 +3,9 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { ProjectView, folderName } from "./ProjectView";
 import { AppIcon } from "./components/AppIcon";
+import { Confirm } from "./components/Confirm";
 import { Welcome, rememberRecent } from "./components/Welcome";
-import type { Overview, Project, ProjectSummary } from "./projects";
+import { closeText, type Overview, type Project, type ProjectSummary } from "./projects";
 
 const PROJECTS_KEY = "projects";
 const ACTIVE_KEY = "activeProject";
@@ -63,7 +64,7 @@ function statusText(s: ProjectSummary | undefined): string {
   }
 }
 
-const sameSummary = (a: ProjectSummary | undefined, b: ProjectSummary) =>
+const sameSummary =(a: ProjectSummary | undefined, b: ProjectSummary) =>
   !!a && a.status === b.status && a.pending === b.pending && a.pendingText === b.pendingText && a.model === b.model && a.tokens === b.tokens;
 
 export default function App() {
@@ -78,6 +79,9 @@ export default function App() {
   const [summaries, setSummaries] = useState<Record<string, ProjectSummary>>({});
   const [warning, setWarning] = useState<string | null>(null);
   const [memoryMb, setMemoryMb] = useState<number | null>(null);
+  // Project whose close button was clicked, waiting for the user to confirm.
+  const [closing, setClosing] = useState<string | null>(null);
+  const closingProject = projects.find((p) => p.id === closing) ?? null;
   const projectsRef = useRef(projects);
   projectsRef.current = projects;
 
@@ -197,7 +201,7 @@ export default function App() {
                 {initials(p.folder)}
                 {s?.pending ? <span className="rail-badge">{s.pending}</span> : <span className={`rail-dot ${state}`} />}
               </button>
-              <button className="rail-x" onClick={() => closeProject(p.id)} aria-label={`Close ${folderName(p.folder)}`} title="Close project">×</button>
+              <button className="rail-x" onClick={() => setClosing(p.id)} aria-label={`Close ${folderName(p.folder)}`} title="Close project">×</button>
             </div>
           );
         })}
@@ -244,6 +248,20 @@ export default function App() {
           <Welcome onOpen={pickProject} onOpenFolder={(f) => addProject(f, { allowDuplicate: false })} />
         ) : null}
       </div>
+
+      {closingProject ? (
+        <Confirm
+          title={`Close ${folderName(closingProject.folder)}?`}
+          body={closeText(summaries[closingProject.id])}
+          yes="Close project"
+          danger={summaries[closingProject.id]?.status === "busy"}
+          onYes={() => {
+            closeProject(closingProject.id);
+            setClosing(null);
+          }}
+          onNo={() => setClosing(null)}
+        />
+      ) : null}
     </div>
   );
 }

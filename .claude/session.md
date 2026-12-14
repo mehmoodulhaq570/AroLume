@@ -11,6 +11,9 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 - Demo project for README screenshots: `D:\Projects\todo-demo` (made 2026-12-11; its Claude session was run with `--settings {"disableAllHooks":true}` so the edit hook doesn't show "Didn't work"). The user may delete it.
 - Not explained: once, after a rebuild, the fv test project was missing from the rail. Could not reproduce. Maybe WebView2 lost unsaved localStorage when the dev process was killed.
 
+- 2026-12-14 (not committed): account chip per project (`accounts.rs`, `src/accounts.ts`), "Allow everything" mode (bypassPermissions; CLI always started with `--allow-dangerously-skip-permissions` so the mode can be switched live), images in messages (`components/images.ts`, `send_message` takes `images`), confirm box (`Confirm.tsx`) for closing a project and for turning on Allow everything. Tested in the dev app: image + command ran with no prompt; account switch saved the chat under `~/.claude-work`. Mockup: `design/Composer-v2.dc.html`.
+- The user's `~/.claude-work` login (Ultra) had an expired OAuth session on 2026-12-14; they must sign in again there.
+
 ## Left to do
 - Test-install the 0.1.0 installer.
 - Auto-update, code signing (LightLine uses SignPath), login handling.
@@ -43,7 +46,9 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 - The status bar's memory number (`memory_mb`, sysinfo working set of the app and its children) counts shared pages, so it reads higher.
 
 ## Running and testing the app
-- `npm run tauri dev` with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`. Check both `http://[::1]:9222/json` and `http://127.0.0.1:9222/json`.
+- `npm run tauri dev` with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`. If the installed AroLume is open, WebView2 fails with 0x8007139F; also set `WEBVIEW2_USER_DATA_FOLDER` to a scratch folder. Playwright `connect_over_cdp` works for driving it.
+- Accounts: an account id is the config folder path, "" = default. Default `~/.claude` keeps `.claude.json` in the home folder; other folders keep it inside. Saved per project in localStorage `ct.account:<folder>`; "Allow everything" confirmation in `ct.bypassOk:<folder>`.
+- `dragDropEnabled: false` in tauri.conf.json so HTML drag and drop of image files works. Check both `http://[::1]:9222/json` and `http://127.0.0.1:9222/json`.
 - Scratchpad scripts (temporary, re-make if gone): `qa.py` (click/send/chat/wait/idle/js/shot), `drive.py`, `pick4.ps1` (drives the native folder dialog with UI Automation + WM_SETTEXT/BM_CLICK; process name `arolume`), `ram.ps1` (RAM of the app's process tree). Test folders: "fv" and "proj" git repos in the scratchpad.
 - Release and dev builds keep separate localStorage (different origin), so the release app starts with no projects.
 - Pick visible elements (`offsetParent`): every project has its own chat and status bar. Chip menus react to mousedown, so use real CDP mouse events.

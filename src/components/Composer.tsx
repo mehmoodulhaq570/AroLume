@@ -1,7 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import type { ModelInfo, PermissionMode, SlashCommand, Status } from "../claude/useClaude";
+import type { Attachment, ModelInfo, PermissionMode, SlashCommand, Status } from "../claude/useClaude";
+import { accountChip, currentAccount, type Account } from "../accounts";
 import { Chip } from "./Chip";
+import { IMAGE_MAX_COUNT, IMAGE_TYPES, imageProblem, readImage } from "./images";
 import { matchCommands, slashAt } from "./slash";
 
 /** Used until the CLI sends its own list. */
@@ -26,11 +28,15 @@ const MCP_OPTIONS = [
   { value: "off", label: "MCP off", description: "Saves RAM. Claude starts no MCP servers." },
   { value: "on", label: "MCP on", description: "Claude starts your MCP and plugin servers." },
 ] as const;
-const MODES: { value: PermissionMode; label: string }[] = [
-  { value: "default", label: "Ask before edits" },
-  { value: "acceptEdits", label: "Accept edits" },
-  { value: "plan", label: "Plan mode" },
+export const MODES: { value: PermissionMode; label: string; description: string; danger?: boolean }[] = [
+  { value: "default", label: "Ask before edits", description: "Asks before every edit and command." },
+  { value: "acceptEdits", label: "Accept edits", description: "Edits files without asking. Still asks for commands." },
+  { value: "plan", label: "Plan mode", description: "Reads and plans only. Changes nothing." },
+  { value: "bypassPermissions", label: "Allow everything", description: "Edits and runs commands without asking. Only for projects you trust.", danger: true },
 ];
+
+/** Shift+Tab: the next mode in the list, wrapping around. */
+export const nextMode = (m: PermissionMode): PermissionMode => MODES[(MODES.findIndex((x) => x.value === m) + 1) % MODES.length].value;
 
 /** The @word right before the caret, if any. */
 function mentionAt(text: string, caret: number) {
@@ -67,8 +73,13 @@ interface Props {
   contextTokens: number;
   /** The model's context window; 0 when not known yet. */
   contextWindow?: number;
-  onSend: (text: string) => void;
+  onSend: (text: string, images?: Attachment[]) => void;
   onStop: () => void;
+  /** Logins on this PC and the one this project uses ("" = default). */
+  accounts?: Account[];
+  account?: string;
+  onAccount?: (id: string) => void;
+  canPickAccount?: boolean;
   /** Text picked in the file view, sent along with the next message. */
   attachment?: { label: string; prefix: string } | null;
   onClearAttachment?: () => void;
@@ -94,10 +105,16 @@ export function prettyModel(id: string): string {
 export const fmtTokens = (n: number) =>
   n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 
-export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, mcp = false, onMcp, cwd, contextTokens, contextWindow = 0, onSend, onStop, attachment, onClearAttachment, commands = [], models = [] }: Props) {
+export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, mcp = false, onMcp, cwd, contextTokens, contextWindow = 0, onSend, onStop, attachment, onClearAttachment, commands = [], models = [], accounts = [], account = "", onAccount, canPickAccount = true }: Props) {
   const uid = useId();
   const ctxMax = contextWindow || CONTEXT_MAX;
   const [text, setText] = useState("");
+  const [images, setImages] = useState<Attachment[]>([]);
+  const [imageNote, setImageNote] = useState<string | null>(null);
+  const [dropping, setDropping] = useState(false);
+  const pasted = useRef(0);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const shownAccount = currentAccount(accounts, account);
   const [caret, setCaret] = useState(0);
   const [index, setIndex] = useState(0);
   const [dismissed, setDismissed] = useState<number | null>(null);
@@ -105,7 +122,26 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
   const loaded = useRef<string | null>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
   const busy = status === "busy";
-  const canSend = status === "ready" && text.trim().length > 0;
+  const canSend = status === "ready" && (text.trim().length > 0 || images.length > 0);
+
+  /** Attach image files from paste, drop or the + button. Other files are refused with a note. */
+  const addImages = async (files: File[]) => {
+    const problems: string[] = [];
+    const ok: File[] = [];
+    for (const f of files) {
+      const p = imageProblem(f);
+      if (p) problems.push(p);
+      else ok.push(f);
+    }
+    const room = IMAGE_MAX_COUNT - images.length;
+    if (ok.length > room) problems.push(`Up to ${IMAGE_MAX_COUNT} images per message.`);
+    const read = await Promise.all(
+      ok.slice(0, Math.max(0, room)).map((f) => readImage(f, `Pasted ${++pasted.current}`).catch((e) => (problems.push(String(e.message ?? e)), null))),
+    );
+    const added = read.filter((x): x is Attachment => x !== null);
+    if (added.length) setImages((cur) => [...cur, ...added].slice(0, IMAGE_MAX_COUNT));
+    setImageNote(problems.length ? problems.join(" ") : null);
+  };
 
   // Grow with the text, up to a limit.
   useLayoutEffect(() => {
@@ -167,20 +203,38 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
 
   const submit = () => {
     if (!canSend) return;
-    onSend((attachment?.prefix ?? "") + text.trim());
+    onSend((attachment?.prefix ?? "") + text.trim(), images);
     onClearAttachment?.();
     setText("");
+    setImages([]);
+    setImageNote(null);
   };
 
   return (
     <div className="composer-wrap">
       <form
-        className="composer"
+        className={`composer${dropping ? " dropping" : ""}`}
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+          setDropping(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
+        }}
+        onDrop={(e) => {
+          if (!e.dataTransfer.files.length) return;
+          e.preventDefault();
+          setDropping(false);
+          addImages([...e.dataTransfer.files]);
+        }}
       >
+        {dropping ? <div className="drop-hint" aria-hidden="true">Drop images to add them</div> : null}
         {cmdOpen ? (
           <ul className="mention slash-menu" role="listbox" aria-label="Commands" ref={cmdList}>
             {cmdChoices.map((c, n) => (
@@ -228,6 +282,17 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
             </span>
           </div>
         ) : null}
+        {images.length ? (
+          <div className="thumbs">
+            {images.map((img, n) => (
+              <span key={img.url.length + ":" + n + ":" + img.name} className="thumb" title={img.name}>
+                <img src={img.url} alt={img.name} />
+                <button type="button" className="thumb-x" aria-label={`Remove ${img.name}`} onClick={() => setImages((cur) => cur.filter((_, i) => i !== n))}>✕</button>
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {imageNote ? <div className="image-note" role="status">{imageNote}</div> : null}
         <label className="sr" htmlFor={uid}>Message Claude</label>
         <textarea
           id={uid}
@@ -245,7 +310,19 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
             if (!e.target.value.startsWith("/")) setSlashOff(false);
           }}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+          onPaste={(e) => {
+            const files = [...e.clipboardData.files].filter((f) => f.type.startsWith("image/"));
+            if (!files.length) return;
+            e.preventDefault();
+            addImages(files);
+          }}
           onKeyDown={(e) => {
+            // Shift+Tab switches the permission mode, as in Claude Code.
+            if (e.key === "Tab" && e.shiftKey && !cmdOpen && !menuOpen) {
+              e.preventDefault();
+              onMode(nextMode(mode));
+              return;
+            }
             if (cmdOpen) {
               if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();
@@ -289,6 +366,34 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
           }}
         />
         <div className="composer-bar">
+          <button type="button" className="chip icon-only" aria-label="Add images" title="Add images (or paste with Ctrl+V, or drop them here)" onClick={() => fileInput.current?.click()} disabled={status === "exited" || status === "idle"}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" /></svg>
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept={IMAGE_TYPES.join(",")}
+            multiple
+            hidden
+            onChange={(e) => {
+              const files = [...(e.target.files ?? [])];
+              e.target.value = "";
+              if (files.length) addImages(files);
+            }}
+          />
+          {onAccount && accounts.length > 1 && shownAccount ? (
+            <Chip
+              label="Account"
+              value={shownAccount.id}
+              options={accounts.map((a) => ({ value: a.id, label: a.email ?? a.dir, description: `${a.plan ? a.plan + " · " : ""}${a.dir}${a.id === "" ? " (default)" : ""}`, group: "Account for this project" }))}
+              onChange={onAccount}
+              disabled={!canPickAccount}
+              text={accountChip(shownAccount)}
+              title={`Signed in as ${shownAccount.email ?? "unknown"} (${shownAccount.dir}). Switching starts a new chat.`}
+              tone={shownAccount.id ? "accent" : "plain"}
+              icon={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></svg>}
+            />
+          ) : null}
           <Chip
             label="Model"
             value={modelPick}
@@ -304,8 +409,15 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
             value={mode}
             options={MODES}
             onChange={onMode}
-            tone={mode !== "default" ? "accent" : "plain"}
-            icon={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={mode === "default" ? "var(--ok)" : "currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>}
+            title="Permission mode (Shift+Tab to switch)"
+            tone={mode === "bypassPermissions" ? "danger" : mode !== "default" ? "accent" : "plain"}
+            icon={
+              mode === "bypassPermissions" ? (
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>
+              ) : (
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={mode === "default" ? "var(--ok)" : "currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+              )
+            }
           />
           {onMcp ? (
             <Chip

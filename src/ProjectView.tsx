@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ProjectSummary, Overview } from "./projects";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
-import { useClaude, type PermissionDecision, type PermissionMode, type PermissionRequest } from "./claude/useClaude";
+import { isPermissionMode, useClaude, type Attachment, type PermissionDecision, type PermissionMode, type PermissionRequest } from "./claude/useClaude";
+import type { Account } from "./accounts";
+import { Confirm } from "./components/Confirm";
 import { Chat } from "./components/Chat";
 import { CONTEXT_MAX, Composer, fmtTokens, prettyModel } from "./components/Composer";
 import { TerminalPanel } from "./components/TerminalPanel";
@@ -57,13 +59,21 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   const [mcpSaved, setMcpSaved] = useState(() => ({ key: mcpKey, on: localStorage.getItem(mcpKey) === "on" }));
   // Read again from storage when the project's folder changes.
   const mcp = mcpSaved.key === mcpKey ? mcpSaved.on : localStorage.getItem(mcpKey) === "on";
+  // The login this project uses: a config folder, or "" for the default (see accounts.rs).
+  const accountKey = `ct.account:${folder}`;
+  const [accountSaved, setAccountSaved] = useState(() => ({ key: accountKey, dir: localStorage.getItem(accountKey) ?? "" }));
+  const account = accountSaved.key === accountKey ? accountSaved.dir : localStorage.getItem(accountKey) ?? "";
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  useEffect(() => {
+    invoke<Account[]>("list_accounts").then(setAccounts).catch(() => setAccounts([]));
+  }, []);
+  // "Allow everything" picked for the first time in this folder: asks before turning it on.
+  const [askBypass, setAskBypass] = useState(false);
   // Refs keep `start` stable, so changing the mode never restarts the session by itself.
-  const picks = useRef({ model: "", mode: "default" as PermissionMode, mcp: false });
-  picks.current = { model: modelPick, mode, mcp };
-  const start = useCallback(
-    (cwd: string) => startRaw(cwd, { model: picks.current.model || undefined, mode: picks.current.mode, mcp: picks.current.mcp }),
-    [startRaw],
-  );
+  const picks = useRef({ model: "", mode: "default" as PermissionMode, mcp: false, account: "" });
+  picks.current = { model: modelPick, mode, mcp, account };
+  const opts = () => ({ model: picks.current.model || undefined, mode: picks.current.mode, mcp: picks.current.mcp, account: picks.current.account });
+  const start = useCallback((cwd: string) => startRaw(cwd, opts()), [startRaw]);
   const root = useRef<HTMLDivElement>(null);
   const [termOpen, setTermOpen] = useState(false);
   const [termCount, setTermCount] = useState(0);
@@ -146,7 +156,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   // Waking resumes the old session, so the chat and Claude's memory of it come back.
   useEffect(() => {
     if (active && state.status === "asleep") {
-      startRaw(folder, { model: picks.current.model || undefined, mode: picks.current.mode, mcp: picks.current.mcp, resume: state.sessionId ?? undefined });
+      startRaw(folder, { ...opts(), resume: state.sessionId ?? undefined });
     }
   }, [active, state.status, state.sessionId, folder, startRaw]);
 
@@ -183,8 +193,8 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   // Refresh the list when a folder opens and after each turn, once the CLI has written the file.
   useEffect(() => {
     if (!folder || (state.status !== "ready" && state.status !== "exited")) return;
-    invoke<typeof past>("list_sessions", { cwd: folder }).then(setPast).catch(() => setPast([]));
-  }, [folder, state.status]);
+    invoke<typeof past>("list_sessions", { cwd: folder, account }).then(setPast).catch(() => setPast([]));
+  }, [folder, account, state.status]);
 
   // Branch and changed files for the status bar, refreshed after each turn.
   useEffect(() => {
@@ -227,7 +237,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   const resume = useCallback(
     (id: string) => {
       setOpenFile(null);
-      if (folder) startRaw(folder, { model: picks.current.model || undefined, mode: picks.current.mode, mcp: picks.current.mcp, resume: id });
+      if (folder) startRaw(folder, { ...opts(), resume: id });
     },
     [folder, startRaw],
   );
@@ -252,17 +262,44 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
         /* storage blocked */
       }
       const resume = state.items.some((i) => i.kind === "user") ? state.sessionId ?? undefined : undefined;
-      if (folder) startRaw(folder, { model: picks.current.model || undefined, mode: picks.current.mode, mcp: on, resume });
+      if (folder) startRaw(folder, { ...opts(), mcp: on, resume });
     },
     [folder, mcpKey, startRaw, state.items, state.sessionId],
   );
 
-  const pickMode = useCallback(
+  // Switch this project to another login. Chats belong to one login, so a new chat starts.
+  const pickAccount = useCallback(
+    (dir: string) => {
+      if (dir === picks.current.account) return;
+      setAccountSaved({ key: accountKey, dir });
+      picks.current.account = dir;
+      try {
+        if (dir) localStorage.setItem(accountKey, dir);
+        else localStorage.removeItem(accountKey);
+      } catch {
+        /* storage blocked */
+      }
+      setOpenFile(null);
+      if (folder) startRaw(folder, opts());
+    },
+    [folder, accountKey, startRaw],
+  );
+
+  const bypassKey = `ct.bypassOk:${folder}`;
+  const applyMode = useCallback(
     (m: PermissionMode) => {
       setMode(m);
+      picks.current.mode = m;
       setModeLive(m);
     },
     [setModeLive],
+  );
+  const pickMode = useCallback(
+    (m: PermissionMode) => {
+      if (m === "bypassPermissions" && localStorage.getItem(bypassKey) !== "yes") return setAskBypass(true);
+      applyMode(m);
+    },
+    [applyMode, bypassKey],
   );
 
   // "Allow all edits this session" changes the mode inside the CLI; keep the picker in step.
@@ -270,11 +307,11 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
     (req: PermissionRequest, d: PermissionDecision) => {
       if (d.behavior === "allow" && d.permissions) {
         const m = d.permissions.find((x) => x.type === "setMode")?.mode;
-        if (m === "acceptEdits" || m === "plan" || m === "default") setMode(m);
+        if (isPermissionMode(m)) setMode(m);
       }
       if (d.behavior === "allow" && d.always) {
         const m = req.suggestions.find((x) => x.type === "setMode")?.mode;
-        if (m === "acceptEdits" || m === "plan" || m === "default") setMode(m);
+        if (isPermissionMode(m)) setMode(m);
       }
       return respondRaw(req, d);
     },
@@ -291,7 +328,8 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
 
   /** Slash commands the app does itself; everything else goes to the CLI as typed. */
   const send = useCallback(
-    (text: string) => {
+    (text: string, images: Attachment[] = []) => {
+      if (images.length) return sendRaw(text, images);
       const cmd = parseSlash(text, commands);
       if (cmd?.name === "clear") return newSession();
       if (cmd?.name === "resume") return setResumeOpen(true);
@@ -458,6 +496,10 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
                 onMode={pickMode}
                 mcp={mcp}
                 onMcp={pickMcp}
+                accounts={accounts}
+                account={account}
+                onAccount={pickAccount}
+                canPickAccount={state.status !== "busy"}
                 cwd={folder}
                 contextTokens={state.contextTokens}
                 contextWindow={state.contextWindow}
@@ -475,7 +517,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
               <button className="btn-primary" onClick={pickFolder}>Choose folder</button>
             </div>
           )}
-          <TerminalPanel open={termOpen} cwd={folder} onClose={() => setTermOpen(false)} onCount={setTermCount} />
+          <TerminalPanel open={termOpen} cwd={folder} account={account} onClose={() => setTermOpen(false)} onCount={setTermCount} />
         </main>
         {changesOpen && folder && git ? (
           <ChangesPanel changes={changes} branch={git.branch} touched={touched} onRefresh={refreshChanges} onClose={() => setChangesOpen(false)} onOpen={open_} onAction={fileAction} />
@@ -483,6 +525,24 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
       </div>
 
       {quick && folder ? <QuickOpen cwd={folder} recent={recent} onPick={open_} onClose={() => setQuick(false)} /> : null}
+      {askBypass ? (
+        <Confirm
+          title='Turn on "Allow everything"?'
+          body="Claude will edit files and run commands in this project without asking, including commands that delete files, install packages or push to git. Press Esc to stop a turn. You are asked this once per project."
+          yes="Turn on"
+          danger
+          onYes={() => {
+            try {
+              localStorage.setItem(bypassKey, "yes");
+            } catch {
+              /* asked again next time */
+            }
+            setAskBypass(false);
+            applyMode("bypassPermissions");
+          }}
+          onNo={() => setAskBypass(false)}
+        />
+      ) : null}
       {resumeOpen && folder ? (
         <ResumePicker
           sessions={others.map((p) => ({ id: p.id, title: p.title, ago: shortAgo(p.modified) }))}

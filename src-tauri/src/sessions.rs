@@ -16,22 +16,14 @@ pub struct SessionInfo {
     modified: u64,
 }
 
-/// `~/.claude`, or `CLAUDE_CONFIG_DIR` when set (the spawned CLI inherits the same variable).
-fn config_dir() -> Option<PathBuf> {
-    if let Some(d) = std::env::var_os("CLAUDE_CONFIG_DIR") {
-        return Some(PathBuf::from(d));
-    }
-    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?;
-    Some(PathBuf::from(home).join(".claude"))
-}
-
 /// The CLI names a project folder after the path with every non-alphanumeric character as `-`.
-fn project_dir(cwd: &str) -> Option<PathBuf> {
+/// `account` is the project's config folder ("" or None = default, see accounts.rs).
+fn project_dir(cwd: &str, account: Option<&str>) -> Option<PathBuf> {
     let key: String = cwd
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
         .collect();
-    Some(config_dir()?.join("projects").join(key))
+    Some(crate::accounts::config_dir(account)?.join("projects").join(key))
 }
 
 /// Text of a user message, or None for commands, hook notes and tool results.
@@ -102,8 +94,8 @@ fn is_tool_run(title: &str) -> bool {
 
 /// Past sessions for a folder, newest first (at most 30).
 #[tauri::command]
-pub fn list_sessions(cwd: String) -> Vec<SessionInfo> {
-    let Some(dir) = project_dir(&cwd) else { return vec![] };
+pub fn list_sessions(cwd: String, account: Option<String>) -> Vec<SessionInfo> {
+    let Some(dir) = project_dir(&cwd, account.as_deref()) else { return vec![] };
     let Ok(rd) = std::fs::read_dir(dir) else { return vec![] };
     let mut out = Vec::new();
     for entry in rd.flatten() {
@@ -135,11 +127,11 @@ pub fn list_sessions(cwd: String) -> Vec<SessionInfo> {
 
 /// The user and assistant messages of one stored session, in order.
 #[tauri::command]
-pub fn load_session(app: tauri::AppHandle, cwd: String, id: String) -> Result<Vec<Value>, String> {
+pub fn load_session(app: tauri::AppHandle, cwd: String, id: String, account: Option<String>) -> Result<Vec<Value>, String> {
     if !valid_id(&id) {
         return Err("Bad session id".into());
     }
-    let dir = project_dir(&cwd).ok_or("No home folder")?;
+    let dir = project_dir(&cwd, account.as_deref()).ok_or("No home folder")?;
     let file = std::fs::File::open(dir.join(format!("{id}.jsonl"))).map_err(|e| format!("Could not open the session: {e}"))?;
     let mut lines: Vec<Value> = BufReader::new(file)
         .lines()
@@ -163,11 +155,11 @@ pub fn load_session(app: tauri::AppHandle, cwd: String, id: String) -> Result<Ve
 
 /// One helper agent's lines, read when its Agent call finishes, so the live chat shows its messages too.
 #[tauri::command]
-pub fn load_helper(cwd: String, session: String, tool: String) -> Result<Vec<Value>, String> {
+pub fn load_helper(cwd: String, session: String, tool: String, account: Option<String>) -> Result<Vec<Value>, String> {
     if !valid_id(&session) {
         return Err("Bad session id".into());
     }
-    let dir = project_dir(&cwd).ok_or("No home folder")?.join(&session).join("subagents");
+    let dir = project_dir(&cwd, account.as_deref()).ok_or("No home folder")?.join(&session).join("subagents");
     Ok(helper_lines(&dir, Some(&tool)))
 }
 
@@ -349,7 +341,7 @@ mod tests {
 
     #[test]
     fn project_dir_replaces_non_alphanumerics() {
-        let d = project_dir(r"D:\My Projects\app").unwrap();
+        let d = project_dir(r"D:\My Projects\app", None).unwrap();
         assert!(d.ends_with("D--My-Projects-app"));
     }
 

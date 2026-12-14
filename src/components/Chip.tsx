@@ -7,6 +7,8 @@ interface Option<T extends string> {
   description?: string;
   /** A heading is shown where the group changes, such as "More models". */
   group?: string;
+  /** Shown in red, for a risky choice. */
+  danger?: boolean;
 }
 
 interface Props<T extends string> {
@@ -19,7 +21,7 @@ interface Props<T extends string> {
   title?: string;
   /** Text shown on the chip instead of the selected option's label. */
   text?: string;
-  tone?: "plain" | "accent";
+  tone?: "plain" | "accent" | "danger";
 }
 
 /** A small pill that opens a list above it. Replaces the native select. */
@@ -51,7 +53,7 @@ export function Chip<T extends string>({ label, icon, value, options, onChange, 
     <div className="chip-wrap" ref={root}>
       <button
         type="button"
-        className={`chip${tone === "accent" ? " accent" : ""}`}
+        className={`chip${tone === "plain" ? "" : ` ${tone}`}`}
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -75,7 +77,7 @@ export function Chip<T extends string>({ label, icon, value, options, onChange, 
               <li
                 role="option"
                 aria-selected={o.value === value}
-                className={o.value === value ? "on" : ""}
+                className={[o.value === value ? "on" : "", o.danger ? "danger" : ""].filter(Boolean).join(" ")}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   onChange(o.value);

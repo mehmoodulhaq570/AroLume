@@ -24,3 +24,11 @@ export interface Project {
   id: string;
   folder: string;
 }
+
+/** What closing a project does, for the confirm box. */
+export function closeText(s: ProjectSummary | undefined): string {
+  const after = "You can open the chat again later with /resume.";
+  if (s?.pending) return `Claude is waiting for your permission. Closing stops this session. ${after}`;
+  if (s?.status === "busy") return `Claude is still working. Closing stops it in the middle of the task. ${after}`;
+  return `This stops the Claude session for this project. ${after}`;
+}

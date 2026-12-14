@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AroLume mockup: accounts, permission modes, images</title>
+<style>
+  :root {
+    --bg:#16171a; --panel:#1f2126; --raised:#22242a; --hover:#2a2d35; --border:#2e3138; --border-2:#34373f;
+    --text:#e6e7ea; --text-2:#c9ccd3; --muted:#9a9ea8; --dim:#6b6f79; --accent:#6aa5ff; --ok:#4cc38a;
+    --err:#ff8a8a; --amber:#f0b45a; --attn-bg:#2b2412; --attn-line:#6b5420; --chip-hover:#343843;
+    --font:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; --mono:"Cascadia Mono",Consolas,monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#0e0f11; color:var(--text); font:13px/1.45 var(--font); padding:28px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:24px; align-items:start; }
+  .board { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:16px; min-height:520px; display:flex; flex-direction:column; }
+  .board h2 { font-size:13px; margin:0 0 2px; }
+  .board .note { color:var(--muted); font-size:12px; margin:0 0 12px; }
+  .spacer { flex:1; }
+  .new { display:inline-block; font-size:10px; font-weight:600; color:#0f1115; background:var(--amber); border-radius:3px; padding:0 4px; margin-left:6px; vertical-align:1px; }
+
+  .composer { background:var(--panel); border:1px solid var(--border-2); border-radius:10px; padding:10px; position:relative; }
+  .composer.drop { border:1px dashed var(--accent); background:#1d2330; }
+  .drop-hint { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--accent); font-weight:600; border-radius:10px; background:rgba(22,30,46,.85); }
+  .thumbs { display:flex; gap:8px; margin-bottom:8px; }
+  .thumb { width:56px; height:56px; border-radius:6px; border:1px solid var(--border-2); position:relative; overflow:hidden; }
+  .thumb .x { position:absolute; top:2px; right:2px; width:16px; height:16px; border-radius:50%; background:rgba(0,0,0,.7); color:#fff; font-size:11px; line-height:16px; text-align:center; }
+  .thumb .name { position:absolute; bottom:0; left:0; right:0; font-size:9px; background:rgba(0,0,0,.6); padding:1px 3px; white-space:nowrap; overflow:hidden; }
+  .input { min-height:44px; color:var(--text-2); }
+  .input .ph { color:var(--dim); }
+  .bar { display:flex; align-items:center; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  .chip { display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:6px; border:1px solid var(--border-2); background:var(--raised); color:var(--text-2); font-size:12px; white-space:nowrap; }
+  .chip.accent { border-color:#3c5a88; color:var(--accent); }
+  .chip.danger { border-color:#7a3a3f; color:var(--err); background:#2a1a1d; }
+  .chip.open { background:var(--chip-hover); }
+  .icon-btn { width:26px; height:24px; display:inline-flex; align-items:center; justify-content:center; border-radius:6px; border:1px solid var(--border-2); background:var(--raised); color:var(--text-2); }
+  .grow { flex:1; }
+  .send { width:28px; height:28px; border-radius:7px; background:var(--accent); color:#0f1115; display:inline-flex; align-items:center; justify-content:center; }
+  .meter { color:var(--muted); font-size:11px; }
+
+  .menu-wrap { position:relative; }
+  .menu { background:var(--raised); border:1px solid var(--border-2); border-radius:8px; padding:4px; box-shadow:0 10px 30px rgba(0,0,0,.5); margin-bottom:8px; }
+  .menu .grp { color:var(--dim); font-size:11px; padding:6px 8px 2px; text-transform:uppercase; letter-spacing:.04em; }
+  .item { display:grid; grid-template-columns:18px 1fr auto; gap:8px; align-items:start; padding:7px 8px; border-radius:6px; }
+  .item.sel { background:var(--hover); }
+  .item .t { color:var(--text); }
+  .item .d { color:var(--muted); font-size:11.5px; }
+  .item .k { color:var(--dim); font-size:11px; font-family:var(--mono); }
+  .item.danger .t { color:var(--err); }
+  .check { color:var(--accent); }
+  .sep { height:1px; background:var(--border); margin:4px 2px; }
+  .foot { color:var(--muted); font-size:11.5px; padding:6px 8px; }
+  .badge { font-size:10px; border-radius:3px; padding:0 5px; margin-left:6px; border:1px solid var(--border-2); color:var(--text-2); }
+  .badge.ultra { border-color:#6b5420; color:var(--amber); }
+
+  .banner { border:1px solid #7a3a3f; background:#2a1a1d; color:#ffc9c9; border-radius:8px; padding:8px 10px; font-size:12px; margin-bottom:8px; display:flex; gap:8px; }
+  .msg { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin-bottom:10px; }
+  .msg .who { color:var(--muted); font-size:11px; margin-bottom:4px; }
+  .msg .imgs { display:flex; gap:6px; margin-bottom:6px; }
+  .msg .imgs .thumb { width:72px; height:48px; }
+  .tool { font-family:var(--mono); font-size:12px; color:var(--text-2); border-left:2px solid var(--ok); padding:2px 8px; margin:4px 0; }
+  .ok { color:var(--ok); }
+  .confirm { background:var(--attn-bg); border:1px solid var(--attn-line); border-radius:8px; padding:10px; margin-bottom:8px; }
+  .confirm .t { color:#f0cf8a; font-weight:600; margin-bottom:4px; }
+  .btns { display:flex; gap:6px; margin-top:8px; }
+  .btn { padding:4px 10px; border-radius:6px; border:1px solid var(--border-2); background:var(--raised); font-size:12px; }
+  .btn.red { background:#5a2e33; border-color:#7a3a3f; color:#ffd6d6; }
+</style>
+</head>
+<body>
+<h1>Composer update: account, permission modes, images</h1>
+<p class="sub">Mockup only. The new parts are marked <span class="new">NEW</span>. Email addresses are placeholders.</p>
+
+<div class="grid">
+
+  <!-- 1. Account picker -->
+  <div class="board">
+    <h2>1. Account per project <span class="new">NEW</span></h2>
+    <p class="note">A chip shows which login this project uses. AroLume finds every <code>~/.claude*</code> folder that has a login. Switching starts a new chat.</p>
+    <div class="spacer"></div>
+    <div class="menu">
+      <div class="grp">Account for this project</div>
+      <div class="item sel"><span class="check">✓</span><div><div class="t">work@example.com <span class="badge ultra">Ultra</span></div><div class="d">~/.claude-work</div></div><span></span></div>
+      <div class="item"><span></span><div><div class="t">personal@example.com <span class="badge">Pro</span></div><div class="d">~/.claude (default)</div></div><span></span></div>
+      <div class="sep"></div>
+      <div class="foot">Switching account starts a new chat. The old chat stays in the other account's history.</div>
+    </div>
+    <div class="composer">
+      <div class="input"><span class="ph">Ask Claude to do something…</span></div>
+      <div class="bar">
+        <span class="icon-btn" title="Add image">＋</span>
+        <span class="chip accent open">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>
+          work · Ultra ▾</span>
+        <span class="chip">✦ Opus 5.5 ▾</span>
+        <span class="chip"><span style="color:var(--ok)">⛉</span> Ask before edits ▾</span>
+        <span class="chip">MCP off ▾</span>
+        <span class="grow"></span>
+        <span class="send">↑</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Permission modes -->
+  <div class="board">
+    <h2>2. Permission modes: "Allow everything" added <span class="new">NEW</span></h2>
+    <p class="note">The three current modes stay. The new fourth mode runs edits and commands without asking. Shift+Tab cycles through the modes.</p>
+    <div class="spacer"></div>
+    <div class="menu">
+      <div class="grp">Permission mode</div>
+      <div class="item"><span></span><div><div class="t">Ask before edits</div><div class="d">Asks before every edit and command</div></div><span class="k"></span></div>
+      <div class="item"><span></span><div><div class="t">Accept edits</div><div class="d">Edits files without asking; still asks for commands</div></div><span class="k"></span></div>
+      <div class="item"><span></span><div><div class="t">Plan</div><div class="d">Reads and plans only; changes nothing</div></div><span class="k"></span></div>
+      <div class="sep"></div>
+      <div class="item sel danger"><span class="check">✓</span><div><div class="t">Allow everything <span class="new">NEW</span></div><div class="d">Runs edits and commands without asking. Use it only in projects you trust.</div></div><span class="k"></span></div>
+    </div>
+    <div class="confirm">
+      <div class="t">Turn on "Allow everything"?</div>
+      <div style="color:var(--text-2);font-size:12px">Claude will run commands (delete files, install packages, git push) without asking. You can stop a turn with Esc. Shown once per project.</div>
+      <div class="btns"><span class="btn red">Turn on</span><span class="btn">Cancel</span></div>
+    </div>
+    <div class="composer">
+      <div class="input"><span class="ph">Ask Claude to do something…</span></div>
+      <div class="bar">
+        <span class="icon-btn">＋</span>
+        <span class="chip accent">work · Ultra ▾</span>
+        <span class="chip">✦ Opus 5.5 ▾</span>
+        <span class="chip danger open">⚡ Allow everything ▾</span>
+        <span class="chip">MCP off ▾</span>
+        <span class="grow"></span>
+        <span class="send">↑</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Images -->
+  <div class="board">
+    <h2>3. Images <span class="new">NEW</span></h2>
+    <p class="note">Add images by pasting (Ctrl+V), dropping files on the box, or using the + button. They show as thumbnails before you send and stay in the chat after.</p>
+    <div class="msg">
+      <div class="who">You</div>
+      <div class="imgs">
+        <div class="thumb" style="background:linear-gradient(135deg,#2b3a55,#1c2433)"><span class="name">screenshot.png</span></div>
+      </div>
+      Make the header look like this.
+    </div>
+    <div class="msg">
+      <div class="who">Claude</div>
+      <div class="tool"><span class="ok">✓</span> Edit src/Header.tsx</div>
+      <div class="tool"><span class="ok">✓</span> Bash npm test</div>
+      Done. The header now matches the screenshot.
+    </div>
+    <div class="spacer"></div>
+    <div class="composer">
+      <div class="thumbs">
+        <div class="thumb" style="background:linear-gradient(135deg,#3b2f4a,#22283a)"><span class="x">×</span><span class="name">error.png</span></div>
+        <div class="thumb" style="background:linear-gradient(135deg,#24413a,#1b2430)"><span class="x">×</span><span class="name">Pasted 1</span></div>
+      </div>
+      <div class="input">Fix the error shown in these two</div>
+      <div class="bar">
+        <span class="icon-btn" title="Add image" style="border-color:var(--accent);color:var(--accent)">＋</span>
+        <span class="chip accent">work · Ultra ▾</span>
+        <span class="chip">✦ Opus 5.5 ▾</span>
+        <span class="chip danger">⚡ Allow everything ▾</span>
+        <span class="chip">MCP off ▾</span>
+        <span class="grow"></span>
+        <span class="send">↑</span>
+      </div>
+    </div>
+    <div style="height:14px"></div>
+    <div class="composer drop" style="height:96px">
+      <div class="drop-hint">Drop images to add them</div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

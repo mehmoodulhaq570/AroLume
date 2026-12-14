@@ -137,6 +137,7 @@ pub fn pty_spawn(
     cwd: Option<String>,
     cols: u16,
     rows: u16,
+    account: Option<String>,
 ) -> Result<(), String> {
     let (exe, args) = shell_command(&shell).ok_or_else(|| format!("Shell not found: {shell}"))?;
     let pair = native_pty_system()
@@ -151,6 +152,10 @@ pub fn pty_spawn(
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
     cmd.env_remove("CLAUDECODE");
+    // `claude` typed in this terminal uses the project's login too.
+    if let Some(dir) = crate::accounts::env_for(account.as_deref()) {
+        cmd.env("CLAUDE_CONFIG_DIR", dir);
+    }
 
     let mut child = pair.slave.spawn_command(cmd).map_err(|e| format!("Could not start {shell}: {e}"))?;
     drop(pair.slave);
