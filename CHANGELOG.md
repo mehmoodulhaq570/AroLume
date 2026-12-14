@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
 ### Added
 - Account chip under the message box. Each project can use its own Claude login. The app finds every `~/.claude-*` folder that has a login and shows its email and plan. Switching starts a new chat. The built-in terminal and /resume use the project's login too.
 - New permission mode "Allow everything". Claude edits files and runs commands without asking. The app asks you to confirm once per project before turning it on.
