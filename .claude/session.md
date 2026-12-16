@@ -4,8 +4,8 @@
 AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code extension. Light on RAM, unlike Electron apps.
 
 ## Start here next time
-- State (2026-12-14): **0.2.0 released** (account per project, Allow everything mode, images, close confirmation), repo public (github.com/mehmoodulhaq570/AroLume, MIT). Tests: 75 Vitest, 34 Rust, all pass.
-- Release assets: `AroLume_0.2.0_x64-setup.exe` (NSIS, 3 MB, unsigned) and `SHA256SUMS.txt`. Not test-installed yet; the user should install it once over 0.1.0.
+- State (2026-12-16): **0.3.0 released** (in-app updates, message queue, context ring, issues #2–#6 fixed). Repo public (github.com/mehmoodulhaq570/AroLume, MIT). Tests: 89 Vitest, 34 Rust, all pass.
+- Release assets for 0.3.0: installer, `.sig`, `latest.json`, `SHA256SUMS.txt`. Installed over 0.2.0 on this PC and started fine. 0.3.0 is the first version with the updater; the next release is the first one users get inside the app.
 - Uncommitted on purpose: the user's `.gitignore` line `brag-output/`.
 - Next release: move [Unreleased] in CHANGELOG to a new version; bump the version in package.json, src-tauri/Cargo.toml and src-tauri/tauri.conf.json; set `TAURI_SIGNING_PRIVATE_KEY` (contents of `~/.tauri/arolume.key`) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (`~/.tauri/arolume.key.password`); `npm run tauri build -- --bundles nsis` (about 20 min, about 1.5 GB on D:); `python scripts/release_files.py` (writes latest.json + SHA256SUMS.txt); `git tag -a vX.Y.Z`; push; `gh release create` with the installer, its `.sig`, `latest.json` and `SHA256SUMS.txt`. Without latest.json in the newest release, installed apps see no update.
 - Auto-update (2026-12-16): tauri-plugin-updater + process, `UpdateBanner.tsx`, endpoint `releases/latest/download/latest.json`, NSIS passive install. Signing key made 2026-12-16 in `~/.tauri/` (key, .pub, .password). If the key is lost, installed apps can never update again: the user must back it up. 0.2.0 has no updater, so 0.3.0 is a manual install once. Tested 2026-12-16 with a local server: 0.2.0 test build updated itself to a 0.2.1 test build and restarted; a fake higher version in latest.json is rejected (the signature covers the version). Test builds used `--config` with a localhost endpoint and `dangerousInsecureTransportProtocol`; never upload such builds.
@@ -17,9 +17,8 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 
 ## Left to do
 - GitHub issues: #2–#6 fixed, pushed and closed with notes on 2026-12-16 (commits a2f579f, 6cd1149). #1 (terminal) has a note and stays open until the user confirms the PowerShell crash is gone; the reload id bug was one cause.
-- Next: release 0.3.0 so users get the fixes and the updater (manual install once from 0.2.0).
 - Code signing (LightLine uses SignPath), login handling. Auto-update is done (commit 41705be).
-- The user should back up `~/.tauri/` (updater signing key + password).
+- Signing key backed up 2026-12-16 to `D:\arolum-backup` (key, .pub, password), at the user's choice. Same PC: a second copy off this machine would be safer.
 - Rename the local folder D:\Projects\claude-terminal to D:\Projects\arolume (only from outside this session; Claude Code's memory path follows the folder).
 - Old app data folders `com.local.claudeterminal` in %APPDATA% and %LOCALAPPDATA% are backups and can be deleted.
 
