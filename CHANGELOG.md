@@ -12,6 +12,7 @@
 
 ### Fixed
 - While Claude is working and you have typed a message, the blue button now adds it to the queue instead of stopping Claude. "Send now" is a smaller chip with an icon; Ctrl+Enter is in its tooltip. Esc, or the button with an empty box, stops Claude.
+- The splash screen stays on screen for at least 1.2 seconds and fades out more slowly, so it no longer flashes by too fast to see.
 - The file viewer's top bar no longer wraps button text onto two lines. When the pane is narrow, the buttons show only their icons, and the file name stays visible.
 
 ## [0.3.1] - 2026-12-16

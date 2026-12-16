@@ -16,7 +16,9 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   </React.StrictMode>,
 );
 
-// The splash in index.html shows while this code loads. Fade it out once the app has painted.
+// The splash in index.html shows while this code loads. Fade it out once the app has painted
+// and the splash has been on screen long enough to be seen.
+const SPLASH_MIN_MS = 1200;
 getVersion().then((v) => {
   const el = document.getElementById("splash-ver");
   if (el) el.textContent = `v${v}`;
@@ -24,6 +26,10 @@ getVersion().then((v) => {
 requestAnimationFrame(() => requestAnimationFrame(() => {
   const splash = document.getElementById("splash");
   if (!splash) return;
-  splash.classList.add("gone");
-  setTimeout(() => splash.remove(), 300);
+  const shownAt = (window as { __splashShownAt?: number }).__splashShownAt ?? Date.now();
+  const wait = Math.max(0, SPLASH_MIN_MS - (Date.now() - shownAt));
+  setTimeout(() => {
+    splash.classList.add("gone");
+    setTimeout(() => splash.remove(), 450);
+  }, wait);
 }));
