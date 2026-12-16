@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { Attachment, ModelInfo, PermissionMode, SlashCommand, Status } from "../claude/useClaude";
 import { accountName, currentAccount, type Account } from "../accounts";
 import { ContextRing } from "./ContextRing";
+import { contextMax } from "./contextText";
 import { Chip } from "./Chip";
 import { IMAGE_MAX_COUNT, IMAGE_TYPES, imageProblem, readImage } from "./images";
 import { matchCommands, slashAt } from "./slash";
@@ -96,8 +97,7 @@ interface Props {
   models?: ModelInfo[];
 }
 
-/** Used until the CLI reports the model's real window after the first turn. */
-export const CONTEXT_MAX = 200_000;
+export { CONTEXT_MAX, contextMax } from "./contextText";
 
 /** "claude-sonnet-5-5" -> "Sonnet 5.5" */
 export function prettyModel(id: string): string {
@@ -114,7 +114,7 @@ export const fmtTokens = (n: number) =>
 
 export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, mcp = false, onMcp, cwd, contextTokens, contextEstimated = false, contextWindow = 0, onSend, onStop, onQueue, onSendNow, attachment, onClearAttachment, commands = [], models = [], accounts = [], account = "", onAccount, canPickAccount = true }: Props) {
   const uid = useId();
-  const ctxMax = contextWindow || CONTEXT_MAX;
+  const ctxMax = contextMax(contextTokens, contextWindow);
   const [text, setText] = useState("");
   const [images, setImages] = useState<Attachment[]>([]);
   const [imageNote, setImageNote] = useState<string | null>(null);

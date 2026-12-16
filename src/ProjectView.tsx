@@ -7,7 +7,7 @@ import type { Account } from "./accounts";
 import { Confirm } from "./components/Confirm";
 import { Chat } from "./components/Chat";
 import { QueueList, type Queued } from "./components/QueueList";
-import { CONTEXT_MAX, Composer, fmtTokens, prettyModel } from "./components/Composer";
+import { contextMax, Composer, fmtTokens, prettyModel } from "./components/Composer";
 import { TerminalPanel } from "./components/TerminalPanel";
 import { ChangesPanel, type Change, type FileAction } from "./components/ChangesPanel";
 import { relPath } from "./components/DiffView";
@@ -618,7 +618,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
           {termCount > 0 ? <span>{termCount} terminal{termCount > 1 ? "s" : ""} running</span> : null}
           <span className="sb-right" />
           {overview.memoryMb !== null ? <span title="This app and the programs it started">Memory {overview.memoryMb} MB</span> : null}
-          {state.contextTokens > 0 ? <span>{fmtTokens(state.contextTokens)} / {fmtTokens(state.contextWindow || CONTEXT_MAX)} tokens</span> : null}
+          {state.contextTokens > 0 ? <span>{fmtTokens(state.contextTokens)} / {fmtTokens(contextMax(state.contextTokens, state.contextWindow))} tokens</span> : null}
           {state.model ? <span>{prettyModel(state.model)}</span> : null}
           <ThemeSwitch />
         </footer>

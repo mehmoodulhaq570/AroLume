@@ -21,6 +21,7 @@
 - Markdown tables were squeezed until words broke in the middle (#3).
 - Terminal: the cursor was drawn in the wrong place when the prompt used Nerd Font icons (oh-my-posh, Starship), so it looked missing (#1). The terminal now uses an installed Nerd Font for icons and draws with WebGL, so text and cursor stay in line.
 - Terminal: after the app's page reloaded, a new shell could be taken for ended right away and stop taking input (#1).
+- Before Claude's first reply the meter assumed a 200k window, so a resumed 1M chat read "223k / 200k". Chats already over 200k now show "/ 1M".
 - The "type your own answer" box in the question card was squashed to a thin line. It is now a full-height "Something else" row.
 - Long question tags no longer wrap onto two lines.
 
