@@ -32,6 +32,7 @@ pub fn run() {
             claude::set_permission_mode,
             claude::list_commands,
             claude::list_files,
+            claude::list_docs,
             gitinfo::git_info,
             memory::memory_mb,
             gitinfo::git_changes,

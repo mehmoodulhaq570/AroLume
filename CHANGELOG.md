@@ -6,6 +6,8 @@
 - First-run setup steps on the welcome screen: what you need, how to install Claude Code (copy the command or "Run it for me"), Git, and sign-in. Once everything is ready it shows how to use the app.
 - A "?" button on the project rail opens the setup steps again.
 - Claude Code or Git installed while AroLume is open is found without restarting the app.
+- Ctrl+P has a Docs filter that lists only markdown files, newest first, with how long ago each changed. Tab switches between All and Docs. The last choice is remembered.
+- Ctrl+P has a cleaner layout: a search icon, an All/Docs switch, a label over the list, and the matched letters shown in blue.
 
 ### Fixed
 - The file viewer's top bar no longer wraps button text onto two lines. When the pane is narrow, the buttons show only their icons, and the file name stays visible.

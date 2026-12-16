@@ -301,6 +301,31 @@ pub fn list_files(root: String) -> Vec<String> {
     out
 }
 
+fn is_doc(path: &str) -> bool {
+    let l = path.to_ascii_lowercase();
+    l.ends_with(".md") || l.ends_with(".markdown") || l.ends_with(".mdx")
+}
+
+/// Markdown files under `root` with their last-modified time (Unix seconds), newest first.
+#[tauri::command]
+pub fn list_docs(root: String) -> Vec<(String, u64)> {
+    let base = std::path::PathBuf::from(&root);
+    let mut out: Vec<(String, u64)> = list_files(root)
+        .into_iter()
+        .filter(|f| is_doc(f))
+        .map(|f| {
+            let secs = std::fs::metadata(base.join(&f))
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_secs());
+            (f, secs)
+        })
+        .collect();
+    out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    out
+}
+
 /// Kill the running session of `project`, if any.
 #[tauri::command]
 pub fn stop_session(state: State<'_, ClaudeState>, project: String) -> Result<(), String> {
@@ -315,6 +340,24 @@ mod tests {
 
     fn img(t: &str, data: &str) -> ImageIn {
         ImageIn { media_type: t.into(), data: data.into() }
+    }
+
+    #[test]
+    fn lists_only_markdown_docs() {
+        let dir = std::env::temp_dir().join(format!("arolume-docs-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("notes")).unwrap();
+        std::fs::create_dir_all(dir.join("node_modules")).unwrap();
+        std::fs::write(dir.join("README.md"), "a").unwrap();
+        std::fs::write(dir.join("notes").join("plan.MD"), "b").unwrap();
+        std::fs::write(dir.join("main.rs"), "c").unwrap();
+        std::fs::write(dir.join("node_modules").join("x.md"), "d").unwrap();
+        let mut names: Vec<String> = list_docs(dir.to_string_lossy().into()).into_iter().map(|(f, t)| {
+            assert!(t > 0);
+            f
+        }).collect();
+        names.sort();
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(names, vec!["README.md", "notes/plan.MD"]);
     }
 
     #[test]
