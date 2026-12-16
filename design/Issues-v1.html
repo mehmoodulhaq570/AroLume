@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AroLume mockup: open issues #1 to #6</title>
+<style>
+  :root {
+    --bg:#f7f7f8; --panel:#ffffff; --raised:#f3f4f6; --hover:#e7e8eb; --side:#f0f1f3; --border:#dcdde2; --border-strong:#c6c8ce;
+    --text:#1d1e22; --text-2:#3a3d44; --muted:#5f636c; --faint:#646871; --dim:#9a9ea7;
+    --accent:#2560c8; --accent-bg:rgba(37,96,200,.09); --accent-line:rgba(37,96,200,.35); --on-accent:#fff;
+    --err:#b93236; --err-bg:#fbe9ea; --err-line:#efb7ba; --code-bg:#f3f4f6;
+    --font:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; --mono:"Cascadia Mono",Consolas,monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#e9eaed; color:var(--text); font:13px/1.45 var(--font); padding:28px; width:1240px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 22px; }
+  h2.issue { font-size:15px; margin:30px 0 10px; }
+  h2.issue span { color:var(--muted); font-weight:400; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:24px; align-items:start; }
+  .board { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:16px; min-width:0; }
+  .board h3 { font-size:13px; margin:0 0 2px; }
+  .board .note { color:var(--muted); font-size:12px; margin:0 0 12px; }
+  .list { margin:12px 0 0; padding:0 0 0 18px; color:var(--text-2); font-size:12.5px; }
+  .list li { margin:3px 0; }
+  .bad { color:var(--err); font-weight:600; }
+
+  /* ---------- Composer (#5) ---------- */
+  .composer { border:1px solid var(--border-strong); border-radius:12px; background:var(--panel); padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
+  .composer .text { min-height:40px; font-size:14px; color:var(--text); }
+  .bar { display:flex; align-items:center; gap:8px; }
+  .chip { height:28px; display:inline-flex; align-items:center; gap:6px; padding:0 10px; border-radius:14px; background:var(--hover); color:var(--text); font-size:12px; font-weight:500; }
+  .chip.icon { width:28px; padding:0; justify-content:center; color:var(--muted); }
+  .chip.accent { color:var(--accent); }
+  .chip.danger { color:var(--err); background:var(--err-bg); box-shadow:inset 0 0 0 1px var(--err-line); }
+  .chip .car { color:var(--muted); }
+  .chip.danger .car { color:var(--err); }
+  .meter { display:inline-flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); }
+  .meter-bar { width:60px; height:4px; border-radius:2px; background:var(--hover); overflow:hidden; }
+  .meter-bar i { display:block; height:100%; width:6%; background:var(--accent); }
+  .send { width:36px; height:36px; flex:none; display:flex; align-items:center; justify-content:center; border-radius:10px; background:var(--accent); color:#fff; margin-left:auto; }
+  /* now: labels wrap */
+  .now .chip { height:auto; min-height:28px; padding:4px 10px; text-align:center; line-height:1.25; }
+  .now .meter { line-height:1.25; }
+  /* proposed: one line, account name cut */
+  .new .chip, .new .meter { white-space:nowrap; flex:none; }
+  .new .chip.acct { flex:0 1 auto; min-width:0; max-width:200px; }
+  .new .chip.acct .name { overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  .new .meter-bar { width:40px; }
+  .ring { --p:5; --c:var(--accent); width:18px; height:18px; flex:none; border-radius:50%; background:conic-gradient(var(--c) calc(var(--p) * 1%), var(--hover) 0); -webkit-mask:radial-gradient(circle, transparent 5px, #000 5.5px); mask:radial-gradient(circle, transparent 5px, #000 5.5px); }
+  .ring.warn { --c:#c27a12; } .ring.full { --c:var(--err); }
+  .ring.big { width:34px; height:34px; -webkit-mask:radial-gradient(circle, transparent 11px, #000 11.5px); mask:radial-gradient(circle, transparent 11px, #000 11.5px); }
+  .ring-row { display:flex; gap:22px; align-items:center; margin:10px 0 0; font-size:11.5px; color:var(--muted); }
+  .ring-row > span { display:inline-flex; align-items:center; gap:8px; }
+  .pop { position:relative; display:inline-flex; align-items:center; gap:7px; }
+  .pop .card { position:absolute; bottom:calc(100% + 10px); right:-8px; width:220px; background:var(--panel); border:1px solid var(--border-strong); border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,.12); padding:8px 10px; font-size:11.5px; color:var(--text-2); line-height:1.5; white-space:normal; }
+  .pop .card b { color:var(--text); }
+  .plan { font-size:10.5px; font-weight:600; color:var(--accent); background:var(--accent-bg); border-radius:4px; padding:0 5px; flex:none; }
+  .tip { position:relative; }
+  .tip .bubble { position:absolute; bottom:calc(100% + 6px); left:0; white-space:nowrap; background:#1d1e22; color:#fff; font-size:11.5px; padding:4px 8px; border-radius:6px; }
+  .frame-narrow { width:540px; }
+  .stack { grid-template-columns:1fr; }
+  .stack .composer { width:975px; }
+  .stack .composer.frame-narrow { width:540px; }
+  .new .chip.acct { min-width:90px; }
+  .caption { font-size:11.5px; color:var(--muted); margin:10px 0 6px; }
+
+  /* ---------- Chat (#2) ---------- */
+  .chatbox { position:relative; height:330px; border:1px solid var(--border); border-radius:10px; background:var(--bg); overflow:hidden; display:flex; flex-direction:column; }
+  .msgs { flex:1; overflow:hidden; padding:14px 18px; display:flex; flex-direction:column; gap:10px; }
+  .msg { font-size:12.5px; color:var(--text-2); }
+  .msg.user { align-self:flex-end; background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:6px 10px; max-width:70%; }
+  .line { height:9px; border-radius:4px; background:#dfe1e5; }
+  .tool { font-size:12px; color:var(--muted); display:flex; gap:6px; align-items:center; }
+  .tool b { color:var(--text-2); font-weight:600; }
+  .mini-comp { flex:none; margin:0 14px 12px; border:1px solid var(--border-strong); border-radius:10px; background:var(--panel); height:52px; padding:8px 12px; color:var(--faint); font-size:12.5px; }
+  .scrollbar { position:absolute; right:3px; top:30px; width:6px; height:70px; border-radius:3px; background:#c9cbd1; }
+  .jump { position:absolute; left:50%; transform:translateX(-50%); bottom:76px; display:flex; align-items:center; gap:6px; height:30px; padding:0 12px 0 10px; border-radius:15px; background:var(--panel); border:1px solid var(--border-strong); box-shadow:0 4px 14px rgba(0,0,0,.12); font-size:12px; font-weight:600; color:var(--text); }
+  .jump .dot { width:7px; height:7px; border-radius:50%; background:var(--accent); }
+  .jump kbd { font:500 10.5px var(--mono); color:var(--dim); border:1px solid var(--border); border-radius:4px; padding:0 4px; background:var(--raised); font-weight:500; }
+
+  /* ---------- File view (#3) ---------- */
+  .fv { border:1px solid var(--border); border-radius:10px; background:var(--bg); overflow:hidden; }
+  .fv-bar { display:flex; align-items:center; gap:10px; padding:7px 12px; border-bottom:1px solid var(--border); background:var(--side); font-size:12px; }
+  .fv-name { font:12px var(--mono); }
+  .fv-name i { color:var(--faint); font-style:normal; }
+  .grow { flex:1; }
+  .seg { display:inline-flex; border:1px solid var(--border); border-radius:6px; overflow:hidden; }
+  .seg span { padding:2px 10px; color:var(--muted); font-size:11.5px; }
+  .seg span.on { background:var(--hover); color:var(--text); }
+  .fv-row { display:flex; height:300px; }
+  .fv-scroll { flex:1; min-width:0; overflow:hidden; }
+  .doc { margin:0 auto; padding:16px 22px; font-size:12px; line-height:1.5; }
+  .doc h4 { font-size:16px; margin:0 0 8px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+  .doc p { margin:0 0 8px; color:var(--text-2); }
+  .doc table { border-collapse:collapse; font-size:11.5px; margin:0 0 8px; }
+  .doc th, .doc td { border:1px solid var(--border); padding:3px 8px; text-align:left; vertical-align:top; }
+  .doc pre { margin:0; background:var(--code-bg); border:1px solid var(--border); border-radius:6px; padding:8px 10px; font:11px var(--mono); white-space:pre; overflow:hidden; }
+  .outline { width:120px; flex:none; border-left:1px solid var(--border); padding:10px 8px; font-size:11px; color:var(--muted); display:flex; flex-direction:column; gap:3px; }
+  .outline .t { font-size:10px; letter-spacing:.06em; text-transform:uppercase; margin-bottom:3px; }
+  .outline .cur { color:var(--accent); }
+  .now .doc { max-width:330px; }
+  .now .doc table { display:block; }
+  .now .doc td { word-break:break-word; }
+  .new .doc { max-width:none; }
+  .new .doc table { width:100%; }
+  .ib { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border:1px solid var(--border); border-radius:6px; background:var(--raised); font-size:11.5px; color:var(--text-2); }
+  .ib.on { border-color:var(--accent-line); background:var(--accent-bg); color:var(--accent); }
+
+  /* ---------- Real app CSS for #5 (copied from styles.css, light theme) ---------- */
+  .r-shell { zoom:1.25; width:780px; }
+  .r-shell { --chip-hover:#e2e4e8; --del-bg-strong:#fde8e8; --err-line:#e3a9ab; --focus-line:#9aa3b8; }
+  .r-composer { border:1px solid var(--border-strong); border-radius:12px; background:var(--panel); padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
+  .r-text { min-height:44px; font:14px/1.5 var(--font); color:var(--text); }
+  .r-shell .composer-bar { display:flex; align-items:center; gap:8px; }
+  .r-shell .grow-left { margin-left:auto; }
+  .r-shell .chip-wrap { position:relative; }
+  .r-shell .chip { height:28px; display:inline-flex; align-items:center; gap:6px; padding:0 10px; border:0; border-radius:14px; background:var(--hover); color:var(--text); font:500 12px var(--font); }
+  .r-shell .chip.accent { color:var(--accent); }
+  .r-shell .chip.danger { color:var(--err); background:var(--del-bg-strong); box-shadow:inset 0 0 0 1px var(--err-line); }
+  .r-shell .chip.icon-only { width:28px; padding:0; justify-content:center; color:var(--muted); }
+  .r-shell .chip .car { color:var(--muted); }
+  .r-shell .chip.danger .car { color:var(--err); }
+  .r-shell .meter { display:inline-flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); }
+  .r-shell .meter-bar { width:60px; height:4px; border-radius:2px; background:var(--hover); overflow:hidden; }
+  .r-shell .meter-fill { display:block; height:100%; background:var(--accent); }
+  .r-shell .send { width:36px; height:36px; display:flex; align-items:center; justify-content:center; border:0; border-radius:10px; background:var(--accent); color:var(--on-accent); margin:0; flex:none; }
+  /* proposed fixes */
+  .r-new .chip, .r-new .meter { white-space:nowrap; }
+  .r-new .chip-wrap, .r-new .meter, .r-new .chip.icon-only { flex:none; }
+  .r-new .r-acct-wrap { flex:0 1 auto; min-width:104px; }
+  .r-new .chip svg { flex:none; }
+  .r-new .r-acct-wrap .chip { max-width:100%; }
+  .r-acct { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .r-plan { flex:none; font-size:10.5px; font-weight:600; color:var(--accent); background:var(--accent-bg); border-radius:4px; padding:0 5px; }
+</style>
+</head>
+<body>
+<h1>Open issues #1 to #6</h1>
+<p class="sub">Left: what the app does now (light theme). Right: the proposal. Sizes are close to the real app.</p>
+
+<!-- ======================= #5 ======================= -->
+<h2 class="issue">#5 Message box chips <span>— labels wrap onto two lines</span></h2>
+<div class="grid stack">
+  <div class="board">
+    <h3>Now</h3>
+    <p class="note">Built from the app's real CSS and icons at the composer's real width (780 px), shown at 125% like your screenshot. The wrapping below is what the browser does with today's styles.</p>
+    <div class="r-shell"><div class="r-composer">
+  <div class="r-text">i was filling a survey and my claude limit hit, now i have authenticated to another claude so resume things</div>
+  <div class="composer-bar">
+    <button class="chip icon-only"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
+    <div class="chip-wrap r-acct-wrap"><button class="chip accent"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>alexandra.longname · Ultra<svg class="car" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button></div>
+    <div class="chip-wrap"><button class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#2560c8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>Opus 5.5<svg class="car" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button></div>
+    <div class="chip-wrap"><button class="chip danger"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>Allow everything<svg class="car" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button></div>
+    <div class="chip-wrap"><button class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/></svg>MCP off<svg class="car" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button></div>
+    <span class="grow-left"></span>
+    <span class="meter"><span class="meter-bar"><span class="meter-fill" style="width:5%"></span></span>53k / 1M</span>
+    <button class="send"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button>
+  </div>
+</div></div>
+    <ol class="list">
+      <li><span class="bad">Bug:</span> the chips, the context meter and the Send row are wider than the 780 px box. Flexbox shrinks every chip, and since the labels may wrap, they break onto two lines.</li>
+      <li>The account chip shows the full login name plus the plan, which is the longest label.</li>
+      <li>"53k / 1M" wraps too.</li>
+    </ol>
+  </div>
+
+  <div class="board">
+    <h3>Proposed</h3>
+    <p class="note">Same width, same 125%. One line, always.</p>
+    <div class="r-shell r-new"><div class="r-composer">
+  <div class="r-text">i was filling a survey and my claude limit hit, now i have authenticated to another claude so resume things</div>
+  <div class="composer-bar">
+    <button class="chip icon-only"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
+    <div class="chip-wrap r-acct-wrap"><button class="chip accent"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span class="r-acct">alexandra.longname</span><span class="r-plan">Ultra</span><svg class="car" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button></div>
+    <div class="chip-wrap"><button class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#2560c8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>Opus 5.5<svg class="car" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button></div>
+    <div class="chip-wrap"><button class="chip danger"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>Allow everything<svg class="car" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button></div>
+    <div class="chip-wrap"><button class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/></svg>MCP off<svg class="car" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button></div>
+    <span class="grow-left"></span>
+    <span class="meter"><span class="ring" style="--p:5"></span>53k / 1M</span>
+    <button class="send"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button>
+  </div>
+</div></div>
+    <p class="caption">Narrow window: the account name shortens first, then labels drop to icons.</p>
+    <div class="r-shell r-new" style="width:440px"><div class="r-composer">
+  
+  <div class="composer-bar">
+    <button class="chip icon-only"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
+    <div class="chip-wrap r-acct-wrap"><button class="chip accent"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span class="r-acct">alexandra.longname</span><span class="r-plan">Ultra</span></button></div>
+    <div class="chip-wrap"><button class="chip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#2560c8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>Opus 5.5</button></div>
+    <div class="chip-wrap"><button class="chip danger"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>Allow all</button></div>
+    <div class="chip-wrap"><button class="chip icon-only" title="MCP off"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/></svg></button></div>
+    <span class="grow-left"></span>
+    <span class="meter"><span class="ring" style="--p:5"></span>53k</span>
+    <button class="send"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button>
+  </div>
+</div></div>
+    <p class="caption">Token ring as it fills (colour changes at 60% and 85%):</p>
+    <div class="ring-row">
+      <span><span class="ring" style="--p:5"></span>53k / 1M</span>
+      <span><span class="ring" style="--p:41"></span>412k / 1M</span>
+      <span><span class="ring warn" style="--p:72"></span>720k / 1M</span>
+      <span><span class="ring full" style="--p:93"></span>930k / 1M</span>
+    </div>
+    <ol class="list">
+      <li><b>No wrapping:</b> chips and the meter never break a line.</li>
+      <li><b>Token ring</b> instead of the line, with the count beside it. Blue up to 60%, amber to 85%, red above. Hover or click shows the exact numbers and a <b>Compact now</b> button.</li>
+      <li><b>Account chip:</b> the name is cut with "…" when space runs out, and the plan becomes a small badge. Hover shows the full email and the login folder.</li>
+      <li><b>Narrow windows:</b> "Allow everything" becomes "Allow all", MCP becomes an icon, and the meter shows only the used tokens.</li>
+    </ol>
+  </div>
+</div>
+
+<!-- ======================= #2 ======================= -->
+<h2 class="issue">#2 Jump to the latest message <span>— long chats need manual scrolling</span></h2>
+<div class="grid">
+  <div class="board">
+    <h3>Now</h3>
+    <p class="note">You scrolled up to read something. To get back you drag the scrollbar or use the mouse wheel.</p>
+    <div class="chatbox">
+      <div class="msgs">
+        <div class="msg user">Can you check why the build fails?</div>
+        <div class="line" style="width:92%"></div><div class="line" style="width:85%"></div><div class="line" style="width:60%"></div>
+        <div class="tool">▸ <b>Read</b> src/main.rs</div>
+        <div class="line" style="width:88%"></div><div class="line" style="width:74%"></div>
+        <div class="tool">▸ <b>Bash</b> cargo build</div>
+        <div class="line" style="width:90%"></div><div class="line" style="width:50%"></div>
+      </div>
+      <div class="scrollbar"></div>
+      <div class="mini-comp">Message Claude…</div>
+    </div>
+    <ol class="list">
+      <li>No button. New output while you're scrolled up gives no sign.</li>
+    </ol>
+  </div>
+
+  <div class="board">
+    <h3>Proposed</h3>
+    <p class="note">A small button appears above the message box once you're more than a screen from the end.</p>
+    <div class="chatbox">
+      <div class="msgs">
+        <div class="msg user">Can you check why the build fails?</div>
+        <div class="line" style="width:92%"></div><div class="line" style="width:85%"></div><div class="line" style="width:60%"></div>
+        <div class="tool">▸ <b>Read</b> src/main.rs</div>
+        <div class="line" style="width:88%"></div><div class="line" style="width:74%"></div>
+        <div class="tool">▸ <b>Bash</b> cargo build</div>
+        <div class="line" style="width:90%"></div><div class="line" style="width:50%"></div>
+      </div>
+      <div class="scrollbar"></div>
+      <div class="jump"><span class="dot"></span>New messages ↓ <kbd>End</kbd></div>
+      <div class="mini-comp">Message Claude…</div>
+    </div>
+    <ol class="list">
+      <li><b>"Latest ↓"</b> when you scrolled up; <b>"New messages ↓"</b> with a blue dot when Claude wrote more since.</li>
+      <li>Click, or press <b>End</b> when the message box is empty, to jump down smoothly. The button hides at the bottom.</li>
+    </ol>
+  </div>
+</div>
+
+<!-- ======================= #3 ======================= -->
+<h2 class="issue">#3 Markdown view <span>— content squeezed into a narrow column</span></h2>
+<div class="grid">
+  <div class="board now">
+    <h3>Now</h3>
+    <p class="note">The page is capped at 820 px plus the 190 px outline, so tables and code squeeze or get cut.</p>
+    <div class="fv">
+      <div class="fv-bar"><span class="fv-name"><i>docs/</i>PLAN.md</span><span class="grow"></span><span class="seg"><span class="on">Rendered</span><span>Source</span><span>Diff</span></span></div>
+      <div class="fv-row">
+        <div class="fv-scroll">
+          <div class="doc">
+            <h4>Release plan</h4>
+            <p>Each step below lists who owns it and the date it is due.</p>
+            <table>
+              <tr><th>Step</th><th>Owner</th><th>Notes</th><th>Due</th></tr>
+              <tr><td>Build</td><td>Sam</td><td>Run the NSIS build with the signing key set</td><td>18 Dec</td></tr>
+              <tr><td>Upload</td><td>Sam</td><td>Installer, .sig, latest.json, SHA256SUMS</td><td>18 Dec</td></tr>
+            </table>
+            <pre>npm run tauri build -- --bundles nsis --config release.json</pre>
+          </div>
+        </div>
+        <div class="outline"><span class="t">Outline</span><span class="cur">Release plan</span><span>Steps</span><span>Checks</span></div>
+      </div>
+    </div>
+    <ol class="list">
+      <li><span class="bad">Bug:</span> tables use <code>display:block</code>, so they size to the content and cells wrap word by word.</li>
+      <li>The outline always takes 190 px, even on a small window.</li>
+    </ol>
+  </div>
+
+  <div class="board new">
+    <h3>Proposed</h3>
+    <p class="note">A width switch in the bar; tables fill the page; the outline can be hidden.</p>
+    <div class="fv">
+      <div class="fv-bar"><span class="fv-name"><i>docs/</i>PLAN.md</span><span class="grow"></span><span class="ib on">⇔ Full width</span><span class="ib">☰ Outline</span><span class="seg"><span class="on">Rendered</span><span>Source</span><span>Diff</span></span></div>
+      <div class="fv-row">
+        <div class="fv-scroll">
+          <div class="doc">
+            <h4>Release plan</h4>
+            <p>Each step below lists who owns it and the date it is due.</p>
+            <table>
+              <tr><th>Step</th><th>Owner</th><th>Notes</th><th>Due</th></tr>
+              <tr><td>Build</td><td>Sam</td><td>Run the NSIS build with the signing key set</td><td>18 Dec</td></tr>
+              <tr><td>Upload</td><td>Sam</td><td>Installer, .sig, latest.json, SHA256SUMS</td><td>18 Dec</td></tr>
+            </table>
+            <pre>npm run tauri build -- --bundles nsis --config release.json</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+    <ol class="list">
+      <li><b>Full width</b> switch (on by default, saved): the page uses the whole pane. Off gives the old reading width.</li>
+      <li><b>Tables</b> fill the width; only really wide tables scroll sideways. Code blocks scroll instead of being cut.</li>
+      <li><b>Outline</b> button hides or shows the side list; it hides by itself when the pane is narrow.</li>
+    </ol>
+  </div>
+</div>
+
+<!-- ======================= #4 ======================= -->
+<h2 class="issue">#4 Queue messages <span>— can't add a message while Claude is working</span></h2>
+<div class="grid">
+  <div class="board">
+    <h3>Now</h3>
+    <p class="note">While Claude works, the Send button turns into Stop. Your new message has to wait in the box until the turn ends.</p>
+    <div class="chatbox" style="height:300px">
+      <div class="msgs">
+        <div class="msg user">Rename the config loader and update its tests.</div>
+        <div class="tool">▸ <b>Edit</b> src/config.rs</div>
+        <div class="tool">▸ <b>Bash</b> cargo test <span style="color:var(--accent)">· running…</span></div>
+        <div class="line" style="width:70%"></div>
+      </div>
+      <div class="composer" style="margin:0 14px 12px">
+        <div class="text" style="min-height:22px">also fix the typo in README</div>
+        <div class="bar"><span class="chip">✦ Opus 5.5</span><span class="send" style="background:var(--text-2)">■</span></div>
+      </div>
+    </div>
+    <ol class="list">
+      <li>Enter does nothing while Claude works; the only button is Stop.</li>
+      <li>You have to watch for the turn to end, then press Send.</li>
+    </ol>
+  </div>
+
+  <div class="board">
+    <h3>Proposed</h3>
+    <p class="note">Enter adds the message to a queue. Queued messages go to Claude one by one when it's free.</p>
+    <div class="chatbox" style="height:300px">
+      <div class="msgs">
+        <div class="msg user">Rename the config loader and update its tests.</div>
+        <div class="tool">▸ <b>Edit</b> src/config.rs</div>
+        <div class="tool">▸ <b>Bash</b> cargo test <span style="color:var(--accent)">· running…</span></div>
+      </div>
+      <div style="margin:0 14px 6px; border:1px solid var(--border); border-radius:10px; background:var(--panel); font-size:12px">
+        <div style="padding:6px 10px; color:var(--muted); border-bottom:1px solid var(--border); display:flex"><b style="color:var(--text-2)">Queued (2)</b><span style="margin-left:auto">sent when Claude is free</span></div>
+        <div style="padding:6px 10px; display:flex; gap:8px; align-items:center"><span style="color:var(--dim)">1</span>also fix the typo in README<span style="margin-left:auto; color:var(--muted)">✎ &nbsp;✕</span></div>
+        <div style="padding:6px 10px; display:flex; gap:8px; align-items:center; border-top:1px solid var(--border)"><span style="color:var(--dim)">2</span>then run the linter<span style="margin-left:auto; color:var(--muted)">✎ &nbsp;✕</span></div>
+      </div>
+      <div class="composer" style="margin:0 14px 12px">
+        <div class="text" style="min-height:22px; color:var(--faint)">Add to queue… (Enter)</div>
+        <div class="bar"><span class="chip">✦ Opus 5.5</span><span class="chip" style="margin-left:auto">Send now ⏎ <span style="color:var(--dim);font:10.5px var(--mono)">Ctrl+Enter</span></span><span class="send" style="margin-left:0; background:var(--text-2)">■</span></div>
+      </div>
+    </div>
+    <ol class="list">
+      <li><b>Enter</b> while Claude works adds to the queue. Each queued item can be edited (✎) or removed (✕).</li>
+      <li>When the turn ends, the first queued message is sent by itself, and so on.</li>
+      <li><b>Ctrl+Enter</b> sends right away instead: Claude reads it in the middle of the current turn.</li>
+      <li>Stop (Esc) stops the turn and keeps the queue; you choose when to send it.</li>
+    </ol>
+  </div>
+</div>
+
+<!-- ======================= #1 ======================= -->
+<h2 class="issue">#1 Terminal <span>— no cursor, PowerShell crashes</span></h2>
+<div class="grid">
+  <div class="board">
+    <h3>Now</h3>
+    <p class="note">No visible cursor. When PowerShell dies, the tab is only crossed out and the output just stops.</p>
+    <div class="fv" style="background:var(--code-bg)">
+      <div class="fv-bar"><span class="seg"><span class="on" style="text-decoration:line-through; color:var(--faint)">● PowerShell</span></span><span class="seg"><span>● Git Bash</span></span><span>＋</span><span class="grow"></span><span style="color:var(--faint); font-size:11px">Ctrl+`</span></div>
+      <div style="height:170px; padding:8px 12px; font:12px/1.5 var(--mono); color:var(--text-2)">
+        PowerShell 7.5.4<br>PS D:\Projects\todo-demo&gt; npm run dev<br>&gt; vite<br>PS D:\Projects\todo-demo&gt;
+      </div>
+    </div>
+    <ol class="list">
+      <li><span class="bad">Bug:</span> no cursor after the prompt, so you can't see where you type.</li>
+      <li><span class="bad">Bug:</span> PowerShell stops and nothing says why; the only way back is a new tab.</li>
+    </ol>
+  </div>
+
+  <div class="board">
+    <h3>Proposed</h3>
+    <p class="note">A clear cursor, and a short notice with Restart when the shell stops.</p>
+    <div class="fv" style="background:var(--code-bg)">
+      <div class="fv-bar"><span class="seg"><span class="on">● PowerShell</span></span><span class="seg"><span>● Git Bash</span></span><span>＋</span><span class="grow"></span><span style="color:var(--faint); font-size:11px">Ctrl+`</span></div>
+      <div style="height:170px; padding:8px 12px; font:12px/1.5 var(--mono); color:var(--text-2); position:relative">
+        PowerShell 7.5.4<br>PS D:\Projects\todo-demo&gt; npm run dev<br>&gt; vite<br>PS D:\Projects\todo-demo&gt; <span style="display:inline-block; width:7px; height:14px; background:var(--accent); vertical-align:-2px"></span>
+        <div style="position:absolute; left:12px; right:12px; bottom:10px; display:flex; align-items:center; gap:10px; padding:6px 10px; border:1px solid var(--err-line); background:var(--err-bg); border-radius:8px; font:12px var(--font); color:var(--err)">PowerShell stopped (exit code −1073741510)<span style="margin-left:auto; padding:2px 10px; border:1px solid var(--err-line); border-radius:6px; background:var(--panel); color:var(--text)">Restart</span></div>
+      </div>
+    </div>
+    <p class="caption">Second state shown at the bottom: what you'd see after a crash.</p>
+    <ol class="list">
+      <li><b>Cursor:</b> always visible in the theme's accent colour, blinking while the terminal has focus and a hollow box when it doesn't.</li>
+      <li><b>Crash:</b> a notice with the exit code and a <b>Restart</b> button that opens the same shell in the same folder.</li>
+      <li>The cause of the crash still needs finding. Tell me when it happens: on open, while typing, on resize, or after a while.</li>
+    </ol>
+  </div>
+</div>
+
+<!-- ======================= #6 ======================= -->
+<h2 class="issue">#6 Tokens when opening an old chat <span>— a question, answered: no hidden use</span></h2>
+<div class="grid">
+  <div class="board">
+    <h3>Now</h3>
+    <p class="note">Opening an old chat sends nothing. But the size isn't shown until after your first message, so the cost is a surprise.</p>
+    <div class="chatbox" style="height:250px">
+      <div class="msgs">
+        <div class="tool" style="justify-content:center">— Resumed: "Refactor the parser" · 3 days ago —</div>
+        <div class="line" style="width:80%"></div><div class="line" style="width:60%"></div><div class="line" style="width:72%"></div>
+      </div>
+      <div class="composer" style="margin:0 14px 12px">
+        <div class="text" style="min-height:22px; color:var(--faint)">Message Claude…</div>
+        <div class="bar"><span class="chip">✦ Opus 5.5</span><span class="meter" style="margin-left:auto">no meter yet</span><span class="send" style="margin-left:0">↑</span></div>
+      </div>
+    </div>
+    <ol class="list">
+      <li>The meter stays empty until Claude answers once.</li>
+      <li>Your first message sends the whole old chat. Claude's cache lasts minutes (at most an hour), so after a break that one message costs the full size.</li>
+    </ol>
+  </div>
+
+  <div class="board">
+    <h3>Proposed</h3>
+    <p class="note">Show the size right away, and offer a cheaper start for big chats.</p>
+    <div class="chatbox" style="height:250px">
+      <div class="msgs">
+        <div class="tool" style="justify-content:center">— Resumed: "Refactor the parser" · 3 days ago —</div>
+        <div style="border:1px solid var(--accent-line); background:var(--accent-bg); border-radius:8px; padding:8px 10px; font-size:12px; color:var(--text-2)">
+          This chat is about <b>412k tokens</b>. Your next message sends all of it to Claude. Nothing has been sent yet.
+          <div style="display:flex; gap:8px; margin-top:6px"><span class="ib">Compact first (/compact)</span><span class="ib">Start a new chat</span><span class="ib" style="border-color:transparent; background:none">Dismiss</span></div>
+        </div>
+      </div>
+      <div class="composer" style="margin:0 14px 12px">
+        <div class="text" style="min-height:22px; color:var(--faint)">Message Claude…</div>
+        <div class="bar"><span class="chip">✦ Opus 5.5</span><span class="meter" style="margin-left:auto"><span class="ring" style="--p:41"></span>~412k / 1M</span><span class="send" style="margin-left:0">↑</span></div>
+      </div>
+    </div>
+    <ol class="list">
+      <li><b>Meter filled at once</b> from the saved chat (marked "~" until Claude confirms it).</li>
+      <li><b>Notice</b> only for big chats (over 100k tokens), with <b>Compact first</b> to shrink it before going on, or <b>Start a new chat</b>.</li>
+      <li>Answer for the GitHub issue: AroLume sends nothing in the background when you open a chat or wake a project.</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>

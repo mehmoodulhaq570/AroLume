@@ -9,6 +9,11 @@ type FileData = { text: string; size: number; truncated: boolean; binary: boolea
 type DiffRow = { kind: "hunk" | "add" | "del" | "ctx"; text: string; old?: number; now?: number };
 
 const MAX_LINES = 5000;
+const FULL_KEY = "ct.mdFullWidth";
+const OUTLINE_KEY = "ct.mdOutline";
+/** Below this pane width the outline hides itself. */
+const OUTLINE_MIN_PX = 760;
+
 export const isMarkdown = (p: string) => /\.(md|markdown|mdx)$/i.test(p);
 export const isImage = (p: string) => /\.(png|jpe?g|gif|webp|bmp|ico|svg|avif)$/i.test(p);
 const baseName = (p: string) => p.split("/").pop() ?? p;
@@ -78,10 +83,22 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
   const [stale, setStale] = useState(false);
   const [diff, setDiff] = useState<string | null | undefined>(undefined); // undefined = not loaded
   const [heads, setHeads] = useState<{ level: number; text: string }[]>([]);
+  // Markdown layout, kept for all files: full width and the outline.
+  const [fullWidth, setFullWidth] = useState(() => localStorage.getItem(FULL_KEY) !== "0");
+  const [outline, setOutline] = useState(() => localStorage.getItem(OUTLINE_KEY) !== "0");
+  const [paneNarrow, setPaneNarrow] = useState(false);
   const [curHead, setCurHead] = useState(0);
   const [pop, setPop] = useState<{ x: number; y: number; text: string; lines: [number, number] | null } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setPaneNarrow(el.clientWidth < OUTLINE_MIN_PX));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const loadedText = useRef<string | null>(null);
   // Ctrl+F. `finding` counts presses, so a second press puts the cursor back in the box.
   const [finding, setFinding] = useState(0);
@@ -242,7 +259,7 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
     ) : <div className="fv-note">Loading…</div>;
   else if (!data) body = <div className="fv-note">Loading…</div>;
   else if (data.binary) body = <div className="fv-note">Binary file ({Math.round(data.size / 1024)} KB). Not shown.</div>;
-  else if (mode === "rendered") body = <div className="fv-doc"><Markdown text={data.text} onLink={onLink} loadImage={loadImage} /></div>;
+  else if (mode === "rendered") body = <div className={`fv-doc${fullWidth ? " full" : ""}`}><Markdown text={data.text} onLink={onLink} loadImage={loadImage} /></div>;
   else if (mode === "source")
     body = (
       <div className="fv-code">
@@ -274,12 +291,41 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
   const counts = rows.reduce((c, r) => ({ a: c.a + (r.kind === "add" ? 1 : 0), d: c.d + (r.kind === "del" ? 1 : 0) }), { a: 0, d: 0 });
 
   return (
-    <div className="fv">
+    <div className="fv" ref={root}>
       <div className="fv-bar">
         <button className="fv-btn" onClick={onClose} title="Back to chat (Esc)">← Chat <kbd>Esc</kbd></button>
         <span className="fv-name" title={path}><span className="fv-dir">{dir}</span>{baseName(path)}</span>
         {mode === "diff" && rows.length ? <span className="fv-counts"><span className="chg-add">+{counts.a}</span> <span className="chg-del">−{counts.d}</span></span> : null}
         <span className="fv-grow" />
+        {mode === "rendered" && md ? (
+          <>
+            <button
+              className={`fv-btn${fullWidth ? " on" : ""}`}
+              aria-pressed={fullWidth}
+              title={fullWidth ? "Use a narrower reading width" : "Use the full width of the pane"}
+              onClick={() => {
+                localStorage.setItem(FULL_KEY, fullWidth ? "0" : "1");
+                setFullWidth(!fullWidth);
+              }}
+            >
+              ⇔ Full width
+            </button>
+            {heads.length > 1 ? (
+              <button
+                className={`fv-btn${outline && !paneNarrow ? " on" : ""}`}
+                aria-pressed={outline && !paneNarrow}
+                disabled={paneNarrow}
+                title={paneNarrow ? "The pane is too narrow for the outline" : outline ? "Hide the outline" : "Show the outline"}
+                onClick={() => {
+                  localStorage.setItem(OUTLINE_KEY, outline ? "0" : "1");
+                  setOutline(!outline);
+                }}
+              >
+                ☰ Outline
+              </button>
+            ) : null}
+          </>
+        ) : null}
         <span className="fv-seg" role="tablist">
           {modes.map(([m, label]) => (
             <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? "on" : ""} onClick={() => setMode(m)}>{label}</button>
@@ -314,7 +360,7 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
             </div>
           ) : null}
         </div>
-        {mode === "rendered" && heads.length > 1 ? (
+        {mode === "rendered" && heads.length > 1 && outline && !paneNarrow ? (
           <nav className="fv-outline" aria-label="On this page">
             <div className="fv-outline-t">On this page</div>
             {heads.map((h, i) => (

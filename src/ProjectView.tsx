@@ -6,6 +6,7 @@ import { isPermissionMode, useClaude, type Attachment, type PermissionDecision, 
 import type { Account } from "./accounts";
 import { Confirm } from "./components/Confirm";
 import { Chat } from "./components/Chat";
+import { QueueList, type Queued } from "./components/QueueList";
 import { CONTEXT_MAX, Composer, fmtTokens, prettyModel } from "./components/Composer";
 import { TerminalPanel } from "./components/TerminalPanel";
 import { ChangesPanel, type Change, type FileAction } from "./components/ChangesPanel";
@@ -342,6 +343,39 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
     [commands, state.items, state.models, newSession, pickModel, sendRaw],
   );
 
+  // Messages typed while Claude works go out one by one when it is free.
+  // Stop pauses the queue; "Send now" stops the turn and sends one message first.
+  const [queue, setQueue] = useState<Queued[]>([]);
+  const [queuePaused, setQueuePaused] = useState(false);
+  const queueId = useRef(0);
+  const sendFirst = useRef<Queued | null>(null);
+  const enqueue = useCallback((text: string, images: Attachment[]) => setQueue((q) => [...q, { id: ++queueId.current, text, images }]), []);
+  const stop = useCallback(() => {
+    setQueuePaused(true);
+    interrupt();
+  }, [interrupt]);
+  const sendNow = useCallback(
+    (text: string, images: Attachment[]) => {
+      sendFirst.current = { id: 0, text, images };
+      interrupt();
+    },
+    [interrupt],
+  );
+  useEffect(() => {
+    if (state.status !== "ready" || state.pending.length) return;
+    const first = sendFirst.current;
+    if (first) {
+      sendFirst.current = null;
+      setQueuePaused(false);
+      send(first.text, first.images);
+      return;
+    }
+    if (queuePaused || queue.length === 0) return;
+    const [next, ...rest] = queue;
+    setQueue(rest);
+    send(next.text, next.images);
+  }, [state.status, state.pending.length, queue, queuePaused, send]);
+
   // Esc stops the current turn.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -349,7 +383,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
       if (!active || e.key !== "Escape" || inTerminal) return;
       // With a file open, Esc goes back to the chat first. Esc again stops a running turn.
       if (openFileRef.current) setOpenFile(null);
-      else if (state.status === "busy") interrupt();
+      else if (state.status === "busy") stop();
     };
     // Alt+Left: the previous file, or the chat when there is none.
     const onBack = (e: KeyboardEvent) => {
@@ -364,7 +398,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keydown", onBack);
     };
-  }, [active, state.status, interrupt]);
+  }, [active, state.status, stop]);
 
   const openFileRef = useRef(openFile);
   openFileRef.current = openFile;
@@ -468,7 +502,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
             <OpenFileContext.Provider value={open_}>
               {/* The chat stays mounted behind the file, so it keeps its place and keeps running. */}
               <div style={{ display: openFile ? "none" : "contents" }}>
-                <Chat items={state.items} status={state.status} pending={state.pending} onAnswer={respond} folderName={folderName(folder)} cwd={folder} onStarter={send} shown={!openFile} onOpenChanges={git ? () => setChangesOpen(true) : undefined} />
+                <Chat items={state.items} status={state.status} pending={state.pending} onAnswer={respond} folderName={folderName(folder)} cwd={folder} onStarter={send} shown={!openFile} resumedTokens={state.contextEstimated ? state.contextTokens : 0} onCompact={() => send("/compact")} onNewChat={newSession} onOpenChanges={git ? () => setChangesOpen(true) : undefined} />
               </div>
               {openFile ? (
                 <FileView
@@ -485,6 +519,14 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
                   onOpenFile={open_}
                 />
               ) : null}
+              <QueueList
+                items={queue}
+                paused={queuePaused}
+                canResume={state.status === "ready" && state.pending.length === 0}
+                onResume={() => setQueuePaused(false)}
+                onEdit={(qid, text) => setQueue((q) => q.map((x) => (x.id === qid ? { ...x, text } : x)))}
+                onRemove={(qid) => setQueue((q) => q.filter((x) => x.id !== qid))}
+              />
               <Composer
                 status={state.status}
                 model={state.model}
@@ -502,9 +544,15 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
                 canPickAccount={state.status !== "busy"}
                 cwd={folder}
                 contextTokens={state.contextTokens}
+                contextEstimated={state.contextEstimated}
                 contextWindow={state.contextWindow}
-                onSend={send}
-                onStop={interrupt}
+                onSend={(text, images) => {
+                  setQueuePaused(false);
+                  send(text, images);
+                }}
+                onStop={stop}
+                onQueue={enqueue}
+                onSendNow={sendNow}
                 attachment={attach}
                 onClearAttachment={() => setAttach(null)}
                 commands={commands}

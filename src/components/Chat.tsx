@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Item, PermissionDecision, PermissionRequest, Status } from "../claude/useClaude";
 import { Markdown } from "./Markdown";
 import { LOOKUP_TOOLS, ToolGroup, ToolRow, type Tool } from "./ToolRow";
@@ -19,6 +19,10 @@ interface Props {
   shown?: boolean;
   /** Opens the Changes panel from a reply's summary card. */
   onOpenChanges?: () => void;
+  /** Size of a resumed chat, counted from disk; 0 hides the notice. */
+  resumedTokens?: number;
+  onCompact?: () => void;
+  onNewChat?: () => void;
 }
 
 const STARTERS = [
@@ -49,20 +53,55 @@ export function lastPlanFile(items: Item[]): string {
   return "";
 }
 
-export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStarter, shown = true, onOpenChanges }: Props) {
+/** Resumed chats at least this big get a notice about the cost of the next message. */
+const BIG_CHAT_TOKENS = 100_000;
+
+export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStarter, shown = true, onOpenChanges, resumedTokens = 0, onCompact, onNewChat }: Props) {
   const scroller = useRef<HTMLElement>(null);
   const stick = useRef(true);
+  // Scrolled away from the end, and whether more arrived since.
+  const [away, setAway] = useState(false);
+  const [fresh, setFresh] = useState(false);
+  const [bigClosed, setBigClosed] = useState(false);
 
   // Follow new output, unless the user scrolled up to read.
   const onScroll = () => {
     const el = scroller.current;
-    if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    if (!el) return;
+    const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+    stick.current = gap < 80;
+    setAway(gap > 200);
+    if (gap < 80) setFresh(false);
   };
   // A hidden chat (file view open) can't scroll, so catch up when it is shown again.
   useEffect(() => {
     const el = scroller.current;
     if (el && shown && stick.current) el.scrollTop = el.scrollHeight;
+    else if (!stick.current) setFresh(true);
   }, [items, pending, shown, status]); // status: the reply's summary card appears when Claude finishes
+
+  const toEnd = () => {
+    const el = scroller.current;
+    if (!el) return;
+    stick.current = true;
+    setFresh(false);
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  };
+
+  // End jumps to the latest message, unless the cursor is in text that has content.
+  useEffect(() => {
+    if (!shown) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "End" || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+      const t = e.target as HTMLElement | null;
+      const typing = t instanceof HTMLInputElement || (t instanceof HTMLTextAreaElement && t.value !== "") || t?.isContentEditable;
+      if (typing || t?.closest(".term-panel, .fv")) return;
+      e.preventDefault();
+      toEnd();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [shown]);
 
   const last = items[items.length - 1];
   const awaiting = new Set(pending.map((p) => p.toolUseId));
@@ -133,6 +172,7 @@ export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStar
   if (last) card(last.key);
 
   return (
+    <div className="chat-box">
     <section className="chat" aria-label="Conversation" ref={scroller} onScroll={onScroll}>
       <div className="chat-inner">
         {items.length === 0 && status !== "starting" ? (
@@ -172,7 +212,28 @@ export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStar
           )
         ))}
         {waiting ? <div className="working" aria-live="polite">Working…</div> : null}
+        {resumedTokens >= BIG_CHAT_TOKENS && !bigClosed && status === "ready" ? (
+          <div className="big-chat" role="status">
+            <span>
+              This chat is about <b>{Math.round(resumedTokens / 1000)}k tokens</b>. Your next message sends all of it to Claude. Nothing has been sent yet.
+            </span>
+            <span className="big-chat-actions">
+              {onCompact ? <button type="button" className="fv-btn" onClick={() => { setBigClosed(true); onCompact(); }}>Compact first (/compact)</button> : null}
+              {onNewChat ? <button type="button" className="fv-btn" onClick={onNewChat}>Start a new chat</button> : null}
+              <button type="button" className="fv-btn plain" onClick={() => setBigClosed(true)}>Dismiss</button>
+            </span>
+          </div>
+        ) : null}
       </div>
     </section>
+    {away ? (
+      <button type="button" className="jump" onClick={toEnd} title="Jump to the latest message (End)">
+        {fresh ? <span className="jump-dot" aria-hidden="true" /> : null}
+        {fresh ? "New messages" : "Latest"}
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><polyline points="19 12 12 19 5 12" /></svg>
+        <kbd>End</kbd>
+      </button>
+    ) : null}
+    </div>
   );
 }

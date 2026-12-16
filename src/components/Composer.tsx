@@ -1,7 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { Attachment, ModelInfo, PermissionMode, SlashCommand, Status } from "../claude/useClaude";
-import { accountChip, currentAccount, type Account } from "../accounts";
+import { accountName, currentAccount, type Account } from "../accounts";
+import { ContextRing } from "./ContextRing";
 import { Chip } from "./Chip";
 import { IMAGE_MAX_COUNT, IMAGE_TYPES, imageProblem, readImage } from "./images";
 import { matchCommands, slashAt } from "./slash";
@@ -71,10 +72,16 @@ interface Props {
   onMcp?: (on: boolean) => void;
   cwd: string | null;
   contextTokens: number;
+  /** contextTokens was counted from a saved chat and not yet confirmed by Claude. */
+  contextEstimated?: boolean;
   /** The model's context window; 0 when not known yet. */
   contextWindow?: number;
   onSend: (text: string, images?: Attachment[]) => void;
   onStop: () => void;
+  /** While Claude works: Enter adds the message to the queue. */
+  onQueue?: (text: string, images: Attachment[]) => void;
+  /** While Claude works: Ctrl+Enter stops the turn and sends this message first. */
+  onSendNow?: (text: string, images: Attachment[]) => void;
   /** Logins on this PC and the one this project uses ("" = default). */
   accounts?: Account[];
   account?: string;
@@ -105,7 +112,7 @@ export function prettyModel(id: string): string {
 export const fmtTokens = (n: number) =>
   n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 
-export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, mcp = false, onMcp, cwd, contextTokens, contextWindow = 0, onSend, onStop, attachment, onClearAttachment, commands = [], models = [], accounts = [], account = "", onAccount, canPickAccount = true }: Props) {
+export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, mcp = false, onMcp, cwd, contextTokens, contextEstimated = false, contextWindow = 0, onSend, onStop, onQueue, onSendNow, attachment, onClearAttachment, commands = [], models = [], accounts = [], account = "", onAccount, canPickAccount = true }: Props) {
   const uid = useId();
   const ctxMax = contextWindow || CONTEXT_MAX;
   const [text, setText] = useState("");
@@ -122,6 +129,16 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
   const loaded = useRef<string | null>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
   const busy = status === "busy";
+  // Narrow composer: shorter chip labels so the row stays on one line.
+  const form = useRef<HTMLFormElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const el = form.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setNarrow(el.clientWidth < 620));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const canSend = status === "ready" && (text.trim().length > 0 || images.length > 0);
 
   /** Attach image files from paste, drop or the + button. Other files are refused with a note. */
@@ -201,7 +218,21 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
     });
   };
 
-  const submit = () => {
+  const hasContent = text.trim().length > 0 || images.length > 0;
+  const queueing = busy && !!onQueue;
+
+  const submit = (now = false) => {
+    if (queueing) {
+      if (!hasContent) return;
+      const msg = (attachment?.prefix ?? "") + text.trim();
+      if (now && onSendNow) onSendNow(msg, images);
+      else onQueue!(msg, images);
+      onClearAttachment?.();
+      setText("");
+      setImages([]);
+      setImageNote(null);
+      return;
+    }
     if (!canSend) return;
     onSend((attachment?.prefix ?? "") + text.trim(), images);
     onClearAttachment?.();
@@ -213,6 +244,7 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
   return (
     <div className="composer-wrap">
       <form
+        ref={form}
         className={`composer${dropping ? " dropping" : ""}`}
         onSubmit={(e) => {
           e.preventDefault();
@@ -300,7 +332,7 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
           ref={ref}
           rows={2}
           value={text}
-          placeholder={status === "exited" ? "Session ended. Start a new session." : status === "asleep" ? "Waking up…" : "Ask Claude…  (Enter to send, Shift+Enter for a new line, / for commands)"}
+          placeholder={status === "exited" ? "Session ended. Start a new session." : status === "asleep" ? "Waking up…" : queueing ? "Add to the queue…  (Enter to queue, Ctrl+Enter to stop Claude and send this now)" : "Ask Claude…  (Enter to send, Shift+Enter for a new line, / for commands)"}
           disabled={status === "exited" || status === "idle" || status === "asleep"}
           onChange={(e) => {
             setText(e.target.value);
@@ -361,7 +393,7 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
             }
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              submit();
+              submit(e.ctrlKey || e.metaKey);
             }
           }}
         />
@@ -388,7 +420,13 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
               options={accounts.map((a) => ({ value: a.id, label: a.email ?? a.dir, description: `${a.plan ? a.plan + " · " : ""}${a.dir}${a.id === "" ? " (default)" : ""}`, group: "Account for this project" }))}
               onChange={onAccount}
               disabled={!canPickAccount}
-              text={accountChip(shownAccount)}
+              wrapClass="chip-acct"
+              text={
+                <>
+                  <span className="chip-name">{accountName(shownAccount)}</span>
+                  {shownAccount.plan ? <span className="chip-plan">{shownAccount.plan}</span> : null}
+                </>
+              }
               title={`Signed in as ${shownAccount.email ?? "unknown"} (${shownAccount.dir}). Switching starts a new chat.`}
               tone={shownAccount.id ? "accent" : "plain"}
               icon={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></svg>}
@@ -410,6 +448,7 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
             options={MODES}
             onChange={onMode}
             title="Permission mode (Shift+Tab to switch)"
+            text={narrow && mode === "bypassPermissions" ? "Allow all" : undefined}
             tone={mode === "bypassPermissions" ? "danger" : mode !== "default" ? "accent" : "plain"}
             icon={
               mode === "bypassPermissions" ? (
@@ -428,15 +467,25 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
               disabled={busy}
               title={mcp ? "MCP servers are on for this project" : "MCP servers are off for this project, which saves RAM"}
               tone={mcp ? "accent" : "plain"}
+              text={narrow ? "" : undefined}
               icon={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4" /></svg>}
             />
           ) : null}
           <span className="grow-left" />
           {contextTokens > 0 ? (
-            <span className="meter" title={`${contextTokens.toLocaleString()} tokens in context`}>
-              <span className="meter-bar"><span className="meter-fill" style={{ width: `${Math.min(100, (contextTokens / ctxMax) * 100)}%` }} /></span>
-              {fmtTokens(contextTokens)} / {fmtTokens(ctxMax)}
-            </span>
+            <ContextRing
+              tokens={contextTokens}
+              max={ctxMax}
+              estimated={contextEstimated}
+              short={narrow}
+              fmt={fmtTokens}
+              onCompact={status === "ready" ? () => onSend("/compact") : undefined}
+            />
+          ) : null}
+          {queueing && hasContent && onSendNow ? (
+            <button type="button" className="chip send-now" title="Stop Claude and send this message now" onClick={() => submit(true)}>
+              Send now <kbd>Ctrl+Enter</kbd>
+            </button>
           ) : null}
           {busy ? (
             <button type="button" className="send" aria-label="Stop" title="Stop (Esc)" onClick={onStop}>

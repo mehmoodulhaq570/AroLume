@@ -167,6 +167,8 @@ export interface ClaudeState {
   model: string | null;
   items: Item[];
   contextTokens: number;
+  /** contextTokens was counted from the saved chat; Claude hasn't confirmed it yet. */
+  contextEstimated: boolean;
   costUsd: number;
   /** The model's context window from the CLI's last result; 0 until the first turn ends. */
   contextWindow: number;
@@ -188,6 +190,7 @@ export const initial: ClaudeState = {
   model: null,
   items: [],
   contextTokens: 0,
+  contextEstimated: false,
   costUsd: 0,
   contextWindow: 0,
   stderrTail: [],
@@ -206,7 +209,7 @@ export type Action =
   | { type: "exit"; gen: number }
   | { type: "user"; text: string; images?: string[] }
   | { type: "answered"; requestId: string; deniedToolId: string | null }
-  | { type: "history"; gen: number; items: Item[]; sessionId: string }
+  | { type: "history"; gen: number; items: Item[]; sessionId: string; tokens?: number }
   | { type: "helper"; gen: number; toolId: string; lines: any[] }
   | { type: "notice"; text: string; tone: "info" | "error" }
   | { type: "stopping" };
@@ -240,6 +243,24 @@ function userImages(blocks: any[]): string[] {
   return blocks
     .filter((b) => b?.type === "image" && b.source?.type === "base64" && typeof b.source.data === "string" && typeof b.source.media_type === "string")
     .map((b) => `data:${b.source.media_type};base64,${b.source.data}`);
+}
+
+/** Context size of a saved chat: the last reply's input plus its output, or the size after the last /compact. */
+export function savedContextTokens(lines: any[]): number {
+  let ctx = 0;
+  for (const l of lines) {
+    if (l?.isSidechain) continue;
+    if (l?.type === "assistant" && l.message?.usage) {
+      const u = l.message.usage;
+      const n = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.output_tokens ?? 0);
+      if (n > 0) ctx = n;
+    } else if (l?.type === "system" && l.subtype === "compact_boundary") {
+      const meta = l.compact_metadata ?? l.compactMetadata;
+      const post = meta?.post_tokens ?? meta?.postTokens;
+      if (typeof post === "number") ctx = post;
+    }
+  }
+  return ctx;
 }
 
 export function historyItems(lines: any[]): Item[] {
@@ -387,6 +408,7 @@ function applyEvent(s: ClaudeState, data: any): ClaudeState {
           ...s,
           items: [...s.items, { kind: "notice", key: nextKey("n"), text: compactText(meta), tone: "info" }],
           contextTokens: typeof post === "number" ? post : s.contextTokens,
+          contextEstimated: false,
         };
       }
       if (data.subtype === "init") {
@@ -408,7 +430,7 @@ function applyEvent(s: ClaudeState, data: any): ClaudeState {
           (u.input_tokens ?? 0) +
           (u.cache_creation_input_tokens ?? 0) +
           (u.cache_read_input_tokens ?? 0);
-        return { ...s, msgId: ev.message?.id ?? nextKey("msg"), contextTokens: ctx || s.contextTokens };
+        return { ...s, msgId: ev.message?.id ?? nextKey("msg"), contextTokens: ctx || s.contextTokens, contextEstimated: ctx ? false : s.contextEstimated };
       }
       const key = `${s.msgId}:${ev.index}`;
       if (ev.type === "content_block_start") {
@@ -591,7 +613,7 @@ export function reducer(s: ClaudeState, a: Action): ClaudeState {
       return { ...s, items: updateItem(s.items, parent.key, (it) => ({ ...it, steps })) };
     }
     case "history":
-      return a.gen === s.gen ? { ...s, items: a.items, sessionId: a.sessionId } : s;
+      return a.gen === s.gen ? { ...s, items: a.items, sessionId: a.sessionId, contextTokens: a.tokens ?? s.contextTokens, contextEstimated: !!a.tokens } : s;
     case "spawned":
       // The CLI sends its init event only after the first message, so the
       // session is ready as soon as the process is running.
@@ -733,7 +755,7 @@ export function useClaude(project: string) {
     if (opts.resume) {
       try {
         const lines = await invoke<any[]>("load_session", { cwd, id: opts.resume, account });
-        dispatch({ type: "history", gen, items: historyItems(lines), sessionId: opts.resume });
+        dispatch({ type: "history", gen, items: historyItems(lines), sessionId: opts.resume, tokens: savedContextTokens(lines) });
       } catch (e) {
         dispatch({ type: "notice", text: `Could not load the old messages: ${e}`, tone: "error" });
       }

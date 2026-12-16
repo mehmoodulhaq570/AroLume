@@ -20,12 +20,14 @@ interface Props<T extends string> {
   disabled?: boolean;
   title?: string;
   /** Text shown on the chip instead of the selected option's label. */
-  text?: string;
+  text?: ReactNode;
+  /** Extra class on the wrapper, for layout. */
+  wrapClass?: string;
   tone?: "plain" | "accent" | "danger";
 }
 
 /** A small pill that opens a list above it. Replaces the native select. */
-export function Chip<T extends string>({ label, icon, value, options, onChange, disabled, title, text, tone = "plain" }: Props<T>) {
+export function Chip<T extends string>({ label, icon, value, options, onChange, disabled, title, text, tone = "plain", wrapClass }: Props<T>) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const current = options.find((o) => o.value === value);
@@ -50,7 +52,7 @@ export function Chip<T extends string>({ label, icon, value, options, onChange, 
   }, [open]);
 
   return (
-    <div className="chip-wrap" ref={root}>
+    <div className={`chip-wrap${wrapClass ? ` ${wrapClass}` : ""}`} ref={root}>
       <button
         type="button"
         className={`chip${tone === "plain" ? "" : ` ${tone}`}`}

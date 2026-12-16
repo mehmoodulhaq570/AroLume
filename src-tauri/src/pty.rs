@@ -14,6 +14,8 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 struct Term {
+    /// Unique per spawn, so an old shell's exit can't remove a newer shell with the same id.
+    serial: u64,
     master: Box<dyn MasterPty + Send>,
     writer: Box<dyn Write + Send>,
     killer: Box<dyn ChildKiller + Send + Sync>,
@@ -30,6 +32,8 @@ pub struct PtyState {
     terms: Mutex<HashMap<u32, Term>>,
 }
 
+static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
 #[derive(Clone, Serialize)]
 struct DataPayload {
     id: u32,
@@ -39,6 +43,8 @@ struct DataPayload {
 #[derive(Clone, Serialize)]
 struct ExitPayload {
     id: u32,
+    /// None when the exit status could not be read.
+    code: Option<u32>,
 }
 
 #[derive(Clone, Serialize)]
@@ -163,6 +169,7 @@ pub fn pty_spawn(
     let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
 
     let killer = child.clone_killer();
+    let serial = SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 
     let out_app = app.clone();
     std::thread::spawn(move || {
@@ -183,16 +190,25 @@ pub fn pty_spawn(
 
     // Wait for the shell to end, then close its terminal (which also ends the reader).
     std::thread::spawn(move || {
-        let _ = child.wait();
-        let _ = app.emit("pty://exit", ExitPayload { id });
+        let code = child.wait().ok().map(|s| s.exit_code());
         let state = app.state::<PtyState>();
-        if let Ok(mut terms) = state.terms.lock() {
-            terms.remove(&id);
+        // Only report and remove this shell; a newer one may have taken the id since.
+        let current = match state.terms.lock() {
+            Ok(mut terms) if terms.get(&id).map_or(true, |t| t.serial == serial) => {
+                terms.remove(&id);
+                true
+            }
+            _ => false,
+        };
+        if current {
+            let _ = app.emit("pty://exit", ExitPayload { id, code });
         }
     });
 
     let mut terms = state.terms.lock().map_err(|e| e.to_string())?;
-    terms.insert(id, Term { master: pair.master, writer, killer });
+    // A shell left over under this id (for example after the page reloaded) is ended first.
+    terms.remove(&id);
+    terms.insert(id, Term { serial, master: pair.master, writer, killer });
     Ok(())
 }
 
@@ -213,6 +229,13 @@ pub fn pty_resize(state: State<'_, PtyState>, id: u32, cols: u16, rows: u16) -> 
     term.master
         .resize(PtySize { rows: rows.max(2), cols: cols.max(10), pixel_width: 0, pixel_height: 0 })
         .map_err(|e| e.to_string())
+}
+
+/// End every shell. The UI calls this when it loads, so shells from before a page reload don't linger.
+#[tauri::command]
+pub fn pty_kill_all(state: State<'_, PtyState>) -> Result<(), String> {
+    state.terms.lock().map_err(|e| e.to_string())?.clear();
+    Ok(())
 }
 
 #[tauri::command]

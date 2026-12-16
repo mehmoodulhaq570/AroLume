@@ -3,8 +3,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { WebglAddon } from "@xterm/addon-webgl";
 import "@xterm/xterm/css/xterm.css";
 import { useTheme } from "../theme";
+import { exitText } from "./termText";
 
 interface Shell {
   id: string;
@@ -18,11 +20,16 @@ interface Tab {
   /** The project's login folder when the tab opened ("" = default). */
   account: string;
   exited: boolean;
+  /** Exit code once the shell ended; null when unknown. */
+  code?: number | null;
 }
 
 const HEIGHT_KEY = "terminalHeight";
 let tabSeq = 0;
-let ptySeq = 0;
+// Ids start high and differ per page load, so they never match a shell from before a reload.
+let ptySeq = (Date.now() % 1_000_000) * 1000;
+// Shells from before a page reload are no longer shown anywhere; end them.
+invoke("pty_kill_all").catch(() => {});
 
 const LIGHT = {
   background: "#f3f4f6",
@@ -57,7 +64,7 @@ const DARK = {
 };
 
 /** One xterm.js view wired to one shell process. Stays mounted while hidden. */
-function XTerm({ shell, cwd, account, active, onExit }: { shell: string; cwd: string | null; account: string; active: boolean; onExit: () => void }) {
+function XTerm({ shell, cwd, account, active, onExit }: { shell: string; cwd: string | null; account: string; active: boolean; onExit: (code: number | null) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
@@ -78,16 +85,28 @@ function XTerm({ shell, cwd, account, active, onExit }: { shell: string; cwd: st
     const id = ++ptySeq;
     let disposed = false;
     const term = new Terminal({
-      fontFamily: '"Cascadia Mono", "Cascadia Code", Consolas, monospace',
+      // Nerd Fonts after Cascadia supply prompt icons (oh-my-posh, Starship) when installed.
+      fontFamily: '"Cascadia Mono", "CaskaydiaCove Nerd Font Mono", "CaskaydiaCove NF", "Symbols Nerd Font Mono", "Cascadia Code", Consolas, monospace',
       fontSize: 13,
       lineHeight: 1.15,
       cursorBlink: true,
+      cursorStyle: "block",
+      cursorInactiveStyle: "outline",
       scrollback: 5000,
       theme: themeRef.current === "light" ? LIGHT : DARK,
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(el);
+    // WebGL draws each character in its own cell, so wide fallback glyphs can't push the text away
+    // from the cursor (the DOM renderer lets them). Falls back to the DOM renderer if WebGL fails.
+    try {
+      const gl = new WebglAddon();
+      gl.onContextLoss(() => gl.dispose());
+      term.loadAddon(gl);
+    } catch {
+      /* DOM renderer */
+    }
     termRef.current = term;
     fitRef.current = fit;
     if (el.clientWidth > 0) fit.fit();
@@ -116,17 +135,16 @@ function XTerm({ shell, cwd, account, active, onExit }: { shell: string; cwd: st
       listen<{ id: number; data: string }>("pty://data", (e) => {
         if (e.payload.id === id) term.write(e.payload.data);
       }),
-      listen<{ id: number }>("pty://exit", (e) => {
+      listen<{ id: number; code?: number | null }>("pty://exit", (e) => {
         if (e.payload.id !== id) return;
-        term.write("\r\n\x1b[90m[Process ended. Close this tab or open a new one.]\x1b[0m\r\n");
-        onExitRef.current();
+        onExitRef.current(e.payload.code ?? null);
       }),
     ]);
     unlisten.then(() => {
       if (disposed) return;
       invoke("pty_spawn", { id, shell, cwd, cols: term.cols, rows: term.rows, account }).catch((err) => {
         term.write(`\x1b[31m${String(err)}\x1b[0m\r\n`);
-        onExitRef.current();
+        onExitRef.current(null);
       });
     });
 
@@ -201,6 +219,13 @@ export function TerminalPanel({ open, cwd, account = "", onClose, onCount }: Pro
     if (open && tabs.length === 0 && shells.length > 0) addTab(shells[0]);
   }, [open, tabs.length, shells, addTab]);
 
+  // Start the same shell again in the same folder, in place of the ended tab.
+  const restartTab = (key: number) => {
+    const fresh = ++tabSeq;
+    setTabs((all) => all.map((x) => (x.key === key ? { ...x, key: fresh, exited: false, code: undefined } : x)));
+    setActive(fresh);
+  };
+
   const closeTab = (key: number) => {
     const rest = tabs.filter((t) => t.key !== key);
     setTabs(rest);
@@ -274,9 +299,21 @@ export function TerminalPanel({ open, cwd, account = "", onClose, onCount }: Pro
             cwd={t.cwd}
             account={t.account}
             active={open && t.key === active}
-            onExit={() => setTabs((all) => all.map((x) => (x.key === t.key ? { ...x, exited: true } : x)))}
+            onExit={(code) => setTabs((all) => all.map((x) => (x.key === t.key ? { ...x, exited: true, code } : x)))}
           />
         ))}
+        {(() => {
+          const t = tabs.find((x) => x.key === active);
+          if (!t?.exited) return null;
+          const { text, crashed } = exitText(t.shell.name, t.code);
+          return (
+            <div className={`term-exit${crashed ? " crashed" : ""}`} role="status">
+              <span>{text}</span>
+              <button type="button" onClick={() => restartTab(t.key)}>Restart</button>
+              <button type="button" className="plain" onClick={() => closeTab(t.key)}>Close tab</button>
+            </div>
+          );
+        })()}
       </div>
     </section>
   );

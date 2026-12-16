@@ -14,12 +14,11 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 - Not explained: once, after a rebuild, the fv test project was missing from the rail. Could not reproduce. Maybe WebView2 lost unsaved localStorage when the dev process was killed.
 
 - 2026-12-14 (released in 0.2.0): account chip per project (`accounts.rs`, `src/accounts.ts`), "Allow everything" mode (bypassPermissions; CLI always started with `--allow-dangerously-skip-permissions` so the mode can be switched live), images in messages (`components/images.ts`, `send_message` takes `images`), confirm box (`Confirm.tsx`) for closing a project and for turning on Allow everything. Tested in the dev app: image + command ran with no prompt; account switch saved the chat under `~/.claude-work`. Mockup: `design/Composer-v2.dc.html`.
-- The user's `~/.claude-work` login (Ultra) had an expired OAuth session on 2026-12-14; they must sign in again there.
 
 ## Left to do
-- Question card v2: built 2026-12-16, not committed (`QuestionCard.tsx`, `questionText.ts` + test, `.ask*` styles; mockup `design/Question-v2.html`). Checked in the dev app with a live AskUserQuestion. The user should try it once in a real chat.
-- Test-install the 0.1.0 installer.
-- Auto-update, code signing (LightLine uses SignPath), login handling.
+- GitHub issues #1–#6 built 2026-12-16, not committed, issues not closed or answered on GitHub yet (mockup `design/Issues-v1.html`). Checked in the dev app: chips one line + ring, queue auto-sends, Latest button, markdown full width/outline, terminal cursor (Nerd Font + WebGL) and exit notice/Restart, pty id reuse after reload fixed. Not checked live: the >100k resume notice (count unit-tested), Ctrl+Enter send-now. The PowerShell crash cause the user saw is not confirmed; the reload id bug is one candidate.
+- Code signing (LightLine uses SignPath), login handling. Auto-update is done (commit 41705be).
+- The user should back up `~/.tauri/` (updater signing key + password).
 - Rename the local folder D:\Projects\claude-terminal to D:\Projects\arolume (only from outside this session; Claude Code's memory path follows the folder).
 - Old app data folders `com.local.claudeterminal` in %APPDATA% and %LOCALAPPDATA% are backups and can be deleted.
 

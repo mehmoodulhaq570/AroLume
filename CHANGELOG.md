@@ -3,13 +3,24 @@
 ## [Unreleased]
 
 ### Added
+- Message queue (#4). While Claude works, Enter adds your message to a queue above the message box. Queued messages go out one by one when Claude is free. You can edit or remove them. Ctrl+Enter, or "Send now", stops Claude and sends that message right away. Stop pauses the queue until you press "Send queue".
+- "Latest" button in long chats (#2). It shows when you scroll up, says "New messages" when Claude wrote more, and jumps to the end. The End key does the same when the message box is empty.
+- Markdown files: a "Full width" switch and an "Outline" button (#3). Both are remembered. The outline hides itself when the pane is narrow.
+- Opening an old chat shows its size at once (#6). If it is over 100k tokens, a note says the next message sends all of it, with "Compact first" and "Start a new chat". Opening a chat sends nothing to Claude.
+- Terminal: when a shell ends, a notice shows the exit code with "Restart" and "Close tab" (#1).
 - Updates inside the app. AroLume checks GitHub for a new release at start and every 6 hours. A bar offers "Update and restart" or "Later". If Claude is working, the bar says so, because updating closes the app. Versions 0.2.0 and older must install this release by hand once.
 
 ### Changed
+- The context meter is now a small ring that fills up, blue, then amber from 60% and red from 85%. Hover or click it for the exact count and a "Compact now" button.
+- The account chip shows the name and the plan as a small badge. In a narrow window the chips get shorter labels.
 - New look for Claude's question card. Options have radio or checkbox marks, and picked options are tinted. Each question has a number, and a tick once it's answered. The header shows how many are answered. "(Recommended)" is shown as a badge. Option previews are shown when the option is picked.
 - Number keys 1–9 pick an option in the focused question. Ctrl+Enter sends. The footer says which questions still need an answer.
 
 ### Fixed
+- The chips under the message box wrapped onto two lines when space ran out (#5). They now stay on one line.
+- Markdown tables were squeezed until words broke in the middle (#3).
+- Terminal: the cursor was drawn in the wrong place when the prompt used Nerd Font icons (oh-my-posh, Starship), so it looked missing (#1). The terminal now uses an installed Nerd Font for icons and draws with WebGL, so text and cursor stay in line.
+- Terminal: after the app's page reloaded, a new shell could be taken for ended right away and stop taking input (#1).
 - The "type your own answer" box in the question card was squashed to a thin line. It is now a full-height "Something else" row.
 - Long question tags no longer wrap onto two lines.
 
