@@ -4,6 +4,7 @@
 AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code extension. Light on RAM, unlike Electron apps.
 
 ## Start here next time
+- **Next step (2026-12-16):** the user is creating a free Microsoft Store developer account (storedeveloper.microsoft.com, individual) and reserving the name "AroLume". When they say it is done: build an MSIX for the Store with the Tauri updater turned off (the Store updates it), write `PRIVACY.md` from the README privacy section (Store needs a privacy URL), write the Store description (must say the Claude Code CLI has to be installed) and take screenshots. Submit with or after the 0.3.1 release. MSIX is signed by Microsoft for free, so no SmartScreen warning; an .exe submission would need a paid code-signing certificate.
 - State (2026-12-16): **0.3.0 released** (in-app updates, message queue, context ring, issues #2–#6 fixed). Repo public (github.com/mehmoodulhaq570/AroLume, MIT). Tests: 89 Vitest, 34 Rust, all pass.
 - Release assets for 0.3.0: installer, `.sig`, `latest.json`, `SHA256SUMS.txt`. Installed over 0.2.0 on this PC and started fine. 0.3.0 is the first version with the updater; the next release is the first one users get inside the app.
 - Uncommitted on purpose: the user's `.gitignore` line `brag-output/`.
@@ -19,6 +20,7 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 ## Left to do
 - GitHub issues: #2–#6 fixed, pushed and closed with notes on 2026-12-16 (commits a2f579f, 6cd1149). #1 (terminal) has a note and stays open until the user confirms the PowerShell crash is gone; the reload id bug was one cause.
 - More install options (decided 2026-12-16, for later): winget (manifest PR to microsoft/winget-pkgs, pointing at the release .exe; update per release, can be automated with a GitHub Action), Scoop (own bucket repo with a JSON manifest), ARM64 Windows build (target aarch64-pc-windows-msvc; latest.json then needs a windows-aarch64 entry). Not doing: MSI, portable zip, Chocolatey.
+- Global audience plan (suggested 2026-12-16, not decided): order winget + Microsoft Store, then macOS `.dmg` (universal, needs Apple Developer $99/yr for notarization, build on GitHub Actions macOS runner) + Homebrew cask, then Linux AppImage (+ .deb/.rpm), then Scoop and ARM64, then UI translations (i18n). Mac/Linux need work first: shell choices (PowerShell/cmd/Git Bash), Windows paths, Cascadia font list.
 - Code signing (LightLine uses SignPath), login handling. Auto-update is done (commit 41705be).
 - Signing key backed up 2026-12-16 to `D:\arolum-backup` (key, .pub, password), at the user's choice. Same PC: a second copy off this machine would be safer.
 - Rename the local folder D:\Projects\claude-terminal to D:\Projects\arolume (only from outside this session; Claude Code's memory path follows the folder).
