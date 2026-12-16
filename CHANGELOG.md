@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
 ### Added
 - Message queue (#4). While Claude works, Enter adds your message to a queue above the message box. Queued messages go out one by one when Claude is free. You can edit or remove them. Ctrl+Enter, or "Send now", stops Claude and sends that message right away. Stop pauses the queue until you press "Send queue".
 - "Latest" button in long chats (#2). It shows when you scroll up, says "New messages" when Claude wrote more, and jumps to the end. The End key does the same when the message box is empty.
