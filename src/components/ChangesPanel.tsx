@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 export type Change = { path: string; status: string; staged: boolean; added: number; removed: number };
 export type FileAction = "stage" | "unstage" | "discard";
@@ -18,11 +18,12 @@ export function tabRows(changes: Change[], touched: Set<string>, tab: "all" | "s
 
 /** Files that differ from git HEAD. `touched` holds files Claude edited in this chat. */
 export function ChangesPanel({
-  changes, branch, touched, onRefresh, onClose, onOpen, onAction,
+  changes, branch, touched, switcher, onRefresh, onClose, onOpen, onAction,
 }: {
   changes: Change[];
   branch: string;
   touched: Set<string>;
+  switcher?: ReactNode;
   onRefresh: () => void;
   onClose: () => void;
   onOpen: (path: string) => void;
@@ -87,7 +88,7 @@ export function ChangesPanel({
   return (
     <aside className="chg-panel" aria-label="Changes">
       <div className="chg-top">
-        <span className="chg-title">Changes</span>
+        {switcher ?? <span className="chg-title">Changes</span>}
         <span className="chg-branch">{branch}</span>
         <button className="chg-x" onClick={onRefresh} title="Refresh" aria-label="Refresh">⟳</button>
         <button className="chg-x" onClick={onClose} title="Close" aria-label="Close">✕</button>

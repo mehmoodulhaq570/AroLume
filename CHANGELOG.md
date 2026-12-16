@@ -8,6 +8,7 @@
 - Claude Code or Git installed while AroLume is open is found without restarting the app.
 - Ctrl+P has a Docs filter that lists only markdown files, newest first, with how long ago each changed. Tab switches between All and Docs. The last choice is remembered.
 - Ctrl+P has a cleaner layout: a search icon, an All/Docs switch, a label over the list, and the matched letters shown in blue.
+- A Docs panel next to Changes lists every markdown file in the project, grouped by folder or newest first, with a filter box. Docs Claude changed in this chat get a dot.
 
 ### Fixed
 - The file viewer's top bar no longer wraps button text onto two lines. When the pane is narrow, the buttons show only their icons, and the file name stays visible.

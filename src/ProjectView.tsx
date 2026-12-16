@@ -10,6 +10,7 @@ import { QueueList, type Queued } from "./components/QueueList";
 import { contextMax, Composer, fmtTokens, prettyModel } from "./components/Composer";
 import { TerminalPanel } from "./components/TerminalPanel";
 import { ChangesPanel, type Change, type FileAction } from "./components/ChangesPanel";
+import { DocsPanel } from "./components/DocsPanel";
 import { relPath } from "./components/DiffView";
 import { FileView, type AskContext } from "./components/FileView";
 import { QuickOpen } from "./components/QuickOpen";
@@ -78,7 +79,11 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   const root = useRef<HTMLDivElement>(null);
   const [termOpen, setTermOpen] = useState(false);
   const [termCount, setTermCount] = useState(0);
-  const [changesOpen, setChangesOpen] = useState(false);
+  const [panel, setPanel] = useState<"changes" | "docs" | null>(null);
+  const changesOpen = panel === "changes";
+  const docsOpen = panel === "docs";
+  const setChangesOpen = (on: boolean | ((o: boolean) => boolean)) =>
+    setPanel((p) => ((typeof on === "function" ? on(p === "changes") : on) ? "changes" : p === "changes" ? null : p));
   const [changes, setChanges] = useState<Change[]>([]);
   const [git, setGit] = useState<{ branch: string; changed: number } | null>(null);
   const [openFile, setOpenFile] = useState<string | null>(null);
@@ -234,6 +239,18 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   for (const i of state.items)
     if (i.kind === "tool" && i.status === "done" && ["Edit", "Write", "MultiEdit"].includes(i.name) && typeof i.input?.file_path === "string")
       touched.add(relPath(i.input.file_path, folder).replace(/\\/g, "/"));
+
+  // Changes | Docs switch at the top of the right panel.
+  const panelSwitch = (
+    <span className="panel-switch" role="tablist" aria-label="Side panel">
+      {git ? (
+        <button role="tab" aria-selected={changesOpen} className={changesOpen ? "on" : ""} onClick={() => setPanel("changes")}>
+          Changes{changes.length ? <span className="panel-n">{new Set(changes.map((c) => c.path)).size}</span> : null}
+        </button>
+      ) : null}
+      <button role="tab" aria-selected={docsOpen} className={docsOpen ? "on" : ""} onClick={() => setPanel("docs")}>Docs</button>
+    </span>
+  );
 
   const resume = useCallback(
     (id: string) => {
@@ -568,7 +585,10 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
           <TerminalPanel open={termOpen} cwd={folder} account={account} onClose={() => setTermOpen(false)} onCount={setTermCount} />
         </main>
         {changesOpen && folder && git ? (
-          <ChangesPanel changes={changes} branch={git.branch} touched={touched} onRefresh={refreshChanges} onClose={() => setChangesOpen(false)} onOpen={open_} onAction={fileAction} />
+          <ChangesPanel changes={changes} branch={git.branch} touched={touched} switcher={panelSwitch} onRefresh={refreshChanges} onClose={() => setPanel(null)} onOpen={open_} onAction={fileAction} />
+        ) : null}
+        {docsOpen && folder ? (
+          <DocsPanel cwd={folder} touched={touched} current={openFile} refreshKey={doneEdits} switcher={panelSwitch} onOpen={open_} onClose={() => setPanel(null)} />
         ) : null}
       </div>
 
