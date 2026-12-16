@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-16
+
+### Changed
+- The project rail shows each folder name under its tile, up to two lines.
+- The welcome screen of a new chat shows the AroLume logo.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

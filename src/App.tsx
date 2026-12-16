@@ -202,6 +202,7 @@ export default function App() {
                 {initials(p.folder)}
                 {s?.pending ? <span className="rail-badge">{s.pending}</span> : <span className={`rail-dot ${state}`} />}
               </button>
+              <span className="rail-name" aria-hidden="true" onClick={() => setActiveId(p.id)}>{folderName(p.folder)}</span>
               <button className="rail-x" onClick={() => setClosing(p.id)} aria-label={`Close ${folderName(p.folder)}`} title="Close project">×</button>
             </div>
           );

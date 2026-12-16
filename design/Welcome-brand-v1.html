@@ -1,0 +1,50 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Welcome brand v1</title>
+<style>
+.dark{--bg:#16171a;--side:#1b1c20;--raised:#22242a;--border:#2e3138;--text:#e6e7ea;--muted:#9a9ea8;--accent:#6aa5ff}
+.light{--bg:#f7f7f8;--side:#efeff1;--raised:#f3f4f6;--border:#dcdde2;--text:#1d1e22;--muted:#5f636c;--accent:#2560c8}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:#0b0c0e;color:#e6e7ea;font:13px "Segoe UI",system-ui,sans-serif}
+h1{font-size:18px;margin:0 0 4px}.sub{color:#9a9ea8;margin:0 0 20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.col h2{font-size:14px;margin:0 0 8px}
+.tag{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:2px}
+.tag.today{background:#3a3d46;color:#c9ccd3}.tag.rec{background:#6aa5ff;color:#08111f}
+.pane{background:var(--bg);color:var(--muted);border:1px solid #2a2c32;border-radius:10px;padding:40px 16px 34px;text-align:center;margin-bottom:20px}
+.pane h3{color:var(--text);font-size:22px;font-weight:600;letter-spacing:-.01em;margin:0 0 6px}
+.pane p{margin:0}
+.icon{width:52px;height:52px;margin:0 auto 14px;border-radius:14px;background:var(--raised);border:1px solid var(--border);display:flex;align-items:center;justify-content:center}
+.logo{width:56px;height:56px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center}
+.starters{display:flex;justify-content:center;gap:8px;margin-top:20px}
+.starter{width:150px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--side);text-align:left;display:flex;flex-direction:column;gap:2px}
+.starter b{color:var(--text);font-size:12.5px}.starter span{font-size:11px}
+</style></head><body>
+<h1>Welcome screen icon</h1>
+<p class="sub">Shown when a project has no messages yet. Top row is light theme, bottom row is dark theme.</p>
+<div class="grid">
+<div class="col"><h2>Today<span class="tag today">NOW</span></h2></div>
+<div class="col"><h2>Proposed: AroLume logo<span class="tag rec">RECOMMENDED</span></h2></div>
+</div>
+<div class="grid" id="rows"></div>
+<template id="today"><div class="icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></div></template>
+<template id="brand"><div class="logo"><svg width="56" height="56" viewBox="2 2 60 60" overflow="visible">
+<defs><linearGradient id="gID" gradientUnits="userSpaceOnUse" x1="4" y1="6" x2="60" y2="58"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#ff6a3d"/></linearGradient>
+<linearGradient id="mID" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4a6ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient>
+<filter id="fID" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter></defs>
+<rect x="6" y="10" width="52" height="44" rx="9" fill="none" stroke="url(#gID)" stroke-width="3" filter="url(#fID)" opacity=".9"/>
+<rect x="6" y="10" width="52" height="44" rx="9" fill="#111218" stroke="url(#gID)" stroke-width="3.2"/>
+<polyline points="17,29 24,34 17,39" fill="none" stroke="#f4f5f8" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="27" y1="40" x2="33" y2="40" stroke="#f4f5f8" stroke-width="4.6" stroke-linecap="round"/>
+<path d="M44 25.225 Q45.6 33.4 53.775 35 Q45.6 36.6 44 44.775 Q42.4 36.6 34.225 35 Q42.4 33.4 44 25.225Z" fill="url(#mID)"/></svg></div></template>
+<script>
+const body = `<h3>What should we work on in claude-terminal?</h3><p>Claude can read and change files in this folder. You approve each change.</p>
+<div class="starters"><div class="starter"><b>Explain this project</b><span>Walk through the files and how they fit.</span></div><div class="starter"><b>Find and fix a bug</b><span>Describe it, Claude tracks it down.</span></div><div class="starter"><b>Write tests</b><span>Claude picks what to cover.</span></div></div>`;
+let n = 0;
+for (const theme of ["light", "dark"]) for (const kind of ["today", "brand"]) {
+  const d = document.createElement("div");
+  d.className = "pane " + theme;
+  d.innerHTML = document.getElementById(kind).innerHTML.replace(/ID/g, n++) + body;
+  document.getElementById("rows").appendChild(d);
+}
+</script>
+</body></html>

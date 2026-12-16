@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Item, PermissionDecision, PermissionRequest, Status } from "../claude/useClaude";
+import { AppIcon } from "./AppIcon";
 import { Markdown } from "./Markdown";
 import { LOOKUP_TOOLS, ToolGroup, ToolRow, type Tool } from "./ToolRow";
 import { PermissionCard } from "./PermissionCard";
@@ -177,8 +178,8 @@ export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStar
       <div className="chat-inner">
         {items.length === 0 && status !== "starting" ? (
           <div className="empty">
-            <div className="empty-icon">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5" /><line x1="12" y1="19" x2="20" y2="19" /></svg>
+            <div className="empty-logo">
+              <AppIcon size={56} />
             </div>
             <h2>What should we work on in {folderName}?</h2>
             <p>Claude can read and change files in this folder. You approve each change.</p>
