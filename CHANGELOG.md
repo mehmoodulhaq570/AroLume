@@ -11,6 +11,7 @@
 - A Docs panel next to Changes lists every markdown file in the project, grouped by folder or newest first, with a filter box. Docs Claude changed in this chat get a dot.
 
 ### Fixed
+- While Claude is working and you have typed a message, the blue button now adds it to the queue instead of stopping Claude. "Send now" is a smaller chip with an icon; Ctrl+Enter is in its tooltip. Esc, or the button with an empty box, stops Claude.
 - The file viewer's top bar no longer wraps button text onto two lines. When the pane is narrow, the buttons show only their icons, and the file name stays visible.
 
 ## [0.3.1] - 2026-12-16
@@ -36,6 +37,7 @@
 - Number keys 1–9 pick an option in the focused question. Ctrl+Enter sends. The footer says which questions still need an answer.
 
 ### Fixed
+- While Claude is working and you have typed a message, the blue button now adds it to the queue instead of stopping Claude. "Send now" is a smaller chip with an icon; Ctrl+Enter is in its tooltip. Esc, or the button with an empty box, stops Claude.
 - The chips under the message box wrapped onto two lines when space ran out (#5). They now stay on one line.
 - Markdown tables were squeezed until words broke in the middle (#3).
 - Terminal: the cursor was drawn in the wrong place when the prompt used Nerd Font icons (oh-my-posh, Starship), so it looked missing (#1). The terminal now uses an installed Nerd Font for icons and draws with WebGL, so text and cursor stay in line.
@@ -95,6 +97,7 @@ First release.
 - More automated tests: live Claude events (streamed text, tools, helper agents, Stop), find in file, and Rust tests (`cargo test`) for session titles, git status and image loading.
 
 ### Fixed
+- While Claude is working and you have typed a message, the blue button now adds it to the queue instead of stopping Claude. "Send now" is a smaller chip with an icon; Ctrl+Enter is in its tooltip. Esc, or the button with an empty box, stops Claude.
 - A chat reopened after its project slept, or from the session list, now shows its helper-agent steps and messages, slash commands with their output, and thinking. Thinking text is saved by the app as it streams, because Claude Code often stores it without the text.
 - "Keep planning" with a note now makes Claude revise the plan with that note. Before, Claude often ignored it.
 - Pressing Stop or Esc shows "Stopped." instead of "Turn ended: error_during_execution".

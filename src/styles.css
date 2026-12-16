@@ -401,7 +401,9 @@ button { font: inherit; color: inherit; }
 .queue-btn { width: 24px; height: 24px; flex: none; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer; }
 .queue-btn:hover { background: var(--hover); color: var(--text); }
 .send-now { flex: none; }
-.send-now kbd { font: 10.5px var(--mono); color: var(--faint); }
+.send-now { gap: 5px; padding: 0 11px; color: var(--muted); }
+.send-now:hover { color: var(--text); }
+.send-now svg { color: currentColor !important; }
 .meter { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 /* Composer row stays on one line: only the account chip may shrink. */
 .composer-bar .chip { white-space: nowrap; }
