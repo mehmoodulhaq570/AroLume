@@ -18,6 +18,7 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 
 ## Left to do
 - GitHub issues: #2–#6 fixed, pushed and closed with notes on 2026-12-16 (commits a2f579f, 6cd1149). #1 (terminal) has a note and stays open until the user confirms the PowerShell crash is gone; the reload id bug was one cause.
+- More install options (decided 2026-12-16, for later): winget (manifest PR to microsoft/winget-pkgs, pointing at the release .exe; update per release, can be automated with a GitHub Action), Scoop (own bucket repo with a JSON manifest), ARM64 Windows build (target aarch64-pc-windows-msvc; latest.json then needs a windows-aarch64 entry). Not doing: MSI, portable zip, Chocolatey.
 - Code signing (LightLine uses SignPath), login handling. Auto-update is done (commit 41705be).
 - Signing key backed up 2026-12-16 to `D:\arolum-backup` (key, .pub, password), at the user's choice. Same PC: a second copy off this machine would be safer.
 - Rename the local folder D:\Projects\claude-terminal to D:\Projects\arolume (only from outside this session; Claude Code's memory path follows the folder).
