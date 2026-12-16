@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+- First-run setup steps on the welcome screen: what you need, how to install Claude Code (copy the command or "Run it for me"), Git, and sign-in. Once everything is ready it shows how to use the app.
+- A "?" button on the project rail opens the setup steps again.
+- Claude Code or Git installed while AroLume is open is found without restarting the app.
+
+### Fixed
+- The file viewer's top bar no longer wraps button text onto two lines. When the pane is narrow, the buttons show only their icons, and the file name stays visible.
+
 ## [0.3.1] - 2026-12-16
 
 ### Changed

@@ -1,0 +1,145 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Docs panel v1</title>
+<style>
+:root{--bg:#f7f7f8;--side:#efeff1;--panel:#fff;--raised:#f3f4f6;--hover:#e7e8eb;--border:#dcdde2;--border-strong:#c6c8ce;--text:#1d1e22;--text-2:#3a3d44;--muted:#5f636c;--faint:#646871;--accent:#2560c8;--on-accent:#fff;--ok:#1f8a57;--warn:#b26a00;--mono:"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:#0b0c0e;color:#e6e7ea;font:13px "Segoe UI",system-ui,sans-serif}
+h1{font-size:18px;margin:0 0 4px}.sub{color:#9a9ea8;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:start}
+.colh{font-size:14px;font-weight:700;margin:0 0 4px}
+.cold{color:#9a9ea8;font-size:12px;margin:0 0 10px;min-height:48px;line-height:1.45}
+.tag{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:2px}
+.tag.today{background:#3a3d46;color:#c9ccd3}.tag.rec{background:#6aa5ff;color:#08111f}
+.app{background:var(--bg);color:var(--text);border-radius:10px;overflow:hidden;display:flex;height:640px}
+.chat{flex:1;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.bubble{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--text-2)}
+.bubble.dim{opacity:.5}
+.panel{width:250px;flex:none;background:var(--side);border-left:1px solid var(--border);display:flex;flex-direction:column;font-size:12.5px}
+.top{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--border)}
+.title{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.br{flex:1;color:var(--faint);font:11px var(--mono);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.x{color:var(--muted)}
+.tabs{display:flex;gap:2px;padding:6px 8px 0;border-bottom:1px solid var(--border)}
+.tab{padding:5px 10px;font-size:12px;color:var(--muted);border-bottom:2px solid transparent}
+.tab.on{color:var(--text);font-weight:600;border-color:var(--accent)}
+.tab b{font-weight:600;background:var(--hover);border-radius:8px;padding:0 5px;font-size:10.5px;margin-left:3px}
+.search{margin:8px 10px 4px;height:28px;border:1px solid var(--border-strong);border-radius:6px;background:var(--panel);display:flex;align-items:center;padding:0 8px;color:var(--faint);font-size:12px}
+.grp{padding:10px 12px 3px;color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;display:flex}
+.grp span{margin-left:auto;text-transform:none;letter-spacing:0}
+.row{display:flex;align-items:center;gap:7px;padding:4px 12px;min-height:26px}
+.row:hover,.row.sel{background:var(--hover)}
+.row.sel{box-shadow:inset 2px 0 var(--accent)}
+.ic{width:14px;height:16px;border:1.4px solid var(--muted);border-radius:2px;flex:none;font:700 6px var(--mono);color:var(--muted);display:flex;align-items:flex-end;justify-content:center;padding-bottom:1px}
+.nm{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dir{color:var(--faint);font:10.5px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.ago{margin-left:auto;color:var(--faint);font-size:10.5px;white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
+.st{font:700 10.5px var(--mono);width:12px;color:var(--warn)}
+.st.a{color:var(--ok)}
+.num{margin-left:auto;font:10.5px var(--mono);color:var(--ok)}
+.empty{padding:14px 12px;color:var(--faint);font-size:12px;line-height:1.5;border-top:1px dashed var(--border);margin-top:8px}
+.foot{margin-top:auto;border-top:1px solid var(--border);padding:7px 12px;color:var(--faint);font-size:11px}
+kbd{font:10px var(--mono);padding:0 4px;border:1px solid var(--border-strong);border-radius:3px;background:var(--raised);color:var(--text-2)}
+/* reader */
+.reader{flex:1;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;min-width:0}
+.rbar{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--border);font-size:12px}
+.rbar .nm{font-weight:600}
+.seg{margin-left:auto;display:flex;border:1px solid var(--border-strong);border-radius:6px;overflow:hidden;font-size:11px}
+.seg span{padding:2px 8px}.seg .on{background:var(--hover);font-weight:600}
+.doc{padding:14px 16px;font-size:12px;line-height:1.55;color:var(--text-2)}
+.doc h3{margin:0 0 6px;font-size:15px;color:var(--text)}
+.doc h4{margin:12px 0 4px;font-size:12.5px;color:var(--text)}
+.doc ul{margin:0;padding-left:18px}
+/* quick open */
+.qo{position:absolute;left:50%;top:40px;transform:translateX(-50%);width:86%;background:var(--panel);border:1px solid var(--border-strong);border-radius:10px;box-shadow:0 10px 30px #0003;overflow:hidden}
+.qin{display:flex;align-items:center;gap:6px;padding:9px 10px;border-bottom:1px solid var(--border);font-size:13px}
+.chip{font-size:11px;font-weight:600;padding:1px 7px;border-radius:10px;border:1px solid var(--border-strong);color:var(--muted)}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.notes{margin-top:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:18px;color:#c9ccd3;font-size:12px;line-height:1.5}
+.notes ul{margin:0;padding-left:16px}
+</style></head><body>
+<h1>Reading .md files any time</h1>
+<p class="sub">Today you can only open a markdown file from the Changes panel after Claude edits it. Below: today, my recommendation, and a smaller option.</p>
+
+<div class="grid">
+
+<!-- TODAY -->
+<div>
+<p class="colh">Today<span class="tag today">TODAY</span></p>
+<p class="cold">The right panel lists only files git sees as changed. A doc nobody touched is not there. Ctrl+P can find it, but you have to know the name.</p>
+<div class="app">
+  <div class="chat"><div class="bubble">Update the plan in notes/plan.md</div><div class="bubble dim">Edited notes/plan.md</div></div>
+  <div class="panel">
+    <div class="top"><span class="title">Changes</span><span class="br">main</span><span class="x">✕</span></div>
+    <div class="tabs"><span class="tab on">All<b>2</b></span><span class="tab">This chat<b>1</b></span></div>
+    <div class="grp">Unstaged</div>
+    <div class="row"><span class="st">M</span><span class="nm">plan.md</span><span class="dir">notes</span><span class="num">+12</span></div>
+    <div class="row"><span class="st">M</span><span class="nm">App.tsx</span><span class="dir">src</span><span class="num">+3</span></div>
+    <div class="empty">README.md, CHANGELOG.md, docs/setup.md … are in the folder but not listed, so there is no click to read them.</div>
+  </div>
+</div>
+</div>
+
+<!-- A: DOCS TAB -->
+<div>
+<p class="colh">A. Docs tab in the right panel<span class="tag rec">RECOMMENDED</span></p>
+<p class="cold">The panel gets a second view: <b>Changes | Docs</b>. Docs lists every .md file in the project, top-level files first, then by folder. A blue dot marks files changed in this chat. Click opens it in the reader you already have.</p>
+<div class="app">
+  <div class="panel" style="border-left:0;border-right:1px solid var(--border)">
+    <div class="tabs" style="padding-top:8px"><span class="tab">Changes<b>2</b></span><span class="tab on">Docs<b>9</b></span><span class="x" style="margin-left:auto;padding:5px 4px">✕</span></div>
+    <div class="search">⌕&nbsp; Filter docs</div>
+    <div class="grp">Project root</div>
+    <div class="row"><span class="ic">MD</span><span class="nm">README.md</span><span class="ago">3d</span></div>
+    <div class="row"><span class="ic">MD</span><span class="nm">CHANGELOG.md</span><span class="ago">1h</span></div>
+    <div class="row"><span class="ic">MD</span><span class="nm">CLAUDE.md</span><span class="ago">2w</span></div>
+    <div class="grp">.claude</div>
+    <div class="row"><span class="ic">MD</span><span class="nm">session.md</span><span class="ago">20m</span></div>
+    <div class="grp">notes</div>
+    <div class="row sel"><span class="ic">MD</span><span class="nm">plan.md</span><span class="dot" title="Changed in this chat"></span><span class="ago">now</span></div>
+    <div class="row"><span class="ic">MD</span><span class="nm">ideas.md</span><span class="ago">5d</span></div>
+    <div class="grp">docs</div>
+    <div class="row"><span class="ic">MD</span><span class="nm">setup.md</span><span class="ago">1w</span></div>
+    <div class="row"><span class="ic">MD</span><span class="nm">faq.md</span><span class="ago">1w</span></div>
+    <div class="row"><span class="ic">MD</span><span class="nm">privacy.md</span><span class="ago">3w</span></div>
+    <div class="foot">Refreshes when a file changes</div>
+  </div>
+  <div class="reader">
+    <div class="rbar"><span class="nm">plan.md</span><span class="dir">notes</span><span class="seg"><span class="on">Rendered</span><span>Source</span><span>Diff</span></span></div>
+    <div class="doc">
+      <h3>Plan</h3>
+      <p style="margin:0">Short list of what comes next.</p>
+      <h4>This week</h4>
+      <ul><li>Finish the settings screen</li><li>Write the setup guide</li><li>Test on a clean machine</li></ul>
+      <h4>Later</h4>
+      <ul><li>Store listing</li><li>Translations</li></ul>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- B: QUICK OPEN FILTER -->
+<div>
+<p class="colh">B. "Docs" filter in Ctrl+P<span class="tag today">SMALLER</span></p>
+<p class="cold">No new panel. Ctrl+P gets a <b>Docs</b> chip that shows only .md files, newest first, even with an empty search. Quick, but you still have to open it each time.</p>
+<div class="app" style="position:relative">
+  <div class="chat"><div class="bubble dim">…</div></div>
+  <div class="qo">
+    <div class="qin">⌕ <span style="color:var(--faint)">Search files</span><span style="margin-left:auto;display:flex;gap:4px"><span class="chip">All</span><span class="chip on">Docs</span></span></div>
+    <div class="row sel"><span class="ic">MD</span><span class="nm">plan.md</span><span class="dir">notes</span><span class="ago">now</span></div>
+    <div class="row"><span class="ic">MD</span><span class="nm">session.md</span><span class="dir">.claude</span><span class="ago">20m</span></div>
+    <div class="row"><span class="ic">MD</span><span class="nm">CHANGELOG.md</span><span class="dir"></span><span class="ago">1h</span></div>
+    <div class="row"><span class="ic">MD</span><span class="nm">README.md</span><span class="dir"></span><span class="ago">3d</span></div>
+    <div class="row"><span class="ic">MD</span><span class="nm">ideas.md</span><span class="dir">notes</span><span class="ago">5d</span></div>
+    <div class="row"><span class="ic">MD</span><span class="nm">setup.md</span><span class="dir">docs</span><span class="ago">1w</span></div>
+    <div class="foot"><kbd>↑↓</kbd> move · <kbd>Enter</kbd> open · <kbd>Tab</kbd> switch filter</div>
+  </div>
+</div>
+</div>
+</div>
+
+<div class="notes">
+  <div><b>Problem</b><ul><li>Docs are only reachable after an edit.</li><li>No list of what docs exist.</li></ul></div>
+  <div><b>Why A</b><ul><li>Always visible, one click to read.</li><li>Reuses the reader (Rendered / Source / Diff, outline, find).</li><li>Skips node_modules, target, dist like Ctrl+P does.</li><li>Small backend change: list .md files with their modified time.</li></ul></div>
+  <div><b>Questions</b><ul><li>Only .md, or also .txt and other text docs?</li><li>Sort by folder (shown) or by last modified?</li></ul></div>
+</div>
+</body></html>

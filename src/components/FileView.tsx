@@ -293,8 +293,8 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
   return (
     <div className="fv" ref={root}>
       <div className="fv-bar">
-        <button className="fv-btn" onClick={onClose} title="Back to chat (Esc)">← Chat <kbd>Esc</kbd></button>
-        <span className="fv-name" title={path}><span className="fv-dir">{dir}</span>{baseName(path)}</span>
+        <button className="fv-btn" onClick={onClose} title="Back to chat (Esc)" aria-label="Back to chat">← <span className="fv-lbl">Chat</span> <kbd className="fv-lbl">Esc</kbd></button>
+        <span className="fv-name" title={path}><span className="fv-dir">{dir}</span><span className="fv-base">{baseName(path)}</span></span>
         {mode === "diff" && rows.length ? <span className="fv-counts"><span className="chg-add">+{counts.a}</span> <span className="chg-del">−{counts.d}</span></span> : null}
         <span className="fv-grow" />
         {mode === "rendered" && md ? (
@@ -302,18 +302,20 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
             <button
               className={`fv-btn${fullWidth ? " on" : ""}`}
               aria-pressed={fullWidth}
+              aria-label="Full width"
               title={fullWidth ? "Use a narrower reading width" : "Use the full width of the pane"}
               onClick={() => {
                 localStorage.setItem(FULL_KEY, fullWidth ? "0" : "1");
                 setFullWidth(!fullWidth);
               }}
             >
-              ⇔ Full width
+              ⇔ <span className="fv-lbl">Full width</span>
             </button>
             {heads.length > 1 ? (
               <button
                 className={`fv-btn${outline && !paneNarrow ? " on" : ""}`}
                 aria-pressed={outline && !paneNarrow}
+                aria-label="Outline"
                 disabled={paneNarrow}
                 title={paneNarrow ? "The pane is too narrow for the outline" : outline ? "Hide the outline" : "Show the outline"}
                 onClick={() => {
@@ -321,7 +323,7 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
                   setOutline(!outline);
                 }}
               >
-                ☰ Outline
+                ☰ <span className="fv-lbl">Outline</span>
               </button>
             ) : null}
           </>
@@ -331,8 +333,8 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
             <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? "on" : ""} onClick={() => setMode(m)}>{label}</button>
           ))}
         </span>
-        <button className="fv-btn" onClick={openInEditor} title="Open in VS Code, or the default app for this file type">Open in editor</button>
-        <button className="fv-btn" onClick={() => navigator.clipboard?.writeText(path)} title="Copy the path">Copy path</button>
+        <button className="fv-btn" onClick={openInEditor} title="Open in VS Code, or the default app for this file type" aria-label="Open in editor">↗ <span className="fv-lbl">Open in editor</span></button>
+        <button className="fv-btn" onClick={() => navigator.clipboard?.writeText(path)} title="Copy the path" aria-label="Copy path">⧉ <span className="fv-lbl">Copy path</span></button>
       </div>
       {note ? <div className="fv-stale" role="alert">{note}</div> : null}
       {waiting ? (

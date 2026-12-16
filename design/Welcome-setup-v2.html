@@ -1,0 +1,138 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>First-run setup v2</title>
+<style>
+.light{--bg:#f7f7f8;--panel:#fff;--raised:#f3f4f6;--hover:#eceef1;--border:#e1e2e6;--border-strong:#c6c8ce;--text:#1d1e22;--text-2:#3a3d44;--muted:#5f636c;--faint:#80848d;--accent:#2560c8;--accent-bg:rgba(37,96,200,.07);--ok:#1f8a57;--ok-bg:rgba(31,138,87,.1);--term:#16171a}
+.dark{--bg:#16171a;--panel:#1f2126;--raised:#22242a;--hover:#2a2d35;--border:#2e3138;--border-strong:#3a3d46;--text:#e6e7ea;--text-2:#c9ccd3;--muted:#9a9ea8;--faint:#7d818b;--accent:#6aa5ff;--accent-bg:rgba(106,165,255,.08);--ok:#4cc38a;--ok-bg:rgba(76,195,138,.12);--term:#0f1013}
+*{box-sizing:border-box}
+:root{--mono:"Cascadia Mono",Consolas,monospace}
+body{margin:0;padding:24px;background:#0b0c0e;color:#e6e7ea;font:13px "Segoe UI",system-ui,sans-serif}
+h1{font-size:18px;margin:0 0 4px}.sub{color:#9a9ea8;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.colh{font-size:14px;font-weight:700;margin:0 0 8px}
+.app{background:var(--bg);color:var(--text);border-radius:10px;padding:34px 0 26px;display:flex;justify-content:center;min-height:700px}
+.w{width:520px;display:flex;flex-direction:column}
+/* header */
+.hd{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+.logo{width:44px;height:44px;border-radius:11px;background:#111218;box-shadow:0 0 0 2px #8b5cf6,0 0 10px #8b5cf699;display:flex;align-items:center;justify-content:center;color:#fff;font:800 13px var(--mono);flex:none}
+.logo i{color:#a98bff;font-style:normal;margin-left:1px}
+.hd h2{margin:0;font-size:19px;font-weight:600;letter-spacing:-.01em}
+.hd p{margin:2px 0 0;color:var(--muted);font-size:12.5px}
+.prog{margin-left:auto;text-align:right;font-size:11.5px;color:var(--muted);flex:none}
+.bar{width:96px;height:4px;border-radius:2px;background:var(--border);margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+/* stepper */
+.steps{position:relative}
+.st{display:grid;grid-template-columns:28px 1fr;gap:0 12px;position:relative;padding-bottom:16px}
+.st:not(:last-child)::before{content:"";position:absolute;left:13px;top:28px;bottom:0;width:2px;background:var(--border)}
+.st.done:not(:last-child)::before{background:var(--ok)}
+.dot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;border:2px solid var(--border-strong);color:var(--faint);background:var(--bg);position:relative;z-index:1}
+.cur .dot{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 4px var(--accent-bg)}
+.done .dot{border-color:var(--ok);background:var(--ok);color:#fff}
+.t{display:flex;align-items:center;gap:8px;min-height:28px}
+.t b{font-size:13.5px;font-weight:600}
+.lock .t b{color:var(--muted)}
+.pill{font-size:11px;font-weight:600;padding:1px 8px;border-radius:10px}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.pill.cur{background:var(--accent-bg);color:var(--accent)}
+.t small{margin-left:auto;font:11px var(--mono);color:var(--faint)}
+.d{color:var(--muted);font-size:12.5px;line-height:1.5;margin:2px 0 0}
+.card{margin-top:10px;border:1px solid var(--border);border-radius:10px;background:var(--panel);overflow:hidden}
+.tabs{display:flex;gap:2px;padding:6px 6px 0;border-bottom:1px solid var(--border);background:var(--raised)}
+.tabs span{font-size:11.5px;padding:5px 10px;border-radius:6px 6px 0 0;color:var(--muted)}
+.tabs span.on{background:var(--panel);color:var(--text);font-weight:600;box-shadow:inset 0 2px 0 var(--accent);margin-bottom:-1px;border:1px solid var(--border);border-bottom-color:var(--panel)}
+.cmd{display:flex;align-items:center;gap:10px;margin:10px;padding:9px 10px 9px 12px;background:var(--term);color:#e6e7ea;border-radius:7px;font:12px var(--mono)}
+.cmd span{flex:1;white-space:nowrap;overflow:hidden}
+.cmd .p{color:#6aa5ff}
+.copy{display:flex;align-items:center;gap:5px;font:600 11px "Segoe UI";color:#c9ccd3;border:1px solid #3a3d46;border-radius:5px;padding:3px 8px}
+.acts{display:flex;align-items:center;gap:8px;padding:0 10px 10px}
+.acts .lnk{margin-left:auto;font-size:12px;color:var(--accent)}
+.bp{height:32px;padding:0 14px;border-radius:7px;background:var(--accent);color:#fff;font-weight:600;font-size:12.5px;display:inline-flex;align-items:center;gap:6px}
+.dark .bp{color:#08111f}
+.bs{height:32px;padding:0 14px;border:1px solid var(--border-strong);border-radius:7px;color:var(--text);font-size:12.5px;display:inline-flex;align-items:center;gap:6px}
+.bg{height:32px;padding:0 10px;border-radius:7px;color:var(--muted);font-size:12.5px;display:inline-flex;align-items:center}
+/* req */
+.req{display:flex;gap:10px;align-items:flex-start;margin-top:4px;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--panel);font-size:12px;color:var(--text-2);line-height:1.5}
+.req svg{flex:none;margin-top:1px}
+.req b{color:var(--text)}
+/* footer */
+.ft{display:flex;align-items:center;gap:8px;margin-top:22px;padding-top:16px;border-top:1px solid var(--border)}
+.ft .grow{flex:1}
+.ft .by{font-size:11px;color:var(--faint)}
+.auto{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--faint)}
+.spin{width:10px;height:10px;border:1.5px solid var(--border-strong);border-top-color:var(--accent);border-radius:50%}
+/* ready */
+.status{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:22px}
+.status span{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;padding:4px 10px;border-radius:14px;background:var(--panel);border:1px solid var(--border);color:var(--text-2)}
+.status span i{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.status span small{color:var(--faint);font:11px var(--mono)}
+.sec{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:0 0 8px}
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
+.how>div{border:1px solid var(--border);border-radius:10px;background:var(--panel);padding:12px}
+.ico{width:28px;height:28px;border-radius:7px;background:var(--accent-bg);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:9px}
+.how b{display:block;font-size:12.5px;margin-bottom:3px}
+.how p{margin:0;font-size:11.5px;color:var(--muted);line-height:1.45}
+kbd{font:10.5px var(--mono);padding:0 4px;border:1px solid var(--border-strong);border-radius:4px;background:var(--raised);color:var(--text-2)}
+.open{display:flex;align-items:center;gap:12px;padding:14px;border:1px dashed var(--border-strong);border-radius:10px;margin-bottom:18px}
+.open div{flex:1}.open b{display:block;font-size:13px}.open p{margin:2px 0 0;font-size:12px;color:var(--muted)}
+.rec button{all:unset;display:flex;gap:10px;align-items:baseline;padding:6px 8px;border-radius:6px;width:calc(100% - 16px);font-size:12.5px}
+.rec code{font:11.5px var(--mono);color:var(--muted)}
+.keys{font-size:11.5px;color:var(--muted)}
+</style></head><body>
+<h1>First run v2: more professional layout</h1>
+<p class="sub">Left: setup (Claude Code missing, Git found). Right: everything ready. Top row light, bottom row dark.</p>
+
+<template id="setup">
+<div class="w">
+ <div class="hd"><div class="logo">&gt;_<i>✦</i></div>
+  <div><h2>Set up AroLume</h2><p>A desktop window for Claude Code on this PC.</p></div>
+  <div class="prog">1 of 3 done<div class="bar"><i style="width:33%"></i></div></div></div>
+ <div class="steps">
+  <div class="st cur"><div class="dot">1</div><div>
+   <div class="t"><b>Install Claude Code</b><span class="pill cur">Next</span></div>
+   <p class="d">The program AroLume talks to. Runs on this PC, about 2 minutes.</p>
+   <div class="card">
+    <div class="tabs"><span class="on">PowerShell</span><span>npm</span></div>
+    <div class="cmd"><span><span class="p">PS&gt;</span> irm https://claude.ai/install.ps1 | iex</span><b class="copy">⧉ Copy</b></div>
+    <div class="acts"><span class="bp">▶ Run in PowerShell</span><span class="lnk">Install guide ↗</span></div>
+   </div></div></div>
+  <div class="st done"><div class="dot">✓</div><div>
+   <div class="t"><b>Install Git for Windows</b><span class="pill ok">Found</span><small>2.47.1</small></div>
+   <p class="d">Claude Code needs it on Windows. AroLume uses it to show changes.</p></div></div>
+  <div class="st lock"><div class="dot">3</div><div>
+   <div class="t"><b>Sign in to Claude</b></div>
+   <p class="d">Available after step 1. Your login stays with Claude Code.</p></div></div>
+ </div>
+ <div class="req"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/></svg>
+  <div><b>You need a Claude account:</b> Pro or Max plan, or an Anthropic Console (API) account. AroLume is free and does not see your login or code.</div></div>
+ <div class="ft"><span class="auto"><span class="spin"></span>Checks again when you return to this window</span><span class="grow"></span><span class="bg">Skip for now</span><span class="bs">↻ Check again</span></div>
+</div>
+</template>
+
+<template id="ready">
+<div class="w">
+ <div class="hd"><div class="logo">&gt;_<i>✦</i></div>
+  <div><h2>Welcome to AroLume</h2><p>Everything is set up. Open a folder to start.</p></div></div>
+ <div class="status"><span><i></i>Claude Code <small>2.1.0</small></span><span><i></i>Git <small>2.47.1</small></span><span><i></i>Signed in · Pro plan</span></div>
+ <div class="open"><div><b>Open a project folder</b><p>Claude works inside that folder only.</p></div><span class="bp">Open folder…</span></div>
+ <div class="sec">How it works</div>
+ <div class="how">
+  <div><div class="ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h16v11H9l-5 4z"/></svg></div><b>Ask</b><p>Describe the task in plain words: "fix the login bug".</p></div>
+  <div><div class="ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l8 4v5c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg></div><b>Approve</b><p>Claude asks before each file change. Change this in the chip under the box.</p></div>
+  <div><div class="ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h8M4 6h.01M4 12h.01M4 18h.01"/></svg></div><b>Review</b><p>See every edit as a diff. <kbd>Ctrl+`</kbd> opens a terminal.</p></div>
+ </div>
+ <div class="sec">Recent</div>
+ <div class="rec"><button><b>claude-terminal</b><code>D:\Projects\claude-terminal</code></button><button><b>Organizor</b><code>D:\Projects\Organizor</code></button></div>
+ <div class="ft"><span class="keys"><kbd>Ctrl+P</kbd> find a file · <kbd>Ctrl+1</kbd>–<kbd>9</kbd> switch project</span><span class="grow"></span><span class="by">Not made by Anthropic · Setup help</span></div>
+</div>
+</template>
+
+<div class="grid">
+<div class="colh">Setup (something missing)</div><div class="colh">Ready (how to use)</div>
+</div>
+<div class="grid" id="g"></div>
+<script>
+for (const th of ["light","dark"]) for (const k of ["setup","ready"]) {
+  const d=document.createElement("div"); d.className="app "+th; d.innerHTML=document.getElementById(k).innerHTML; document.getElementById("g").appendChild(d);
+}
+</script>
+</body></html>

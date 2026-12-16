@@ -23,6 +23,7 @@ pub fn run() {
             accounts::list_accounts,
             envcheck::env_check,
             envcheck::claude_login,
+            envcheck::install_claude,
             claude::send_message,
             claude::interrupt,
             claude::stop_session,

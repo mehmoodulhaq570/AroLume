@@ -1,0 +1,133 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>First-run setup v1</title>
+<style>
+:root{--bg:#f7f7f8;--side:#efeff1;--panel:#fff;--raised:#f3f4f6;--hover:#e7e8eb;--border:#dcdde2;--border-strong:#c6c8ce;--text:#1d1e22;--text-2:#3a3d44;--muted:#5f636c;--faint:#646871;--accent:#2560c8;--on-accent:#fff;--ok:#1f8a57;--warn:#b26a00;--mono:"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:#0b0c0e;color:#e6e7ea;font:13px "Segoe UI",system-ui,sans-serif}
+h1{font-size:18px;margin:0 0 4px}.sub{color:#9a9ea8;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:start}
+.colh{font-size:14px;font-weight:700;margin:0 0 4px}
+.cold{color:#9a9ea8;font-size:12px;margin:0 0 10px;min-height:32px}
+.tag{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:2px}
+.tag.today{background:#3a3d46;color:#c9ccd3}.tag.rec{background:#6aa5ff;color:#08111f}
+.app{background:var(--bg);color:var(--text);border-radius:10px;padding:28px 22px;min-height:760px}
+.welcome{display:flex;flex-direction:column;align-items:center;text-align:center}
+.welcome h2{margin:14px 0 6px;font-size:21px;font-weight:600}
+.lead{margin:0 0 18px;color:var(--muted);font-size:12.5px}
+.logo{width:54px;height:54px;border-radius:13px;background:#111218;box-shadow:0 0 0 2.5px #8b5cf6,0 0 12px #8b5cf6aa;display:flex;align-items:center;justify-content:center;color:#fff;font:800 16px var(--mono)}
+.logo i{color:#a98bff;font-style:normal;margin-left:2px}
+.checks{width:100%;border:1px solid var(--border);border-radius:10px;background:var(--panel);text-align:left;overflow:hidden}
+.checks>div{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 12px;font-size:12.5px}
+.checks>div+div{border-top:1px solid var(--border)}
+.checks small{margin-left:auto;font:11px var(--mono);color:var(--faint)}
+.ok{color:var(--ok);font-weight:700;width:12px}.w{color:var(--warn);font-weight:700;width:12px;text-align:center}
+.btns{display:flex;gap:8px;margin-top:14px;justify-content:center}
+.bp{height:34px;padding:0 14px;border:0;border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:600;font-size:12.5px;display:inline-flex;align-items:center}
+.bs{height:34px;padding:0 14px;border:1px solid var(--border-strong);border-radius:8px;color:var(--text);font-size:12.5px;display:inline-flex;align-items:center;background:transparent}
+.bs.sm,.bp.sm{height:28px;padding:0 10px;font-size:12px}
+.keys{margin:18px 0 0;font-size:11.5px;color:var(--muted)}
+kbd{font:10.5px var(--mono);padding:1px 5px;border:1px solid var(--border-strong);border-radius:4px;background:var(--raised);color:var(--text-2)}
+.by{margin-top:10px;font-size:11px;color:var(--faint)}
+/* steps */
+.need{width:100%;text-align:left;font-size:12px;color:var(--text-2);background:var(--raised);border:1px solid var(--border);border-radius:8px;padding:9px 12px;margin-bottom:12px;line-height:1.45}
+.need b{color:var(--text)}
+.steps{width:100%;display:flex;flex-direction:column;gap:8px;text-align:left}
+.step{border:1px solid var(--border);border-radius:10px;background:var(--panel);padding:11px 12px}
+.step.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.step.done{background:transparent}
+.step.lock{opacity:.55}
+.sh{display:flex;align-items:center;gap:10px;font-weight:600;font-size:13px}
+.num{width:20px;height:20px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;border:1.5px solid var(--border-strong);color:var(--muted)}
+.cur .num{border-color:var(--accent);background:var(--accent);color:#fff}
+.done .num{border-color:var(--ok);background:var(--ok);color:#fff}
+.sh small{margin-left:auto;font:500 11px var(--mono);color:var(--faint)}
+.sb{margin:7px 0 0 30px;font-size:12px;color:var(--muted);line-height:1.45}
+.cmd{display:flex;align-items:center;gap:8px;margin:8px 0 0 30px;background:#16171a;color:#e6e7ea;border-radius:7px;padding:7px 8px 7px 10px;font:11.5px var(--mono)}
+.cmd span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmd .p{color:#6aa5ff}
+.copy{font:600 11px "Segoe UI";color:#c9ccd3;border:1px solid #3a3d46;border-radius:5px;padding:2px 7px}
+.alt{margin:6px 0 0 30px;font-size:11.5px;color:var(--muted)}
+.alt code{font:11px var(--mono);color:var(--text-2)}
+.row{display:flex;gap:6px;margin:9px 0 0 30px;flex-wrap:wrap}
+a{color:var(--accent);text-decoration:none}
+/* how to use */
+.ready{width:100%;display:flex;align-items:center;gap:8px;justify-content:center;font-size:12px;color:var(--ok);font-weight:600;margin-bottom:14px}
+.ready span{color:var(--faint);font-weight:400}
+.how{width:100%;display:grid;grid-template-columns:1fr;gap:8px;text-align:left}
+.how>div{display:flex;gap:12px;border:1px solid var(--border);border-radius:10px;background:var(--panel);padding:11px 12px}
+.how .n{font:700 18px "Segoe UI";color:var(--accent);width:16px;flex:none;line-height:1.1}
+.how b{display:block;font-size:13px;margin-bottom:2px}
+.how p{margin:0;font-size:12px;color:var(--muted);line-height:1.45}
+.chip{display:inline-block;font-size:11px;border:1px solid var(--border);border-radius:10px;padding:0 6px;color:var(--text-2);background:var(--raised)}
+.help{margin-top:12px;font-size:11.5px}
+.note{color:#9a9ea8;font-size:11.5px;margin-top:8px}
+</style></head><body>
+<h1>First run: what you need and how to use AroLume</h1>
+<p class="sub">Light theme. Example machine: Git installed, Claude Code not installed yet.</p>
+<div class="grid">
+
+<div>
+<div class="colh">Today<span class="tag today">NOW</span></div>
+<div class="cold">It says what is missing, but not how to fix it.</div>
+<div class="app"><div class="welcome">
+<div class="logo">&gt;_<i>✦</i></div>
+<h2>Welcome to AroLume</h2>
+<p class="lead">Open a project folder to start a Claude Code chat in it.</p>
+<div class="checks">
+<div><span class="w">!</span>Claude Code CLI not found. Install it, then click Check again.</div>
+<div><span class="ok">✓</span>Git found<small>git 2.47</small></div>
+</div>
+<div class="btns"><span class="bp">Open folder…</span><span class="bs">Check again</span></div>
+<p class="keys"><kbd>Ctrl+P</kbd> find a file · <kbd>Ctrl+`</kbd> terminal · <kbd>Ctrl+1</kbd>–<kbd>9</kbd> switch project</p>
+<div class="by">A desktop app for Claude Code. Not made by Anthropic.</div>
+</div></div></div>
+
+<div>
+<div class="colh">Proposed: setup steps<span class="tag rec">NEW</span></div>
+<div class="cold">Shown while something is missing. The current step is highlighted; finished steps turn green.</div>
+<div class="app"><div class="welcome">
+<div class="logo">&gt;_<i>✦</i></div>
+<h2>Welcome to AroLume</h2>
+<p class="lead">A desktop window for Claude Code. Three things to set up first.</p>
+<div class="need"><b>What you need:</b> a Claude <b>Pro</b> or <b>Max</b> plan, or an Anthropic Console (API) account. AroLume itself is free. It runs the Claude Code program on this PC.</div>
+<div class="steps">
+<div class="step cur">
+<div class="sh"><span class="num">1</span>Install Claude Code</div>
+<div class="sb">Paste this in PowerShell, or click "Run it for me".</div>
+<div class="cmd"><span><span class="p">PS&gt;</span> irm https://claude.ai/install.ps1 | iex</span><b class="copy">Copy</b></div>
+<div class="alt">Or with Node.js: <code>npm install -g @anthropic-ai/claude-code</code></div>
+<div class="row"><span class="bp sm">Run it for me</span><span class="bs sm">Setup guide ↗</span></div>
+</div>
+<div class="step done">
+<div class="sh"><span class="num">✓</span>Install Git for Windows<small>git 2.47</small></div>
+</div>
+<div class="step lock">
+<div class="sh"><span class="num">3</span>Sign in to Claude</div>
+<div class="sb">After step 1. Opens a console window to log in with your Claude account. Your login stays with Claude Code; AroLume never sees it.</div>
+</div>
+</div>
+<div class="btns"><span class="bs">Check again</span><span class="bs">Open folder anyway…</span></div>
+<div class="by">Checks again on its own when you come back to this window.</div>
+</div></div></div>
+
+<div>
+<div class="colh">Proposed: ready, how to use it<span class="tag rec">NEW</span></div>
+<div class="cold">Shown once all three steps are done, until the first project is opened.</div>
+<div class="app"><div class="welcome">
+<div class="logo">&gt;_<i>✦</i></div>
+<h2>Welcome to AroLume</h2>
+<div class="ready">✓ Claude Code, Git and sign-in are ready <span>· Pro plan</span></div>
+<div class="how">
+<div><span class="n">1</span><div><b>Open a project folder</b><p>Claude works inside that folder only. You can open several projects; they show on the left rail.</p></div></div>
+<div><span class="n">2</span><div><b>Say what you want</b><p>"Explain this project", "fix the login bug", "add tests". Claude reads files and asks before each change. Change this with the <span class="chip">Ask before edits</span> chip.</p></div></div>
+<div><span class="n">3</span><div><b>Review the changes</b><p>Every edit shows as a diff. Open a terminal with <kbd>Ctrl+`</kbd> to run the app or tests.</p></div></div>
+</div>
+<div class="btns"><span class="bp">Open folder…</span></div>
+<p class="keys"><kbd>Ctrl+P</kbd> find a file · <kbd>Ctrl+`</kbd> terminal · <kbd>Ctrl+1</kbd>–<kbd>9</kbd> switch project</p>
+<div class="help"><a>Setup help</a> · <a>Claude Code docs ↗</a></div>
+<div class="by">A desktop app for Claude Code. Not made by Anthropic.</div>
+</div></div>
+<div class="note">"Setup help" stays reachable later from the app (for example after Claude Code is removed or the login expires).</div>
+</div>
+
+</div></body></html>

@@ -530,7 +530,7 @@ button { font: inherit; color: inherit; }
 .chg-add { color: var(--ok); font-family: var(--mono); } .chg-del { color: var(--err); font-family: var(--mono); }
 
 /* File view */
-.fv { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.fv { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
 .fv-bar { display: flex; align-items: center; gap: 10px; padding: 7px 16px; border-bottom: 1px solid var(--border); background: var(--side); flex: none; }
 .fv-btn { display: inline-flex; align-items: center; gap: 6px; background: var(--raised); border: 1px solid var(--border); border-radius: 6px; padding: 2px 10px; color: var(--text); font-size: 12px; cursor: pointer; }
 .fv-btn:hover { background: var(--hover); }
@@ -699,3 +699,59 @@ button { font: inherit; color: inherit; }
 .sum-row:hover { background: var(--hover); }
 .sum-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sum-dir { color: var(--faint); }
+
+/* First-run setup steps and "how to use" (Welcome.tsx) */
+.welcome { position: relative; }
+.welcome-x { position: absolute; right: -8px; top: 8px; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 18px; cursor: pointer; }
+.welcome-x:hover { background: var(--hover); color: var(--text); }
+.setup-need { width: 100%; text-align: left; font-size: 12.5px; color: var(--text-2); background: var(--raised); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; line-height: 1.5; }
+.setup-need b { color: var(--text); }
+.setup-steps { width: 100%; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.setup-step { border: 1px solid var(--border); border-radius: 10px; background: var(--panel); padding: 11px 14px; }
+.setup-step.cur { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.setup-step.done { background: transparent; }
+.setup-step.lock { opacity: .6; }
+.setup-h { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 13.5px; color: var(--text); }
+.setup-h small { margin-left: auto; font: 500 11.5px var(--mono); color: var(--faint); }
+.setup-num { width: 22px; height: 22px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 700; border: 1.5px solid var(--border-strong); color: var(--muted); }
+.setup-step.cur .setup-num { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.setup-step.done .setup-num { border-color: var(--ok); background: var(--ok); color: #fff; }
+.setup-b { margin-left: 32px; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.setup-b p { margin: 6px 0 0; }
+.setup-b .alt code { font: 11.5px var(--mono); color: var(--text-2); }
+.setup-cmd { display: flex; align-items: center; gap: 8px; margin-top: 8px; background: #16171a; border-radius: 7px; padding: 6px 6px 6px 10px; }
+.setup-cmd code { flex: 1; min-width: 0; font: 12px var(--mono); color: #e6e7ea; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: all; }
+.setup-cmd .p { color: #6aa5ff; user-select: none; }
+.setup-cmd button { flex: none; font: 600 11.5px inherit; font-family: inherit; color: #c9ccd3; background: transparent; border: 1px solid #3a3d46; border-radius: 5px; padding: 3px 9px; cursor: pointer; }
+.setup-cmd button:hover { background: #2a2d35; }
+.setup-row { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.btn-primary.sm, .btn-secondary.sm { height: 30px; padding: 0 12px; font-size: 12.5px; }
+.setup-ready { margin: 4px 0 16px; font-size: 13px; font-weight: 600; color: var(--ok); }
+.setup-ready span { color: var(--faint); font-weight: 400; }
+.setup-how { width: 100%; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.setup-how > div { display: flex; gap: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); padding: 12px 14px; }
+.setup-how .n { font-size: 19px; font-weight: 700; color: var(--accent); width: 16px; flex: none; line-height: 1.1; }
+.setup-how b { display: block; font-size: 13.5px; color: var(--text); margin-bottom: 2px; }
+.setup-how p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.chip-mini { display: inline-block; font-size: 11.5px; border: 1px solid var(--border); border-radius: 10px; padding: 0 7px; color: var(--text-2); background: var(--raised); }
+.setup-links { margin: 18px 0 0; font-size: 12.5px; color: var(--faint); }
+.setup-links button { border: 0; background: transparent; padding: 0; color: var(--accent); font: inherit; cursor: pointer; }
+.setup-links button:hover { text-decoration: underline; }
+.setup-veil { align-items: center; padding-top: 0; }
+.setup-box { max-height: calc(100vh - 40px); overflow-y: auto; background: var(--bg); border: 1px solid var(--border-strong); border-radius: 14px; padding: 0 28px; box-shadow: 0 14px 40px rgb(var(--shadow-rgb) / calc(.6 * var(--shadow-k))); }
+.setup-box .welcome { margin: 0 auto; padding: 28px 0; }
+.rail-help { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border-strong); background: transparent; color: var(--muted); font-weight: 700; font-size: 13px; cursor: pointer; }
+.rail-help:hover { color: var(--text); background: var(--side); }
+.rail-help:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* File viewer bar: never wrap button text; drop labels when the pane is narrow. */
+.fv-bar .fv-btn, .fv-seg button { white-space: nowrap; flex: none; }
+.fv-seg { flex: none; }
+.fv-name { display: flex; min-width: 40px; flex: 0 1 auto; }
+.fv-dir { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fv-base { flex: none; }
+@container (max-width: 900px) {
+  .fv-bar { gap: 6px; padding: 7px 10px; }
+  .fv-bar .fv-lbl { display: none; }
+  .fv-bar .fv-btn { padding: 2px 8px; }
+}

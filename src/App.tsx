@@ -82,6 +82,13 @@ export default function App() {
   const [memoryMb, setMemoryMb] = useState<number | null>(null);
   // Project whose close button was clicked, waiting for the user to confirm.
   const [closing, setClosing] = useState<string | null>(null);
+  const [setupHelp, setSetupHelp] = useState(false);
+  useEffect(() => {
+    if (!setupHelp) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setSetupHelp(false); } };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [setupHelp]);
   const closingProject = projects.find((p) => p.id === closing) ?? null;
   const projectsRef = useRef(projects);
   projectsRef.current = projects;
@@ -211,6 +218,7 @@ export default function App() {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
         </button>
         <span className="rail-grow" />
+        <button className="rail-help" onClick={() => setSetupHelp(true)} aria-label="Setup help" title="Setup help: what AroLume needs and how to use it">?</button>
         <div className="rail-hint">Ctrl+1<br />to 9</div>
       </nav>
 
@@ -251,6 +259,14 @@ export default function App() {
           <Welcome onOpen={pickProject} onOpenFolder={(f) => addProject(f, { allowDuplicate: false })} />
         ) : null}
       </div>
+
+      {setupHelp ? (
+        <div className="qo-veil setup-veil" onMouseDown={(e) => { if (e.target === e.currentTarget) setSetupHelp(false); }}>
+          <div className="setup-box" role="dialog" aria-label="Setup help">
+            <Welcome onOpen={() => { setSetupHelp(false); pickProject(); }} onOpenFolder={(f) => { setSetupHelp(false); addProject(f, { allowDuplicate: false }); }} onClose={() => setSetupHelp(false)} />
+          </div>
+        </div>
+      ) : null}
 
       {closingProject ? (
         <Confirm
