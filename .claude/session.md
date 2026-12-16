@@ -4,17 +4,19 @@
 AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code extension. Light on RAM, unlike Electron apps.
 
 ## Start here next time
-- State (2026-12-11): **0.1.0 released**, repo public (github.com/mehmoodulhaq570/AroLume, MIT). Everything committed and pushed. Tests: 65 Vitest, 23 Rust, all pass.
-- Release assets: `AroLume_0.1.0_x64-setup.exe` (NSIS, 3 MB, unsigned) and `SHA256SUMS.txt`. The installer was not test-installed; the user should install it once.
+- State (2026-12-14): **0.2.0 released** (account per project, Allow everything mode, images, close confirmation), repo public (github.com/mehmoodulhaq570/AroLume, MIT). Tests: 75 Vitest, 34 Rust, all pass.
+- Release assets: `AroLume_0.2.0_x64-setup.exe` (NSIS, 3 MB, unsigned) and `SHA256SUMS.txt`. Not test-installed yet; the user should install it once over 0.1.0.
+- Uncommitted on purpose: the user's `.gitignore` line `brag-output/`.
 - Next release: move [Unreleased] in CHANGELOG to a new version; bump the version in package.json, src-tauri/Cargo.toml and src-tauri/tauri.conf.json; `npm run tauri build -- --bundles nsis` (about 20 min, about 1.5 GB on D:); `git tag -a vX.Y.Z`; push; `gh release create` with the installer and a SHA256SUMS.txt.
 - Drive D: is nearly full (about 1.3 GB free after the release build). `D:/cargo-target/arolume/release` (1.5 GB) and `debug/incremental` can be deleted safely. Builds fail with os error 112 when it runs out.
 - Demo project for README screenshots: `D:\Projects\todo-demo` (made 2026-12-11; its Claude session was run with `--settings {"disableAllHooks":true}` so the edit hook doesn't show "Didn't work"). The user may delete it.
 - Not explained: once, after a rebuild, the fv test project was missing from the rail. Could not reproduce. Maybe WebView2 lost unsaved localStorage when the dev process was killed.
 
-- 2026-12-14 (not committed): account chip per project (`accounts.rs`, `src/accounts.ts`), "Allow everything" mode (bypassPermissions; CLI always started with `--allow-dangerously-skip-permissions` so the mode can be switched live), images in messages (`components/images.ts`, `send_message` takes `images`), confirm box (`Confirm.tsx`) for closing a project and for turning on Allow everything. Tested in the dev app: image + command ran with no prompt; account switch saved the chat under `~/.claude-work`. Mockup: `design/Composer-v2.dc.html`.
+- 2026-12-14 (released in 0.2.0): account chip per project (`accounts.rs`, `src/accounts.ts`), "Allow everything" mode (bypassPermissions; CLI always started with `--allow-dangerously-skip-permissions` so the mode can be switched live), images in messages (`components/images.ts`, `send_message` takes `images`), confirm box (`Confirm.tsx`) for closing a project and for turning on Allow everything. Tested in the dev app: image + command ran with no prompt; account switch saved the chat under `~/.claude-work`. Mockup: `design/Composer-v2.dc.html`.
 - The user's `~/.claude-work` login (Ultra) had an expired OAuth session on 2026-12-14; they must sign in again there.
 
 ## Left to do
+- Question card v2: built 2026-12-16, not committed (`QuestionCard.tsx`, `questionText.ts` + test, `.ask*` styles; mockup `design/Question-v2.html`). Checked in the dev app with a live AskUserQuestion. The user should try it once in a real chat.
 - Test-install the 0.1.0 installer.
 - Auto-update, code signing (LightLine uses SignPath), login handling.
 - Rename the local folder D:\Projects\claude-terminal to D:\Projects\arolume (only from outside this session; Claude Code's memory path follows the folder).

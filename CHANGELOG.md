@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+- New look for Claude's question card. Options have radio or checkbox marks, and picked options are tinted. Each question has a number, and a tick once it's answered. The header shows how many are answered. "(Recommended)" is shown as a badge. Option previews are shown when the option is picked.
+- Number keys 1–9 pick an option in the focused question. Ctrl+Enter sends. The footer says which questions still need an answer.
+
+### Fixed
+- The "type your own answer" box in the question card was squashed to a thin line. It is now a full-height "Something else" row.
+- Long question tags no longer wrap onto two lines.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added
