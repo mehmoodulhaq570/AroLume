@@ -113,7 +113,7 @@ Tests: `npm test` (Vitest) and `cargo test` in `src-tauri`.
 
 ## Privacy
 
-AroLume collects no usage data and sends nothing on its own. Your messages and the files Claude reads go to Anthropic through your installed Claude Code, with your own account, as they would in a terminal.
+AroLume collects no usage data. On its own it only asks GitHub whether a newer release exists, at start and every 6 hours; that request carries no personal data. Your messages and the files Claude reads go to Anthropic through your installed Claude Code, with your own account, as they would in a terminal.
 
 AroLume keeps its settings and open projects in `%LOCALAPPDATA%\com.arolume.app`, and summaries of Claude's thinking in `%APPDATA%\com.arolume.app`. Chats are Claude Code's own session files. Undo in the Changes panel runs `git checkout` on that one file, after asking.
 

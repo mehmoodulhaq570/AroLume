@@ -5,6 +5,7 @@ import { ProjectView, folderName } from "./ProjectView";
 import { AppIcon } from "./components/AppIcon";
 import { Confirm } from "./components/Confirm";
 import { Welcome, rememberRecent } from "./components/Welcome";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { closeText, type Overview, type Project, type ProjectSummary } from "./projects";
 
 const PROJECTS_KEY = "projects";
@@ -213,6 +214,7 @@ export default function App() {
       </nav>
 
       <div className="stage">
+        <UpdateBanner working={overview.working} />
         {warning ? (
           <div className="banner banner-warn" role="status">
             <span>{warning}</span>

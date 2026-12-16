@@ -161,6 +161,8 @@ button { font: inherit; color: inherit; }
 .banner-btn { margin-left: auto; height: 28px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--attn-btn-line); background: transparent; color: var(--attn-text); font-weight: 600; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
 .banner-warn .banner-btn { border-color: var(--border-strong); color: var(--text-2); }
 .banner-btn kbd { font: 11px var(--mono); opacity: .8; }
+.banner-btn + .banner-btn { margin-left: 0; }
+.banner-btn-plain { border-color: transparent !important; }
 .side-project { padding: 0 6px 10px; }
 .side-project-name { font-weight: 600; font-size: 14px; }
 .side-project-path { font: 11.5px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

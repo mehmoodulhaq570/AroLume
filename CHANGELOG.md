@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Updates inside the app. AroLume checks GitHub for a new release at start and every 6 hours. A bar offers "Update and restart" or "Later". If Claude is working, the bar says so, because updating closes the app. Versions 0.2.0 and older must install this release by hand once.
+
 ### Changed
 - New look for Claude's question card. Options have radio or checkbox marks, and picked options are tinted. Each question has a number, and a tick once it's answered. The header shows how many are answered. "(Recommended)" is shown as a badge. Option previews are shown when the option is picked.
 - Number keys 1–9 pick an option in the focused question. Ctrl+Enter sends. The footer says which questions still need an answer.
