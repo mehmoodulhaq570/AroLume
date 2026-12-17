@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- Message box: the send button is round and matches the height of the chips. The context ring has a clearer grey track, so it no longer looks like a loading spinner.
+
 ## [0.4.0] - 2026-12-17
 
 ### Changed
