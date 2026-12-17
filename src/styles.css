@@ -412,6 +412,10 @@ button { font: inherit; color: inherit; }
 .composer-bar > .chip-wrap, .composer-bar > .chip, .composer-bar > .send { flex: none; }
 .composer-bar > .chip-acct { flex: 0 1 auto; min-width: 104px; }
 .chip-acct .chip { max-width: 100%; }
+/* The model chip may shrink too (ellipsis), so the send button never leaves the box. */
+.composer-bar > .chip-model { flex: 0 1 auto; min-width: 72px; }
+.chip-model .chip { max-width: 100%; }
+.composer-bar { min-width: 0; }
 .chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chip-plan { flex: none; font-size: 10.5px; font-weight: 600; color: var(--accent); background: var(--accent-bg); border-radius: 4px; padding: 0 5px; }
 .ctx { position: relative; flex: none; }

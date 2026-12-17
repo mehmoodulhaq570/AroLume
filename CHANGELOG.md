@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- Message box: the model chip shows "Default (rec)" instead of "Default (recommended)". The model chip can shrink when space is short, so the send button stays inside the box.
+
 ## [0.4.1] - 2026-12-17
 
 ### Changed

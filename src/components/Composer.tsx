@@ -18,6 +18,11 @@ const FALLBACK_MODELS = [
 ];
 
 /** Menu options from the CLI's model list: its main models first, older ones under "More models". */
+/** Chip label: "Default (recommended)" -> "Default (rec)". The menu keeps the full text. */
+export function shortRec(label: string): string {
+  return label.replace(/\s*\(recommended\)\s*$/i, " (rec)");
+}
+
 export function modelOptions(models: ModelInfo[]): { value: string; label: string; description?: string; group?: string }[] {
   if (!models.length) return FALLBACK_MODELS;
   const main = models.filter((m) => !m.more);
@@ -452,7 +457,12 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
             onChange={onModel}
             disabled={!canPickModel || busy}
             title={model ? `Running: ${model}` : "Model"}
-            text={modelPick === "" && model ? prettyModel(model) : undefined}
+            wrapClass="chip-model"
+            text={
+              <span className="chip-name">
+                {modelPick === "" && model ? prettyModel(model) : shortRec(modelOptions(models).find((o) => o.value === modelPick)?.label ?? "Model")}
+              </span>
+            }
             icon={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z" /></svg>}
           />
           {onEffort && levels.length ? (
