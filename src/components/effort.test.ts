@@ -1,6 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { toModels } from "../claude/useClaude";
-import { effortArgs, effortLevels, effortOptions, fastOffText, modelInfo } from "./effort";
+import { effortArgs, effortLevels, effortOptions, fastOffText, modelInfo, slashEffort, slashFast } from "./effort";
+
+describe("/effort and /fast", () => {
+  const levels = ["low", "medium", "high", "xhigh", "max"];
+  it("parses /effort", () => {
+    expect(slashEffort("high", levels, "")).toEqual({ effort: "high" });
+    expect(slashEffort(" MAX ", levels, "")).toEqual({ effort: "max" });
+    expect(slashEffort("extra high", levels, "")).toEqual({ effort: "xhigh" });
+    expect(slashEffort("default", levels, "high")).toEqual({ effort: "" });
+    expect(slashEffort("", levels, "high")).toMatchObject({ tone: "info", text: expect.stringContaining("Effort is High") });
+    expect(slashEffort("turbo", levels, "")).toMatchObject({ tone: "error", text: expect.stringContaining("default, low, medium") });
+    expect(slashEffort("max", ["low", "high"], "")).toMatchObject({ tone: "error" });
+    expect(slashEffort("high", [], "")).toMatchObject({ tone: "error", text: "This model has no effort setting." });
+  });
+  it("parses /fast", () => {
+    expect(slashFast("", false, true, null)).toEqual({ on: true });
+    expect(slashFast("", true, true, null)).toEqual({ on: false });
+    expect(slashFast("on", true, true, null)).toEqual({ on: true });
+    expect(slashFast("OFF", true, true, null)).toEqual({ on: false });
+    expect(slashFast("maybe", false, true, null)).toMatchObject({ tone: "error" });
+    expect(slashFast("on", false, false, null)).toMatchObject({ text: "This model has no fast mode." });
+    expect(slashFast("on", false, true, { state: "off", reason: "extra_usage_disabled" })).toMatchObject({ tone: "error", text: expect.stringContaining("extra usage") });
+    expect(slashFast("off", true, true, { state: "off", reason: "extra_usage_disabled" })).toEqual({ on: false });
+    expect(slashFast("on", false, true, { state: "off", reason: "" })).toEqual({ on: true });
+  });
+});
 
 const models = toModels([
   { value: "default", displayName: "Default", supportsEffort: true, supportedEffortLevels: ["low", "medium", "high", "xhigh", "max"], supportsFastMode: true },

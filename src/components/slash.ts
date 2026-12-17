@@ -32,6 +32,8 @@ const APP_COMMANDS: SlashCommand[] = [
   { name: "clear", description: "Start a new session", argumentHint: "", aliases: ["reset", "new"] },
   { name: "resume", description: "Resume a past session of this folder", argumentHint: "", aliases: ["continue"] },
   { name: "model", description: "Set the model for this session", argumentHint: "[opus|sonnet|haiku|default]", aliases: [] },
+  { name: "effort", description: "Set how much Claude thinks", argumentHint: "[low|medium|high|xhigh|max|default]", aliases: [] },
+  { name: "fast", description: "Turn fast mode on or off", argumentHint: "[on|off]", aliases: [] },
 ];
 
 /** The CLI's commands plus any app command it left out. */

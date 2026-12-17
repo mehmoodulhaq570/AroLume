@@ -18,7 +18,7 @@ import { ResumePicker } from "./components/ResumePicker";
 import { OpenFileContext } from "./components/OpenFile";
 import { parseSlash, withAppCommands } from "./components/slash";
 import { ThemeSwitch } from "./components/ThemeSwitch";
-import { effortArgs, modelInfo } from "./components/effort";
+import { effortArgs, effortLevels, modelInfo, slashEffort, slashFast } from "./components/effort";
 
 function shortAgo(secs: number): string {
   const m = Math.max(0, Math.round((Date.now() / 1000 - secs) / 60));
@@ -54,7 +54,7 @@ interface Props {
 
 /** Everything for one project: sessions, chat, terminals and changes. Stays mounted when you switch away. */
 export function ProjectView({ id, folder, active, overview, onFolder, onSummary }: Props) {
-  const { state, start: startRaw, sleep, send: sendRaw, interrupt, respond: respondRaw, setMode: setModeLive } = useClaude(id);
+  const { state, start: startRaw, sleep, send: sendRaw, interrupt, respond: respondRaw, setMode: setModeLive, notice } = useClaude(id);
   const [modelPick, setModelPick] = useState("");
   const [mode, setMode] = useState<PermissionMode>("default");
   // MCP servers per project, off unless turned on: each one can hold hundreds of MB of RAM.
@@ -418,13 +418,19 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
       const cmd = parseSlash(text, commands);
       if (cmd?.name === "clear") return newSession();
       if (cmd?.name === "resume") return setResumeOpen(true);
+      if (cmd?.name === "effort" || cmd?.name === "fast") {
+        const info = modelInfo(state.models, modelPick);
+        const r = cmd.name === "effort" ? slashEffort(cmd.args, effortLevels(info), effort) : slashFast(cmd.args, fast, info ? info.fast : true, state.fastMode);
+        if ("text" in r) return notice(r.text, r.tone);
+        return "effort" in r ? pickEffort(r.effort) : pickFast(r.on);
+      }
       const model = cmd?.name === "model" ? cmd.args.toLowerCase() : null;
       const fresh = !state.items.some((i) => i.kind === "user");
       const known = model === "default" || ["opus", "sonnet", "haiku"].includes(model ?? "") || state.models.some((m) => m.value === model);
       if (model !== null && fresh && known) return pickModel(model === "default" ? "" : model);
       sendRaw(text);
     },
-    [commands, state.items, state.models, newSession, pickModel, sendRaw],
+    [commands, state.items, state.models, state.fastMode, modelPick, effort, fast, newSession, pickModel, pickEffort, pickFast, notice, sendRaw],
   );
 
   // Messages typed while Claude works go out one by one when it is free.

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- `/effort [level]` and `/fast [on|off]` in the `/` menu. They do the same as the Effort chip and the fast mode switch. `/effort` alone shows the current level and the choices.
+
 ### Changed
 - Message box: the model chip shows "Default" instead of "Default (recommended)". The model chip can shrink when space is short, so the send button stays inside the box.
 
