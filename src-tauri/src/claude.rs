@@ -66,6 +66,8 @@ pub fn start_session(
     permission_mode: Option<String>,
     mcp: Option<bool>,
     account: Option<String>,
+    effort: Option<String>,
+    fast: Option<bool>,
 ) -> Result<(), String> {
     let mut map = state.running.lock().map_err(|e| e.to_string())?;
     map.remove(&project); // drops and kills the old process of this project
@@ -83,11 +85,11 @@ pub fn start_session(
         // on stdout; we answer with `control_response` on stdin.
         "--permission-prompt-tool",
         "stdio",
-        // Stream a summary of Claude's thinking instead of empty blocks, as the CLI's own
-        // screen does. Only for sessions the app starts; the user's settings file is not changed.
-        "--settings",
-        r#"{"showThinkingSummaries":true}"#,
     ]);
+    cmd.args(["--settings", &session_settings(fast.unwrap_or(false))]);
+    if let Some(e) = effort.filter(|e| is_effort(e)) {
+        cmd.args(["--effort", &e]);
+    }
     if let Some(m) = model.filter(|m| !m.is_empty()) {
         cmd.args(["--model", &m]);
     }
@@ -164,6 +166,21 @@ fn write_line(state: &State<'_, ClaudeState>, project: &str, value: Value) -> Re
         .write_all(line.as_bytes())
         .and_then(|_| running.stdin.flush())
         .map_err(|e| format!("Could not write to claude: {e}"))
+}
+
+fn is_effort(e: &str) -> bool {
+    matches!(e, "low" | "medium" | "high" | "xhigh" | "max")
+}
+
+/// Settings for sessions the app starts. Thinking summaries stream like in the CLI's own screen;
+/// `fastMode` asks for fast output (the CLI still decides if the account allows it).
+/// The user's settings file is not changed.
+fn session_settings(fast: bool) -> String {
+    let mut s = json!({ "showThinkingSummaries": true });
+    if fast {
+        s["fastMode"] = json!(true);
+    }
+    s.to_string()
 }
 
 fn is_mode(m: &str) -> bool {
@@ -340,6 +357,16 @@ mod tests {
 
     fn img(t: &str, data: &str) -> ImageIn {
         ImageIn { media_type: t.into(), data: data.into() }
+    }
+
+    #[test]
+    fn effort_and_fast_settings() {
+        assert!(is_effort("xhigh") && is_effort("low"));
+        assert!(!is_effort("") && !is_effort("ultra") && !is_effort("--model"));
+        assert_eq!(session_settings(false), r#"{"showThinkingSummaries":true}"#);
+        let v: Value = serde_json::from_str(&session_settings(true)).unwrap();
+        assert_eq!(v["fastMode"], json!(true));
+        assert_eq!(v["showThinkingSummaries"], json!(true));
     }
 
     #[test]

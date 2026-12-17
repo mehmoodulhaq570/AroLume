@@ -18,6 +18,7 @@ import { ResumePicker } from "./components/ResumePicker";
 import { OpenFileContext } from "./components/OpenFile";
 import { parseSlash, withAppCommands } from "./components/slash";
 import { ThemeSwitch } from "./components/ThemeSwitch";
+import { effortArgs, modelInfo } from "./components/effort";
 
 function shortAgo(secs: number): string {
   const m = Math.max(0, Math.round((Date.now() / 1000 - secs) / 60));
@@ -61,6 +62,14 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   const [mcpSaved, setMcpSaved] = useState(() => ({ key: mcpKey, on: localStorage.getItem(mcpKey) === "on" }));
   // Read again from storage when the project's folder changes.
   const mcp = mcpSaved.key === mcpKey ? mcpSaved.on : localStorage.getItem(mcpKey) === "on";
+  // Effort level ("" = the CLI's own setting) and fast mode, saved per project like MCP.
+  const effortKey = `ct.effort:${folder}`;
+  const fastKey = `ct.fast:${folder}`;
+  const [effortSaved, setEffortSaved] = useState(() => ({ key: effortKey, v: localStorage.getItem(effortKey) ?? "" }));
+  const effort = effortSaved.key === effortKey ? effortSaved.v : localStorage.getItem(effortKey) ?? "";
+  const [fastSaved, setFastSaved] = useState(() => ({ key: fastKey, on: localStorage.getItem(fastKey) === "on" }));
+  const fast = fastSaved.key === fastKey ? fastSaved.on : localStorage.getItem(fastKey) === "on";
+  const [askFast, setAskFast] = useState(false);
   // The login this project uses: a config folder, or "" for the default (see accounts.rs).
   const accountKey = `ct.account:${folder}`;
   const [accountSaved, setAccountSaved] = useState(() => ({ key: accountKey, dir: localStorage.getItem(accountKey) ?? "" }));
@@ -72,9 +81,12 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   // "Allow everything" picked for the first time in this folder: asks before turning it on.
   const [askBypass, setAskBypass] = useState(false);
   // Refs keep `start` stable, so changing the mode never restarts the session by itself.
-  const picks = useRef({ model: "", mode: "default" as PermissionMode, mcp: false, account: "" });
-  picks.current = { model: modelPick, mode, mcp, account };
-  const opts = () => ({ model: picks.current.model || undefined, mode: picks.current.mode, mcp: picks.current.mcp, account: picks.current.account });
+  const picks = useRef({ model: "", mode: "default" as PermissionMode, mcp: false, account: "", effort: "", fast: false, models: state.models });
+  picks.current = { model: modelPick, mode, mcp, account, effort, fast, models: state.models };
+  const opts = () => {
+    const p = picks.current;
+    return { model: p.model || undefined, mode: p.mode, mcp: p.mcp, account: p.account, ...effortArgs(modelInfo(p.models, p.model), p.effort, p.fast) };
+  };
   const start = useCallback((cwd: string) => startRaw(cwd, opts()), [startRaw]);
   const root = useRef<HTMLDivElement>(null);
   const [termOpen, setTermOpen] = useState(false);
@@ -292,6 +304,46 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
       if (folder) startRaw(folder, { ...opts(), mcp: on, resume });
     },
     [folder, mcpKey, startRaw, state.items, state.sessionId],
+  );
+
+  // Restart Claude with a new effort level or fast mode. A chat already going is resumed.
+  const restartKeepingChat = useCallback(() => {
+    const resume = state.items.some((i) => i.kind === "user") ? state.sessionId ?? undefined : undefined;
+    if (folder) startRaw(folder, { ...opts(), resume });
+  }, [folder, startRaw, state.items, state.sessionId]);
+  const save = (key: string, v: string) => {
+    try {
+      localStorage.setItem(key, v);
+    } catch {
+      /* storage blocked */
+    }
+  };
+  const pickEffort = useCallback(
+    (e: string) => {
+      if (e === picks.current.effort) return;
+      setEffortSaved({ key: effortKey, v: e });
+      picks.current.effort = e;
+      save(effortKey, e);
+      restartKeepingChat();
+    },
+    [effortKey, restartKeepingChat],
+  );
+  const applyFast = useCallback(
+    (on: boolean) => {
+      setFastSaved({ key: fastKey, on });
+      picks.current.fast = on;
+      save(fastKey, on ? "on" : "off");
+      restartKeepingChat();
+    },
+    [fastKey, restartKeepingChat],
+  );
+  const fastOkKey = `ct.fastOk:${folder}`;
+  const pickFast = useCallback(
+    (on: boolean) => {
+      if (on && localStorage.getItem(fastOkKey) !== "yes") return setAskFast(true);
+      applyFast(on);
+    },
+    [fastOkKey, applyFast],
   );
 
   // Switch this project to another login. Chats belong to one login, so a new chat starts.
@@ -571,6 +623,11 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
                 onMode={pickMode}
                 mcp={mcp}
                 onMcp={pickMcp}
+                effort={effort}
+                onEffort={pickEffort}
+                fast={fast}
+                onFast={pickFast}
+                fastMode={state.fastMode}
                 accounts={accounts}
                 account={account}
                 onAccount={pickAccount}
@@ -625,6 +682,19 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
             applyMode("bypassPermissions");
           }}
           onNo={() => setAskBypass(false)}
+        />
+      ) : null}
+      {askFast ? (
+        <Confirm
+          title="Turn on fast mode?"
+          body="Claude answers faster with the same model, but each token costs more. Your account may need extra usage turned on. You are asked this once per project."
+          yes="Turn on"
+          onYes={() => {
+            save(fastOkKey, "yes");
+            setAskFast(false);
+            applyFast(true);
+          }}
+          onNo={() => setAskFast(false)}
         />
       ) : null}
       {resumeOpen && folder ? (

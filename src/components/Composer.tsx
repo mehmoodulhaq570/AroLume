@@ -5,6 +5,7 @@ import { accountName, currentAccount, type Account } from "../accounts";
 import { ContextRing } from "./ContextRing";
 import { contextMax } from "./contextText";
 import { Chip } from "./Chip";
+import { effortLabel, effortLevels, effortOptions, fastOffText, modelInfo } from "./effort";
 import { IMAGE_MAX_COUNT, IMAGE_TYPES, imageProblem, readImage } from "./images";
 import { matchCommands, slashAt } from "./slash";
 
@@ -95,6 +96,13 @@ interface Props {
   commands?: SlashCommand[];
   /** Models the CLI offers; the built-in short list is used until it answers. */
   models?: ModelInfo[];
+  /** Effort level ("" = the CLI's own setting) and fast mode. Changing them restarts Claude and keeps the chat. */
+  effort?: string;
+  onEffort?: (e: string) => void;
+  fast?: boolean;
+  onFast?: (on: boolean) => void;
+  /** Fast mode as the CLI reports it. */
+  fastMode?: { state: string; reason: string } | null;
 }
 
 export { CONTEXT_MAX, contextMax } from "./contextText";
@@ -112,7 +120,7 @@ export function prettyModel(id: string): string {
 export const fmtTokens = (n: number) =>
   n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 
-export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, mcp = false, onMcp, cwd, contextTokens, contextEstimated = false, contextWindow = 0, onSend, onStop, onQueue, onSendNow, attachment, onClearAttachment, commands = [], models = [], accounts = [], account = "", onAccount, canPickAccount = true }: Props) {
+export function Composer({ status, model, modelPick, canPickModel, onModel, mode, onMode, mcp = false, onMcp, cwd, contextTokens, contextEstimated = false, contextWindow = 0, onSend, onStop, onQueue, onSendNow, attachment, onClearAttachment, commands = [], models = [], accounts = [], account = "", onAccount, canPickAccount = true, effort = "", onEffort, fast = false, onFast, fastMode = null }: Props) {
   const uid = useId();
   const ctxMax = contextMax(contextTokens, contextWindow);
   const [text, setText] = useState("");
@@ -129,6 +137,11 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
   const loaded = useRef<string | null>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
   const busy = status === "busy";
+  // Effort levels and fast mode of the picked model; the chip hides for a model without effort.
+  const info = modelInfo(models, modelPick);
+  const levels = effortLevels(info);
+  const fastOk = info ? info.fast : true;
+  const fastOff = fastOffText(fastMode);
   // Narrow composer: shorter chip labels so the row stays on one line.
   const form = useRef<HTMLFormElement>(null);
   const [narrow, setNarrow] = useState(false);
@@ -442,6 +455,48 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
             text={modelPick === "" && model ? prettyModel(model) : undefined}
             icon={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z" /></svg>}
           />
+          {onEffort && levels.length ? (
+            <Chip
+              label="Effort"
+              value={levels.includes(effort) ? effort : ""}
+              options={effortOptions(levels)}
+              onChange={onEffort}
+              disabled={busy}
+              title="How much Claude thinks. Applies from your next message; the chat stays."
+              tone={effort && levels.includes(effort) ? "accent" : "plain"}
+              text={narrow ? effortLabel(levels.includes(effort) ? effort : "") : <>Effort <span className="chip-v">{effortLabel(levels.includes(effort) ? effort : "")}</span></>}
+              icon={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 1 9 9h-9z" fill="currentColor" /></svg>}
+              footer={
+                onFast && fastOk ? (
+                  <>
+                    <button type="button" role="switch" aria-checked={fast} className={`fast-tog${fast ? " on" : ""}`} onClick={() => onFast(!fast)}>
+                      <span className="fast-sw" aria-hidden="true" />
+                      <span>
+                        <b><span className="bolt">⚡</span> Fast mode</b>
+                        <span className="chip-desc">Faster output from the same model. Costs more per token.</span>
+                      </span>
+                    </button>
+                    {fast && fastOff ? <div className="fast-note">{fastOff}</div> : null}
+                    <div className="fast-note">Applies from your next message. The chat stays.</div>
+                  </>
+                ) : (
+                  <div className="fast-note">Applies from your next message. The chat stays.</div>
+                )
+              }
+            />
+          ) : null}
+          {onFast && fastOk && fast ? (
+            <button
+              type="button"
+              className={`chip fast-chip${fastOff ? " off" : ""}`}
+              disabled={busy}
+              title={fastOff ? `${fastOff} Click to turn fast mode off.` : "Fast mode is on. Click to turn it off."}
+              onClick={() => onFast(false)}
+            >
+              <span className="bolt" aria-hidden="true">⚡</span>
+              {narrow ? null : fastOff ? "Fast (off)" : "Fast"}
+            </button>
+          ) : null}
           <Chip
             label="Permission mode"
             value={mode}

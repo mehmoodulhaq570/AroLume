@@ -124,6 +124,10 @@ export interface ModelInfo {
   description: string;
   /** Older models the CLI keeps out of its main list. */
   more: boolean;
+  /** Effort levels the model takes; empty when it has no effort setting. */
+  efforts: string[];
+  /** The model can run in fast mode. */
+  fast: boolean;
 }
 
 /** The `models` list of the CLI's initialize answer. */
@@ -136,6 +140,8 @@ export function toModels(list: any): ModelInfo[] {
       label: String(m.displayName || m.value),
       description: String(m.description || ""),
       more: m.overflow === true,
+      efforts: m.supportsEffort === false || !Array.isArray(m.supportedEffortLevels) ? [] : m.supportedEffortLevels.filter((e: any) => typeof e === "string"),
+      fast: m.supportsFastMode === true,
     }));
 }
 
@@ -181,6 +187,8 @@ export interface ClaudeState {
   commands: SlashCommand[];
   /** Models for the model menu; empty until the CLI answers. */
   models: ModelInfo[];
+  /** Fast mode as the CLI reports it ("on", "off", ...) and why it is off; null until it answers. */
+  fastMode: { state: string; reason: string } | null;
 }
 
 export const initial: ClaudeState = {
@@ -199,6 +207,7 @@ export const initial: ClaudeState = {
   stopping: false,
   commands: [],
   models: [],
+  fastMode: null,
 };
 
 export type Action =
@@ -396,7 +405,10 @@ function applyEvent(s: ClaudeState, data: any): ClaudeState {
     case "control_response": {
       const list = data.response?.response?.commands;
       const models = toModels(data.response?.response?.models);
-      return Array.isArray(list) ? { ...s, commands: toCommands(list), models: models.length ? models : s.models } : s;
+      if (!Array.isArray(list)) return s;
+      const r = data.response.response;
+      const fastMode = typeof r.fast_mode_state === "string" ? { state: r.fast_mode_state, reason: String(r.fast_mode_disabled_reason ?? "") } : s.fastMode;
+      return { ...s, commands: toCommands(list), models: models.length ? models : s.models, fastMode };
     }
 
     case "system":
@@ -746,7 +758,7 @@ export function useClaude(project: string) {
     };
   }, [project]);
 
-  const start = useCallback(async (cwd: string, opts: { model?: string; resume?: string; mode?: PermissionMode; mcp?: boolean; account?: string } = {}) => {
+  const start = useCallback(async (cwd: string, opts: { model?: string; resume?: string; mode?: PermissionMode; mcp?: boolean; account?: string; effort?: string; fast?: boolean } = {}) => {
     const gen = ++genRef.current;
     cwdRef.current = cwd;
     const account = opts.account ?? "";
@@ -761,7 +773,7 @@ export function useClaude(project: string) {
       }
     }
     try {
-      await invoke("start_session", { project, sessionGen: gen, cwd, model: opts.model, resume: opts.resume, permissionMode: opts.mode, mcp: opts.mcp ?? false, account });
+      await invoke("start_session", { project, sessionGen: gen, cwd, model: opts.model, resume: opts.resume, permissionMode: opts.mode, mcp: opts.mcp ?? false, account, effort: opts.effort, fast: opts.fast ?? false });
       dispatch({ type: "spawned", gen });
       invoke("list_commands", { project }).catch(() => {});
     } catch (e) {

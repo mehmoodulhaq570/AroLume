@@ -24,10 +24,12 @@ interface Props<T extends string> {
   /** Extra class on the wrapper, for layout. */
   wrapClass?: string;
   tone?: "plain" | "accent" | "danger";
+  /** Extra content at the bottom of the open menu, such as a switch. */
+  footer?: ReactNode;
 }
 
 /** A small pill that opens a list above it. Replaces the native select. */
-export function Chip<T extends string>({ label, icon, value, options, onChange, disabled, title, text, tone = "plain", wrapClass }: Props<T>) {
+export function Chip<T extends string>({ label, icon, value, options, onChange, disabled, title, text, tone = "plain", wrapClass, footer }: Props<T>) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const current = options.find((o) => o.value === value);
@@ -91,6 +93,7 @@ export function Chip<T extends string>({ label, icon, value, options, onChange, 
               </li>
             </Fragment>
           ))}
+          {footer ? <li role="presentation" className="chip-foot">{footer}</li> : null}
         </ul>
       ) : null}
     </div>

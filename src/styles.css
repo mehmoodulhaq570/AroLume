@@ -808,3 +808,22 @@ button { font: inherit; color: inherit; }
 .docs-ic { flex: none; font: 700 9px var(--mono); color: var(--accent); border: 1px solid var(--border-strong); border-radius: 3px; padding: 0 3px; }
 .docs-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); }
 .docs-age { flex: none; color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; min-width: 26px; text-align: right; }
+
+/* Effort chip and fast mode */
+.chip .chip-v { color: var(--muted); font-weight: 400; }
+.chip.accent .chip-v { color: inherit; }
+.chip-menu li.chip-foot { padding: 0; cursor: default; }
+.chip-menu li.chip-foot:hover { background: none; }
+.chip-foot { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px !important; }
+.fast-tog { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 7px 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.fast-tog:hover { background: var(--hover); }
+.fast-tog b { font-weight: 400; }
+.fast-sw { flex: none; position: relative; width: 30px; height: 17px; margin-top: 2px; border-radius: 9px; background: var(--border-strong); transition: background .15s; }
+.fast-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; transition: left .15s; }
+.fast-tog.on .fast-sw { background: var(--accent); }
+.fast-tog.on .fast-sw::after { left: 15px; }
+.fast-note { padding: 4px 10px 4px; font-size: 11.5px; color: var(--faint); white-space: normal; }
+.bolt { color: var(--amber); }
+.chip.fast-chip { background: var(--warn-bg); color: var(--warn); }
+.chip.fast-chip.off { background: var(--hover); color: var(--muted); }
+.chip.fast-chip.off .bolt { opacity: .6; }

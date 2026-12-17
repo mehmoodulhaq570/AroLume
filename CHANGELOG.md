@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- An Effort chip in the message box picks how much Claude thinks: Default, Low, Medium, High, Extra high or Max. Only the levels the chosen model supports are shown. Saved per project.
+- Fast mode switch in the Effort menu, for models that support it. It asks once per project because it costs more. If Claude Code keeps it off (for example when extra usage is turned off), the chip says "Fast (off)" and the menu says why.
 - First-run setup steps on the welcome screen: what you need, how to install Claude Code (copy the command or "Run it for me"), Git, and sign-in. Once everything is ready it shows how to use the app.
 - A "?" button on the project rail opens the setup steps again.
 - Claude Code or Git installed while AroLume is open is found without restarting the app.
