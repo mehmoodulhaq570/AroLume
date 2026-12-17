@@ -18,9 +18,9 @@ const FALLBACK_MODELS = [
 ];
 
 /** Menu options from the CLI's model list: its main models first, older ones under "More models". */
-/** Chip label: "Default (recommended)" -> "Default (rec)". The menu keeps the full text. */
+/** Chip label: "Default (recommended)" -> "Default". The menu keeps the full text. */
 export function shortRec(label: string): string {
-  return label.replace(/\s*\(recommended\)\s*$/i, " (rec)");
+  return label.replace(/\s*\(recommended\)\s*$/i, "");
 }
 
 export function modelOptions(models: ModelInfo[]): { value: string; label: string; description?: string; group?: string }[] {
