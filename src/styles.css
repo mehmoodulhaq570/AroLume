@@ -554,6 +554,17 @@ button { font: inherit; color: inherit; }
 .fv-doc .md th, .fv-doc .md td { min-width: 72px; }
 .fv-btn.on { border-color: var(--accent-line); background: var(--accent-bg); color: var(--accent); }
 .fv-btn:disabled { opacity: .5; cursor: default; }
+.fv-btn.go { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.fv-btn.go kbd { color: inherit; opacity: .7; }
+.fv-btn.go:hover:not(:disabled) { background: var(--accent); filter: brightness(1.1); }
+.fv-stale .fv-btn { white-space: nowrap; flex: none; }
+.fv-dirty { flex: none; margin-left: 8px; font: 11.5px var(--font); color: var(--warn); }
+.fv-saved { background: var(--accent-bg); border-bottom-color: var(--accent-line); color: var(--text); }
+/* Edit: same font, line height and gutter as Source, so the text does not move when switching. */
+.fv-edit { display: flex; min-height: 100%; font: 12px/1.55 var(--mono); }
+.fv-edit-gut { width: 48px; flex: none; padding: 6px 12px 30px 0; text-align: right; color: var(--lnum); white-space: pre; user-select: none; }
+.fv-edit-text { flex: 1; min-width: 0; margin: 0; padding: 6px 20px 30px 0; border: 0; outline: none; resize: none; background: transparent; color: var(--text); font: inherit; white-space: pre; overflow-y: hidden; overflow-x: auto; caret-color: var(--accent); }
+.fv-edit-on .fv-row { box-shadow: inset 2px 0 0 var(--accent-line); }
 .fv-doc .md h1 { font-size: 24px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
 .fv-doc .md h2 { font-size: 19px; }
 .fv-note { padding: 24px 28px; color: var(--faint); }

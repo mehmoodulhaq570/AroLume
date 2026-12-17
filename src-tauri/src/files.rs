@@ -51,6 +51,29 @@ pub fn read_file(cwd: String, path: String) -> Result<FileData, String> {
     })
 }
 
+/// Error text `write_file` returns when the file no longer holds what the editor started from.
+const CHANGED: &str = "CHANGED_ON_DISK";
+
+/// Save edited text over an existing file in the project. With `expected`, nothing is written
+/// if the file on disk no longer holds that text (Claude or another program changed it).
+#[tauri::command]
+pub fn write_file(cwd: String, path: String, text: String, expected: Option<String>) -> Result<(), String> {
+    let full = inside(&cwd, &path)?;
+    let meta = std::fs::metadata(&full).map_err(|e| e.to_string())?;
+    if !meta.is_file() {
+        return Err("Not a file".into());
+    }
+    if meta.len() > MAX_BYTES || text.len() as u64 > MAX_BYTES {
+        return Err("The file is too large to edit here".into());
+    }
+    let now = std::fs::read(&full).map_err(|e| e.to_string())?;
+    let now = std::str::from_utf8(&now).map_err(|_| "The file is not UTF-8 text".to_string())?;
+    if expected.is_some_and(|want| want != now) {
+        return Err(CHANGED.into());
+    }
+    std::fs::write(&full, text).map_err(|e| e.to_string())
+}
+
 fn git(cwd: &str, args: &[&str]) -> Option<(bool, String)> {
     let mut cmd = Command::new("git");
     cmd.args(["-C", cwd, "-c", "core.quotepath=off"]).args(args);
@@ -191,5 +214,32 @@ mod tests {
         assert!(inside(&cwd_s, "in.txt").is_ok());
         assert!(inside(&cwd_s, "../").is_err());
         assert!(inside(&cwd_s, "missing.txt").is_err());
+    }
+
+    #[test]
+    fn write_file_saves_and_refuses_unsafe_writes() {
+        let cwd = std::env::temp_dir().join("ct-write-test");
+        std::fs::create_dir_all(&cwd).unwrap();
+        let f = cwd.join("doc.md");
+        std::fs::write(&f, "old\n").unwrap();
+        let cwd_s = cwd.to_string_lossy().to_string();
+        let w = |text: &str, expected: Option<&str>| write_file(cwd_s.clone(), "doc.md".into(), text.into(), expected.map(String::from));
+
+        // Saves when the file still holds what the editor started from.
+        assert!(w("new\n", Some("old\n")).is_ok());
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "new\n");
+        // Stops when the file changed since.
+        assert_eq!(w("mine\n", Some("old\n")), Err(CHANGED.to_string()));
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "new\n");
+        // Overwrite on purpose.
+        assert!(w("mine\n", None).is_ok());
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "mine\n");
+        // Never outside the project, never a new file, never a folder.
+        assert!(write_file(cwd_s.clone(), "../escape.md".into(), "x".into(), None).is_err());
+        assert!(write_file(cwd_s.clone(), "missing.md".into(), "x".into(), None).is_err());
+        assert!(write_file(cwd_s.clone(), ".".into(), "x".into(), None).is_err());
+        // Not UTF-8: refused, so bytes are not lost.
+        std::fs::write(&f, [0xff, 0xfe, b'a']).unwrap();
+        assert!(w("x", None).is_err());
     }
 }

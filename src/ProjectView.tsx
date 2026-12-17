@@ -12,7 +12,7 @@ import { TerminalPanel } from "./components/TerminalPanel";
 import { ChangesPanel, type Change, type FileAction } from "./components/ChangesPanel";
 import { DocsPanel } from "./components/DocsPanel";
 import { relPath } from "./components/DiffView";
-import { FileView, type AskContext } from "./components/FileView";
+import { FileView, type AskContext, type LeaveGuard } from "./components/FileView";
 import { QuickOpen } from "./components/QuickOpen";
 import { ResumePicker } from "./components/ResumePicker";
 import { OpenFileContext } from "./components/OpenFile";
@@ -101,25 +101,33 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   });
   // Files opened from inside the file view (links), so Alt+Left can go back to them.
   const backStack = useRef<string[]>([]);
+  // Set by the file view while it has unsaved edits. Anything that closes or swaps the file goes through `leave`.
+  const leaveGuard: LeaveGuard = useRef(null);
+  const leave = useCallback((go: () => void) => (leaveGuard.current ? leaveGuard.current(go) : go()), []);
   const open_ = useCallback(
     (path: string) => {
       const p = path.replace(/\\/g, "/");
-      const cur = openFileRef.current;
-      if (cur && cur !== p) backStack.current.push(cur);
-      else if (!cur) backStack.current = [];
-      setOpenFile(p);
+      const show = () => {
+        const cur = openFileRef.current;
+        if (cur && cur !== p) backStack.current.push(cur);
+        else if (!cur) backStack.current = [];
+        setOpenFile(p);
+        setRecent((r) => {
+          const next = [p, ...r.filter((x) => x !== p)].slice(0, 20);
+          try {
+            localStorage.setItem(recentKey, JSON.stringify(next));
+          } catch {
+            /* not critical */
+          }
+          return next;
+        });
+      };
       setQuick(false);
-      setRecent((r) => {
-        const next = [p, ...r.filter((x) => x !== p)].slice(0, 20);
-        try {
-          localStorage.setItem(recentKey, JSON.stringify(next));
-        } catch {
-          /* not critical */
-        }
-        return next;
-      });
+      // `show` runs after Save or Discard, before the guard is cleared, so it must not ask again.
+      if (openFileRef.current !== p) leave(show);
+      else show();
     },
-    [recentKey],
+    [recentKey, leave],
   );
 
   // Ctrl+` shows or hides the terminal, even while a terminal has focus.
@@ -253,11 +261,12 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   );
 
   const resume = useCallback(
-    (id: string) => {
-      setOpenFile(null);
-      if (folder) startRaw(folder, { ...opts(), resume: id });
-    },
-    [folder, startRaw],
+    (id: string) =>
+      leave(() => {
+        setOpenFile(null);
+        if (folder) startRaw(folder, { ...opts(), resume: id });
+      }),
+    [folder, startRaw, leave],
   );
 
   const pickModel = useCallback(
@@ -289,18 +298,20 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   const pickAccount = useCallback(
     (dir: string) => {
       if (dir === picks.current.account) return;
-      setAccountSaved({ key: accountKey, dir });
-      picks.current.account = dir;
-      try {
-        if (dir) localStorage.setItem(accountKey, dir);
-        else localStorage.removeItem(accountKey);
-      } catch {
-        /* storage blocked */
-      }
-      setOpenFile(null);
-      if (folder) startRaw(folder, opts());
+      leave(() => {
+        setAccountSaved({ key: accountKey, dir });
+        picks.current.account = dir;
+        try {
+          if (dir) localStorage.setItem(accountKey, dir);
+          else localStorage.removeItem(accountKey);
+        } catch {
+          /* storage blocked */
+        }
+        setOpenFile(null);
+        if (folder) startRaw(folder, opts());
+      });
     },
-    [folder, accountKey, startRaw],
+    [folder, accountKey, startRaw, leave],
   );
 
   const bypassKey = `ct.bypassOk:${folder}`;
@@ -336,11 +347,15 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
     [respondRaw],
   );
 
-  const newSession = useCallback(() => {
-    setOpenFile(null);
-    setAttach(null);
-    start(folder);
-  }, [folder, start]);
+  const newSession = useCallback(
+    () =>
+      leave(() => {
+        setOpenFile(null);
+        setAttach(null);
+        start(folder);
+      }),
+    [folder, start, leave],
+  );
 
   const commands = useMemo(() => withAppCommands(state.commands), [state.commands]);
 
@@ -399,7 +414,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
       const inTerminal = (e.target as HTMLElement | null)?.closest?.(".term-panel");
       if (!active || e.key !== "Escape" || inTerminal) return;
       // With a file open, Esc goes back to the chat first. Esc again stops a running turn.
-      if (openFileRef.current) setOpenFile(null);
+      if (openFileRef.current) leave(() => setOpenFile(null));
       else if (state.status === "busy") stop();
     };
     // Alt+Left: the previous file, or the chat when there is none.
@@ -407,7 +422,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
       if (!active || !openFileRef.current || !e.altKey || e.key !== "ArrowLeft") return;
       if ((e.target as HTMLElement | null)?.closest?.(".term-panel, input, textarea")) return;
       e.preventDefault();
-      setOpenFile(backStack.current.pop() ?? null);
+      leave(() => setOpenFile(backStack.current.pop() ?? null));
     };
     window.addEventListener("keydown", onBack);
     window.addEventListener("keydown", onKey);
@@ -415,7 +430,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keydown", onBack);
     };
-  }, [active, state.status, stop]);
+  }, [active, state.status, stop, leave]);
 
   const openFileRef = useRef(openFile);
   openFileRef.current = openFile;
@@ -528,7 +543,8 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
                   git={!!git}
                   reloadKey={`${doneEdits}:${state.status}:${gitTick}`}
                   waiting={state.pending.length}
-                  onClose={() => setOpenFile(null)}
+                  onClose={() => leave(() => setOpenFile(null))}
+                  leaveGuard={leaveGuard}
                   onAsk={(c) => {
                     setAttach(c);
                     requestAnimationFrame(() => root.current?.querySelector<HTMLTextAreaElement>("textarea.prompt")?.focus());

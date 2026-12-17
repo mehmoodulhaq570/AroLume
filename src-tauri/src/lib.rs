@@ -38,6 +38,7 @@ pub fn run() {
             gitinfo::git_changes,
             gitinfo::git_file_action,
             files::read_file,
+            files::write_file,
             files::git_file_diff,
             files::read_image,
             files::open_in_editor,

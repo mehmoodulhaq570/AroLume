@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { isMarkdown, parseDiff, resolveLink } from "./FileView";
+import { isMarkdown, parseDiff, resolveLink, withEndings } from "./FileView";
+
+describe("withEndings", () => {
+  it("keeps LF files as they are", () => {
+    expect(withEndings("a\nb\n", "x\ny\n")).toBe("a\nb\n");
+  });
+  it("puts CRLF back for CRLF files", () => {
+    expect(withEndings("a\nb\n", "x\r\ny\r\n")).toBe("a\r\nb\r\n");
+  });
+});
 
 describe("parseDiff", () => {
   const diff = [

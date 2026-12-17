@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Markdown } from "./Markdown";
 import { FindBar } from "./FindBar";
 
 export type AskContext = { label: string; prefix: string };
-type Mode = "rendered" | "source" | "diff";
+/** Set while there are unsaved edits. The parent calls it instead of leaving; it runs `go` once it is safe. */
+export type LeaveGuard = MutableRefObject<((go: () => void) => void) | null>;
+type Mode = "rendered" | "source" | "edit" | "diff";
 type FileData = { text: string; size: number; truncated: boolean; binary: boolean };
 type DiffRow = { kind: "hunk" | "add" | "del" | "ctx"; text: string; old?: number; now?: number };
 
@@ -17,6 +19,11 @@ const OUTLINE_MIN_PX = 760;
 export const isMarkdown = (p: string) => /\.(md|markdown|mdx)$/i.test(p);
 export const isImage = (p: string) => /\.(png|jpe?g|gif|webp|bmp|ico|svg|avif)$/i.test(p);
 const baseName = (p: string) => p.split("/").pop() ?? p;
+
+/** The text box works with "\n". Put the file's own line endings back before saving. */
+export function withEndings(edited: string, original: string): string {
+  return original.includes("\r\n") ? edited.replace(/\r?\n/g, "\r\n") : edited;
+}
 
 /** Parse `git diff` output into rows with line numbers. Header lines before the first @@ are dropped. */
 export function parseDiff(text: string): DiffRow[] {
@@ -69,10 +76,12 @@ interface Props {
   onClose: () => void;
   onAsk: (ctx: AskContext) => void;
   onOpenFile: (path: string) => void;
+  /** Lets the parent ask before leaving a file with unsaved edits. */
+  leaveGuard?: LeaveGuard;
 }
 
-/** Read-only file view: Rendered (markdown), Source and Diff against git HEAD. */
-export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, onOpenFile }: Props) {
+/** File view: Rendered (markdown), Source, Edit (markdown) and Diff against git HEAD. */
+export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, onOpenFile, leaveGuard }: Props) {
   const md = isMarkdown(path);
   const image = isImage(path);
   const [mode, setMode] = useState<Mode>(md || image ? "rendered" : "source");
@@ -133,6 +142,9 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
     setPop(null);
     setNote(null);
     setImgUrl(null);
+    setDraft(null);
+    setLeaving(null);
+    setSaved(false);
     load();
     if (isImage(path)) invoke<string>("read_image", { cwd, path }).then(setImgUrl).catch((e) => setErr(String(e)));
   }, [path, load, cwd]);
@@ -163,6 +175,106 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
     window.addEventListener("focus", check);
     return () => window.removeEventListener("focus", check);
   }, [check]);
+
+  // Edit (markdown only). `draft` is the text in the box; null when not editing.
+  const [draft, setDraft] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState<{ go: () => void } | null>(null); // the "unsaved changes" bar
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const editRef = useRef<HTMLTextAreaElement>(null);
+  const base = useMemo(() => (data ? data.text.replace(/\r\n/g, "\n") : ""), [data]);
+  const dirty = draft !== null && draft !== base;
+  const canEdit = md && !!data && !data.binary && !data.truncated;
+
+  const startEdit = () => {
+    setDraft(base);
+    setSaved(false);
+    setNote(null);
+    setPop(null);
+    setMode("edit");
+  };
+  const stopEdit = (to: Mode = "rendered") => {
+    setDraft(null);
+    setLeaving(null);
+    setMode(to);
+  };
+  // With unsaved edits, show the bar and wait; otherwise go now.
+  const guarded = useCallback((go: () => void) => (dirty ? setLeaving({ go }) : go()), [dirty]);
+  useEffect(() => {
+    if (!leaveGuard) return;
+    leaveGuard.current = dirty ? guarded : null;
+    return () => {
+      leaveGuard.current = null;
+    };
+  }, [leaveGuard, dirty, guarded]);
+
+  /** Write the draft. Without `force`, stops if the file changed on disk since it was opened. */
+  const save = async (force = false): Promise<boolean> => {
+    if (draft === null || !data || saving) return false;
+    if (!dirty) {
+      stopEdit();
+      return true;
+    }
+    const original = loadedText.current ?? data.text;
+    const text = withEndings(draft, original);
+    setSaving(true);
+    // Set first, so the change check that our own write sets off does not call it a change on disk.
+    loadedText.current = text;
+    try {
+      await invoke("write_file", { cwd, path, text, expected: force ? null : original });
+    } catch (e) {
+      loadedText.current = original;
+      if (String(e) === "CHANGED_ON_DISK") setStale(true);
+      else setNote(`Could not save the file: ${e}`);
+      return false;
+    } finally {
+      setSaving(false);
+    }
+    setData({ ...data, text, size: text.length });
+    setStale(false);
+    setDiff(undefined);
+    setSaved(true);
+    stopEdit();
+    return true;
+  };
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey && e.key.toLowerCase() === "s") || !wrap.current?.offsetParent) return;
+      e.preventDefault();
+      void saveRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => setSaved(false), 2000);
+    return () => clearTimeout(t);
+  }, [saved]);
+  // The box grows with its text, so the pane scrolls it like Source.
+  useLayoutEffect(() => {
+    const el = editRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [draft, mode]);
+  const gutter = useMemo(() => {
+    if (draft === null) return "";
+    const n = (draft.match(/\n/g)?.length ?? 0) + 1;
+    return Array.from({ length: n }, (_, i) => i + 1).join("\n");
+  }, [draft]);
+  const pick = (m: Mode) => {
+    if (m === mode) return;
+    if (m === "edit") return startEdit();
+    if (mode === "edit") return guarded(() => stopEdit(m));
+    setMode(m);
+  };
+  const reloadEdit = () => {
+    stopEdit();
+    load();
+  };
 
   // Diff is fetched when its tab is shown.
   useEffect(() => {
@@ -196,6 +308,7 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
 
   // Selecting text offers "Ask Claude".
   const onMouseUp = () => {
+    if (mode === "edit") return;
     const sel = window.getSelection();
     const box = scroller.current;
     if (!sel || sel.isCollapsed || !box || !box.contains(sel.anchorNode) || !box.contains(sel.focusNode)) return setPop(null);
@@ -244,7 +357,7 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
   const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
   const svg = /\.svg$/i.test(path);
   const modes: [Mode, string][] = md
-    ? [["rendered", "Rendered"], ["source", "Source"]]
+    ? [["rendered", "Rendered"], ["source", "Source"], ...(canEdit ? ([["edit", "Edit"]] as [Mode, string][]) : [])]
     : image
       ? svg ? [["rendered", "Image"], ["source", "Source"]] : [["rendered", "Image"]]
       : [["source", "Source"]];
@@ -259,6 +372,22 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
     ) : <div className="fv-note">Loading…</div>;
   else if (!data) body = <div className="fv-note">Loading…</div>;
   else if (data.binary) body = <div className="fv-note">Binary file ({Math.round(data.size / 1024)} KB). Not shown.</div>;
+  else if (mode === "edit")
+    body = (
+      <div className="fv-edit">
+        <div className="fv-edit-gut" aria-hidden="true">{gutter}</div>
+        <textarea
+          ref={editRef}
+          className="fv-edit-text"
+          value={draft ?? ""}
+          onChange={(e) => setDraft(e.target.value)}
+          spellCheck={false}
+          wrap="off"
+          aria-label={`Edit ${baseName(path)}`}
+          autoFocus
+        />
+      </div>
+    );
   else if (mode === "rendered") body = <div className={`fv-doc${fullWidth ? " full" : ""}`}><Markdown text={data.text} onLink={onLink} loadImage={loadImage} /></div>;
   else if (mode === "source")
     body = (
@@ -291,10 +420,10 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
   const counts = rows.reduce((c, r) => ({ a: c.a + (r.kind === "add" ? 1 : 0), d: c.d + (r.kind === "del" ? 1 : 0) }), { a: 0, d: 0 });
 
   return (
-    <div className="fv" ref={root}>
+    <div className={`fv${mode === "edit" ? " fv-edit-on" : ""}`} ref={root}>
       <div className="fv-bar">
         <button className="fv-btn" onClick={onClose} title="Back to chat (Esc)" aria-label="Back to chat">← <span className="fv-lbl">Chat</span> <kbd className="fv-lbl">Esc</kbd></button>
-        <span className="fv-name" title={path}><span className="fv-dir">{dir}</span><span className="fv-base">{baseName(path)}</span></span>
+        <span className="fv-name" title={path}><span className="fv-dir">{dir}</span><span className="fv-base">{baseName(path)}</span>{dirty ? <span className="fv-dirty" title="Unsaved changes">●<span className="fv-lbl"> unsaved</span></span> : null}</span>
         {mode === "diff" && rows.length ? <span className="fv-counts"><span className="chg-add">+{counts.a}</span> <span className="chg-del">−{counts.d}</span></span> : null}
         <span className="fv-grow" />
         {mode === "rendered" && md ? (
@@ -328,9 +457,17 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
             ) : null}
           </>
         ) : null}
+        {mode === "edit" ? (
+          <>
+            <button className="fv-btn" onClick={() => guarded(() => stopEdit())} title="Stop editing">Cancel</button>
+            <button className="fv-btn go" onClick={() => void save()} disabled={!dirty || saving} title="Save (Ctrl+S)">
+              {saving ? "Saving…" : "Save"} <kbd className="fv-lbl">Ctrl+S</kbd>
+            </button>
+          </>
+        ) : null}
         <span className="fv-seg" role="tablist">
           {modes.map(([m, label]) => (
-            <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? "on" : ""} onClick={() => setMode(m)}>{label}</button>
+            <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? "on" : ""} onClick={() => pick(m)}>{label}</button>
           ))}
         </span>
         <button className="fv-btn" onClick={openInEditor} title="Open in VS Code, or the default app for this file type" aria-label="Open in editor">↗ <span className="fv-lbl">Open in editor</span></button>
@@ -343,18 +480,42 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
           <button className="fv-btn" onClick={onClose}>Back to chat</button>
         </div>
       ) : null}
-      {stale ? (
+      {leaving ? (
+        <div className="fv-stale" role="alert">
+          You have unsaved changes.
+          <button className="fv-btn go" onClick={() => void save().then((ok) => ok && leaving.go())}>Save</button>
+          <button
+            className="fv-btn"
+            onClick={() => {
+              const go = leaving.go;
+              stopEdit();
+              go();
+            }}
+          >
+            Discard
+          </button>
+          <button className="fv-btn" onClick={() => setLeaving(null)}>Keep editing</button>
+        </div>
+      ) : null}
+      {stale && mode === "edit" ? (
+        <div className="fv-stale" role="alert">
+          This file changed on disk while you were editing.
+          <button className="fv-btn" onClick={reloadEdit}>Reload (lose my edits)</button>
+          <button className="fv-btn" onClick={() => void save(true)}>Overwrite with mine</button>
+        </div>
+      ) : stale ? (
         <div className="fv-stale" role="status">
           This file changed on disk.
           <button className="fv-btn" onClick={load}>Reload</button>
           <span className="fv-faint">Keeps your place.</span>
         </div>
       ) : null}
+      {saved ? <div className="fv-stale fv-saved" role="status">Saved {path}.</div> : null}
       {data?.truncated ? <div className="fv-stale">The file is larger than 2 MB. Only the start is shown.</div> : null}
       <div className="fv-row">
         <div className="fv-wrap" ref={wrap}>
           <div className="fv-scroll" ref={scroller} onScroll={onScroll} onMouseUp={onMouseUp} onMouseDown={() => setPop(null)}>{body}</div>
-          {finding ? <FindBar scroller={scroller} contentKey={findKey} focusTick={finding} onClose={() => setFinding(0)} /> : null}
+          {finding && mode !== "edit" ? <FindBar scroller={scroller} contentKey={findKey} focusTick={finding} onClose={() => setFinding(0)} /> : null}
           {pop ? (
             <div className="fv-pop" style={{ left: pop.x, top: pop.y }} onMouseDown={(e) => e.preventDefault()}>
               <button className="go" onClick={ask}>Ask Claude</button>
