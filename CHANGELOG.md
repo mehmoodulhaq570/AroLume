@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
+### Changed
+- The project rail shows each folder name under its tile, up to two lines.
+- The welcome screen of a new chat shows the AroLume logo.
+
 ### Added
 - An Effort chip in the message box picks how much Claude thinks: Default, Low, Medium, High, Extra high or Max. Only the levels the chosen model supports are shown. Saved per project.
 - Fast mode switch in the Effort menu, for models that support it. It asks once per project because it costs more. If Claude Code keeps it off (for example when extra usage is turned off), the chip says "Fast (off)" and the menu says why.
@@ -19,12 +25,6 @@
 - While Claude is working and you have typed a message, the blue button now adds it to the queue instead of stopping Claude. "Send now" is a smaller chip with an icon; Ctrl+Enter is in its tooltip. Esc, or the button with an empty box, stops Claude.
 - The splash screen stays on screen for at least 1.2 seconds and fades out more slowly, so it no longer flashes by too fast to see.
 - The file viewer's top bar no longer wraps button text onto two lines. When the pane is narrow, the buttons show only their icons, and the file name stays visible.
-
-## [0.3.1] - 2026-12-16
-
-### Changed
-- The project rail shows each folder name under its tile, up to two lines.
-- The welcome screen of a new chat shows the AroLume logo.
 
 ## [0.3.0] - 2026-12-16
 
