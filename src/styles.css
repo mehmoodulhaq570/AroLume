@@ -339,7 +339,7 @@ button { font: inherit; color: inherit; }
 .mention li.on, .mention li:hover { background: var(--hover); }
 .mention-name { font-family: var(--mono); color: var(--text); }
 .mention-dir { font-size: 12px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.send { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+.send { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 16px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
 .send:disabled { background: var(--hover); color: var(--faint); cursor: default; }
 
 .chip-wrap { position: relative; }
@@ -418,7 +418,7 @@ button { font: inherit; color: inherit; }
 .ctx-btn { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: 12px var(--font); white-space: nowrap; cursor: pointer; }
 .ctx-btn:hover { background: var(--hover); color: var(--text); }
 .ctx-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.ring { --p: 0; --c: var(--accent); width: 16px; height: 16px; flex: none; border-radius: 50%; background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--hover) 0); -webkit-mask: radial-gradient(circle, transparent 4.5px, #000 5px); mask: radial-gradient(circle, transparent 4.5px, #000 5px); }
+.ring { --p: 0; --c: var(--accent); width: 16px; height: 16px; flex: none; border-radius: 50%; background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--border-strong) 0); -webkit-mask: radial-gradient(circle, transparent 4.5px, #000 5px); mask: radial-gradient(circle, transparent 4.5px, #000 5px); }
 .ring.warn { --c: var(--amber); }
 .ring.full { --c: var(--err); }
 .ctx-card { display: none; position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 6; width: 250px; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--side); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 8px 24px rgb(var(--shadow-rgb) / calc(.5 * var(--shadow-k))); font-size: 12px; color: var(--text-2); line-height: 1.45; white-space: normal; }
