@@ -11,6 +11,7 @@
     "dialog:allow-open",
     "core:window:allow-set-theme",
     "core:window:allow-show",
+    "core:window:allow-destroy",
     "updater:default",
     "process:allow-restart"
   ]

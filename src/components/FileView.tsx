@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { invoke } from "@tauri-apps/api/core";
 import { Markdown } from "./Markdown";
 import { FindBar } from "./FindBar";
+import { markUnsaved } from "../unsaved";
 
 export type AskContext = { label: string; prefix: string };
 /** Set while there are unsaved edits. The parent calls it instead of leaving; it runs `go` once it is safe. */
@@ -84,7 +85,10 @@ interface Props {
 export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, onOpenFile, leaveGuard }: Props) {
   const md = isMarkdown(path);
   const image = isImage(path);
-  const [mode, setMode] = useState<Mode>(md || image ? "rendered" : "source");
+  const svg = /\.svg$/i.test(path);
+  // The view a file opens in, and the one Edit returns to.
+  const home: Mode = md || image ? "rendered" : "source";
+  const [mode, setMode] = useState<Mode>(home);
   const [imgUrl, setImgUrl] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [data, setData] = useState<FileData | null>(null);
@@ -176,7 +180,7 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
     return () => window.removeEventListener("focus", check);
   }, [check]);
 
-  // Edit (markdown only). `draft` is the text in the box; null when not editing.
+  // Edit (any text file). `draft` is the text in the box; null when not editing.
   const [draft, setDraft] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<{ go: () => void } | null>(null); // the "unsaved changes" bar
   const [saving, setSaving] = useState(false);
@@ -184,7 +188,7 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
   const editRef = useRef<HTMLTextAreaElement>(null);
   const base = useMemo(() => (data ? data.text.replace(/\r\n/g, "\n") : ""), [data]);
   const dirty = draft !== null && draft !== base;
-  const canEdit = md && !!data && !data.binary && !data.truncated;
+  const canEdit = !!data && !data.binary && !data.truncated && (!image || svg);
 
   const startEdit = () => {
     setDraft(base);
@@ -193,7 +197,7 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
     setPop(null);
     setMode("edit");
   };
-  const stopEdit = (to: Mode = "rendered") => {
+  const stopEdit = (to: Mode = home) => {
     setDraft(null);
     setLeaving(null);
     setMode(to);
@@ -207,6 +211,11 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
       leaveGuard.current = null;
     };
   }, [leaveGuard, dirty, guarded]);
+  // Lets closing the window warn about this file.
+  useEffect(() => {
+    markUnsaved(cwd, path, dirty);
+    return () => markUnsaved(cwd, path, false);
+  }, [cwd, path, dirty]);
 
   /** Write the draft. Without `force`, stops if the file changed on disk since it was opened. */
   const save = async (force = false): Promise<boolean> => {
@@ -355,12 +364,12 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
   };
 
   const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
-  const svg = /\.svg$/i.test(path);
   const modes: [Mode, string][] = md
-    ? [["rendered", "Rendered"], ["source", "Source"], ...(canEdit ? ([["edit", "Edit"]] as [Mode, string][]) : [])]
+    ? [["rendered", "Rendered"], ["source", "Source"]]
     : image
       ? svg ? [["rendered", "Image"], ["source", "Source"]] : [["rendered", "Image"]]
       : [["source", "Source"]];
+  if (canEdit) modes.push(["edit", "Edit"]);
   // A diff of a binary image means nothing.
   if (git && (!image || svg)) modes.push(["diff", "Diff"]);
 
@@ -376,16 +385,24 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
     body = (
       <div className="fv-edit">
         <div className="fv-edit-gut" aria-hidden="true">{gutter}</div>
-        <textarea
-          ref={editRef}
-          className="fv-edit-text"
-          value={draft ?? ""}
-          onChange={(e) => setDraft(e.target.value)}
-          spellCheck={false}
-          wrap="off"
-          aria-label={`Edit ${baseName(path)}`}
-          autoFocus
-        />
+        <div className="fv-edit-box">
+          {/* Same text, behind the box, for the find marks. */}
+          <div className="fv-edit-mirror" aria-hidden="true">{draft ?? ""}</div>
+          <textarea
+            ref={editRef}
+            className="fv-edit-text"
+            value={draft ?? ""}
+            onChange={(e) => setDraft(e.target.value)}
+            onScroll={(e) => {
+              const m = e.currentTarget.previousElementSibling;
+              if (m) m.scrollLeft = e.currentTarget.scrollLeft;
+            }}
+            spellCheck={false}
+            wrap="off"
+            aria-label={`Edit ${baseName(path)}`}
+            autoFocus
+          />
+        </div>
       </div>
     );
   else if (mode === "rendered") body = <div className={`fv-doc${fullWidth ? " full" : ""}`}><Markdown text={data.text} onLink={onLink} loadImage={loadImage} /></div>;
@@ -515,7 +532,19 @@ export function FileView({ cwd, path, git, reloadKey, waiting, onClose, onAsk, o
       <div className="fv-row">
         <div className="fv-wrap" ref={wrap}>
           <div className="fv-scroll" ref={scroller} onScroll={onScroll} onMouseUp={onMouseUp} onMouseDown={() => setPop(null)}>{body}</div>
-          {finding && mode !== "edit" ? <FindBar scroller={scroller} contentKey={findKey} focusTick={finding} onClose={() => setFinding(0)} /> : null}
+          {finding ? (
+            <FindBar
+              scroller={scroller}
+              textarea={mode === "edit" ? editRef : undefined}
+              boxText={draft ?? undefined}
+              contentKey={findKey}
+              focusTick={finding}
+              onClose={() => {
+                setFinding(0);
+                if (mode === "edit") editRef.current?.focus();
+              }}
+            />
+          ) : null}
           {pop ? (
             <div className="fv-pop" style={{ left: pop.x, top: pop.y }} onMouseDown={(e) => e.preventDefault()}>
               <button className="go" onClick={ask}>Ask Claude</button>

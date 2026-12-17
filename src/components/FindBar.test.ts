@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findOffsets } from "./FindBar";
+import { findOffsets, pickHit } from "./FindBar";
 
 describe("findOffsets", () => {
   it("finds every match, ignoring case", () => {
@@ -23,5 +23,21 @@ describe("findOffsets", () => {
     const text = "İstanbul item";
     const [i] = findOffsets(text, "item");
     expect(text.slice(i, i + 4)).toBe("item");
+  });
+});
+
+describe("pickHit", () => {
+  const offs = [2, 10, 20];
+  it("finds forward from the caret and wraps", () => {
+    expect(pickHit(offs, 10, 0)).toBe(1);
+    expect(pickHit(offs, 11, 1)).toBe(2);
+    expect(pickHit(offs, 21, 1)).toBe(0);
+  });
+  it("finds back from the caret and wraps", () => {
+    expect(pickHit(offs, 10, -1)).toBe(0);
+    expect(pickHit(offs, 2, -1)).toBe(2);
+  });
+  it("returns -1 with no matches", () => {
+    expect(pickHit([], 0, 1)).toBe(-1);
   });
 });

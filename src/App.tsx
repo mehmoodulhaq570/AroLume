@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { unsavedFiles } from "./unsaved";
 import { ProjectView, folderName } from "./ProjectView";
 import { AppIcon } from "./components/AppIcon";
 import { Confirm } from "./components/Confirm";
@@ -83,6 +85,18 @@ export default function App() {
   // Project whose close button was clicked, waiting for the user to confirm.
   const [closing, setClosing] = useState<string | null>(null);
   const [setupHelp, setSetupHelp] = useState(false);
+  // Files with unsaved edits, shown when the window is being closed.
+  const [quitting, setQuitting] = useState<string[] | null>(null);
+  useEffect(() => {
+    const win = getCurrentWindow();
+    const off = win.onCloseRequested((e) => {
+      const files = unsavedFiles();
+      if (!files.length) return;
+      e.preventDefault();
+      setQuitting(files);
+    });
+    return () => void off.then((f) => f());
+  }, []);
   useEffect(() => {
     if (!setupHelp) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setSetupHelp(false); } };
@@ -266,6 +280,23 @@ export default function App() {
             <Welcome onOpen={() => { setSetupHelp(false); pickProject(); }} onOpenFolder={(f) => { setSetupHelp(false); addProject(f, { allowDuplicate: false }); }} onClose={() => setSetupHelp(false)} />
           </div>
         </div>
+      ) : null}
+
+      {quitting ? (
+        <Confirm
+          title="Close AroLume?"
+          body={
+            <>
+              {quitting.length === 1 ? "This file has unsaved changes:" : `${quitting.length} files have unsaved changes:`}
+              <ul className="confirm-files">{quitting.slice(0, 6).map((f, i) => <li key={i}>{f}</li>)}</ul>
+              {quitting.length > 6 ? `and ${quitting.length - 6} more. ` : null}Closing loses them.
+            </>
+          }
+          yes="Close without saving"
+          danger
+          onYes={() => void getCurrentWindow().destroy()}
+          onNo={() => setQuitting(null)}
+        />
       ) : null}
 
       {closingProject ? (

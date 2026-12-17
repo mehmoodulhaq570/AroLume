@@ -372,6 +372,7 @@ button { font: inherit; color: inherit; }
 .confirm-box { width: 440px; max-width: 90vw; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 12px; padding: 18px 20px 16px; box-shadow: 0 14px 40px rgb(var(--shadow-rgb) / calc(.6 * var(--shadow-k))); }
 .confirm-title { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
 .confirm-body { color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.confirm-files { margin: 6px 0; padding-left: 18px; font: 12px/1.5 var(--mono); color: var(--text); word-break: break-all; }
 .confirm-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .perm-btn.primary.danger { background: var(--err); color: var(--on-accent); }
 .chip svg:last-child { color: var(--muted); }
@@ -563,7 +564,9 @@ button { font: inherit; color: inherit; }
 /* Edit: same font, line height and gutter as Source, so the text does not move when switching. */
 .fv-edit { display: flex; min-height: 100%; font: 12px/1.55 var(--mono); }
 .fv-edit-gut { width: 48px; flex: none; padding: 6px 12px 30px 0; text-align: right; color: var(--lnum); white-space: pre; user-select: none; }
-.fv-edit-text { flex: 1; min-width: 0; margin: 0; padding: 6px 20px 30px 0; border: 0; outline: none; resize: none; background: transparent; color: var(--text); font: inherit; white-space: pre; overflow-y: hidden; overflow-x: auto; caret-color: var(--accent); }
+.fv-edit-box { position: relative; flex: 1; min-width: 0; display: flex; }
+.fv-edit-mirror { position: absolute; inset: 0; padding: 6px 20px 30px 0; white-space: pre; color: transparent; overflow: hidden; pointer-events: none; }
+.fv-edit-text { position: relative; flex: 1; min-width: 0; margin: 0; padding: 6px 20px 30px 0; border: 0; outline: none; resize: none; background: transparent; color: var(--text); font: inherit; white-space: pre; overflow-y: hidden; overflow-x: auto; caret-color: var(--accent); }
 .fv-edit-on .fv-row { box-shadow: inset 2px 0 0 var(--accent-line); }
 .fv-doc .md h1 { font-size: 24px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
 .fv-doc .md h2 { font-size: 19px; }
@@ -604,6 +607,9 @@ button { font: inherit; color: inherit; }
 .fv-find button:disabled { opacity: .35; cursor: default; }
 ::highlight(fv-find) { background-color: var(--find-bg); }
 ::highlight(fv-find-cur) { background-color: var(--find-cur); color: var(--on-find); }
+/* In the edit box the text is drawn by the box on top, so the current match gets a line, not a colour. */
+::highlight(fv-box) { background-color: var(--find-bg); }
+::highlight(fv-box-cur) { background-color: var(--find-bg); text-decoration: underline 2px var(--find-cur); text-underline-offset: 2px; }
 .fv-wait { background: var(--accent-bg); border-bottom-color: var(--accent-line); color: var(--text); }
 .file-dir { color: var(--faint); }
 .side-hint { padding: 4px 10px; color: var(--faint); font-size: 11.5px; }

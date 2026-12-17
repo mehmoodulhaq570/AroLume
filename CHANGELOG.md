@@ -9,7 +9,9 @@
 - Ctrl+P has a Docs filter that lists only markdown files, newest first, with how long ago each changed. Tab switches between All and Docs. The last choice is remembered.
 - Ctrl+P has a cleaner layout: a search icon, an All/Docs switch, a label over the list, and the matched letters shown in blue.
 - A Docs panel next to Changes lists every markdown file in the project, grouped by folder or newest first, with a filter box. Docs Claude changed in this chat get a dot.
-- Markdown files can be edited in the file viewer. The new Edit tab shows the text with line numbers; save with Save or Ctrl+S. Unsaved changes are marked with a dot, and leaving the file asks first. If Claude or another program changes the file while you edit, you choose to reload or overwrite. Line endings are kept.
+- Text files can be edited in the file viewer: Markdown, code and other text files (not images or files over 2 MB). The new Edit tab shows the text with line numbers; save with Save or Ctrl+S. Unsaved changes are marked with a dot, and leaving the file asks first. If Claude or another program changes the file while you edit, you choose to reload or overwrite. Line endings are kept.
+- Ctrl+F works in the Edit tab. Matches are marked in the text; Enter and Shift+Enter search from the cursor.
+- Closing the window with unsaved edits asks first and lists the files.
 
 ### Fixed
 - While Claude is working and you have typed a message, the blue button now adds it to the queue instead of stopping Claude. "Send now" is a smaller chip with an icon; Ctrl+Enter is in its tooltip. Esc, or the button with an empty box, stops Claude.
