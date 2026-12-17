@@ -104,6 +104,8 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [setupHelp]);
   const closingProject = projects.find((p) => p.id === closing) ?? null;
+  // Files with unsaved edits in the project being closed (the confirm box lists them).
+  const closingUnsaved = closingProject ? unsavedFiles(closingProject.folder) : [];
   const projectsRef = useRef(projects);
   projectsRef.current = projects;
 
@@ -302,9 +304,19 @@ export default function App() {
       {closingProject ? (
         <Confirm
           title={`Close ${folderName(closingProject.folder)}?`}
-          body={closeText(summaries[closingProject.id])}
-          yes="Close project"
-          danger={summaries[closingProject.id]?.status === "busy"}
+          body={
+            closingUnsaved.length ? (
+              <>
+                {closingUnsaved.length === 1 ? "This file has unsaved changes:" : `${closingUnsaved.length} files have unsaved changes:`}
+                <ul className="confirm-files">{closingUnsaved.slice(0, 6).map((f, i) => <li key={i}>{f}</li>)}</ul>
+                {closingUnsaved.length > 6 ? `and ${closingUnsaved.length - 6} more. ` : null}Closing loses them. {closeText(summaries[closingProject.id])}
+              </>
+            ) : (
+              closeText(summaries[closingProject.id])
+            )
+          }
+          yes={closingUnsaved.length ? "Close without saving" : "Close project"}
+          danger={closingUnsaved.length > 0 || summaries[closingProject.id]?.status === "busy"}
           onYes={() => {
             closeProject(closingProject.id);
             setClosing(null);

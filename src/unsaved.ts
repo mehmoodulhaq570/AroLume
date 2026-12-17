@@ -7,5 +7,6 @@ export function markUnsaved(cwd: string, path: string, on: boolean) {
   else files.delete(key);
 }
 
-/** Paths of files with unsaved edits, in the order they were first changed. */
-export const unsavedFiles = (): string[] => [...files.values()];
+/** Paths of files with unsaved edits, in the order they were first changed. With a folder: only that project's files. */
+export const unsavedFiles = (folder?: string): string[] =>
+  [...files.entries()].filter(([key]) => folder === undefined || key.startsWith(`${folder}\n`)).map(([, path]) => path);

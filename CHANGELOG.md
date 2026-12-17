@@ -3,7 +3,10 @@
 ## [Unreleased]
 
 ### Changed
-- Message box: the model chip shows "Default (rec)" instead of "Default (recommended)". The model chip can shrink when space is short, so the send button stays inside the box.
+- Message box: the model chip shows "Default" instead of "Default (recommended)". The model chip can shrink when space is short, so the send button stays inside the box.
+
+### Fixed
+- Closing a project from the left rail now warns when it has files with unsaved edits, and lists them.
 
 ## [0.4.1] - 2026-12-17
 
