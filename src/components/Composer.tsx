@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { Attachment, ModelInfo, PermissionMode, SlashCommand, Status } from "../claude/useClaude";
 import { accountName, currentAccount, type Account } from "../accounts";
@@ -147,16 +147,35 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
   const levels = effortLevels(info);
   const fastOk = info ? info.fast : true;
   const fastOff = fastOffText(fastMode);
-  // Narrow composer: shorter chip labels so the row stays on one line.
+  // Shorter chip labels whenever the full row does not fit, so the send button stays in the box.
+  // The row's width depends on what is shown (account, context ring, Send now), so measure it.
   const form = useRef<HTMLFormElement>(null);
-  const [narrow, setNarrow] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
+  // Levels: 0 full labels, 1 short labels, 2 short labels and the row wraps to a second line.
+  // needs[l] is the width the row needed at level l, so we only step back once it fits again.
+  const needs = useRef([0, 0]);
+  const [fitLevel, setFitLevel] = useState(0);
+  const narrow = fitLevel >= 1;
+  const fit = useCallback(() => {
+    const b = bar.current;
+    if (!b) return;
+    setFitLevel((l) => {
+      if (l < 2 && b.scrollWidth > b.clientWidth + 1) {
+        needs.current[l] = b.scrollWidth;
+        return l + 1;
+      }
+      if (l > 0 && b.clientWidth >= needs.current[l - 1]) return l - 1;
+      return l;
+    });
+  }, []);
+  useLayoutEffect(fit);
   useEffect(() => {
     const el = form.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setNarrow(el.clientWidth < 620));
+    const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [fit]);
   const canSend = status === "ready" && (text.trim().length > 0 || images.length > 0);
 
   /** Attach image files from paste, drop or the + button. Other files are refused with a note. */
@@ -415,7 +434,7 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
             }
           }}
         />
-        <div className="composer-bar">
+        <div className={`composer-bar${fitLevel === 2 ? " wrap" : ""}`} ref={bar}>
           <button type="button" className="chip icon-only" aria-label="Add images" title="Add images (or paste with Ctrl+V, or drop them here)" onClick={() => fileInput.current?.click()} disabled={status === "exited" || status === "idle"}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" /></svg>
           </button>
