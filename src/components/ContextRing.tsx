@@ -6,15 +6,14 @@ interface Props {
   max: number;
   /** Count read from the saved chat, not yet confirmed by Claude. */
   estimated?: boolean;
-  /** Show only the used tokens next to the ring. */
-  short?: boolean;
   fmt: (n: number) => string;
   /** Runs /compact; left out when Claude can't take a message right now. */
   onCompact?: () => void;
 }
 
-/** Context use as a small ring that fills clockwise. Hover or click shows the numbers and "Compact now". */
-export function ContextRing({ tokens, max, estimated, short, fmt, onCompact }: Props) {
+/** Context use as a small ring that fills clockwise, no text (the status bar shows the count).
+ *  Hover or click shows the numbers and "Compact now". */
+export function ContextRing({ tokens, max, estimated, fmt, onCompact }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
   const ratio = max > 0 ? Math.min(1, tokens / max) : 0;
@@ -43,11 +42,8 @@ export function ContextRing({ tokens, max, estimated, short, fmt, onCompact }: P
 
   return (
     <span className={`ctx${open ? " open" : ""}`} ref={root}>
-      <button type="button" className="ctx-btn" aria-label={`Context: ${approx}${pct}% used`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="ctx-btn" aria-label={`Context: ${approx}${fmt(tokens)} of ${fmt(max)} (${pct}%)`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className={`ring ${tone}`} style={{ ["--p" as string]: Math.max(ratio * 100, tokens > 0 ? 2 : 0) }} aria-hidden="true" />
-        {approx}
-        {fmt(tokens)}
-        {short ? null : ` / ${fmt(max)}`}
       </button>
       <span className="ctx-card" role="status">
         <b>

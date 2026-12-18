@@ -10,7 +10,7 @@
 
 ### Fixed
 - Closing a project from the left rail now warns when it has files with unsaved edits, and lists them.
-- Message box: the send button no longer leaves the box while Claude is working (with the context ring and Send now shown). Labels now get shorter whenever the row does not fit, and as a last step the row wraps to a second line.
+- Message box: the send button no longer leaves the box while Claude is working. The row now has two parts: settings on the left, which get shorter labels and then only icons when space is short, and the context ring, Send now and send on the right, which always keep their size. Send now is a round icon button. The context ring shows no number; the status bar and the ring's tooltip still show it.
 
 ## [0.4.1] - 2026-12-17
 

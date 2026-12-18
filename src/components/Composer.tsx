@@ -151,11 +151,13 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
   // The row's width depends on what is shown (account, context ring, Send now), so measure it.
   const form = useRef<HTMLFormElement>(null);
   const bar = useRef<HTMLDivElement>(null);
-  // Levels: 0 full labels, 1 short labels, 2 short labels and the row wraps to a second line.
-  // needs[l] is the width the row needed at level l, so we only step back once it fits again.
+  // The bar's left part holds the settings chips and gives up space; the right part (ring, Send now,
+  // send) has a fixed size. Levels for the left part: 0 full labels, 1 short labels, 2 icons only.
+  // needs[l] is the width the left part needed at level l, so we only step back once it fits again.
   const needs = useRef([0, 0]);
   const [fitLevel, setFitLevel] = useState(0);
   const narrow = fitLevel >= 1;
+  const icons = fitLevel >= 2;
   const fit = useCallback(() => {
     const b = bar.current;
     if (!b) return;
@@ -434,7 +436,8 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
             }
           }}
         />
-        <div className={`composer-bar${fitLevel === 2 ? " wrap" : ""}`} ref={bar}>
+        <div className="composer-bar">
+          <div className="bar-left" ref={bar}>
           <button type="button" className="chip icon-only" aria-label="Add images" title="Add images (or paste with Ctrl+V, or drop them here)" onClick={() => fileInput.current?.click()} disabled={status === "exited" || status === "idle"}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" /></svg>
           </button>
@@ -457,12 +460,16 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
               options={accounts.map((a) => ({ value: a.id, label: a.email ?? a.dir, description: `${a.plan ? a.plan + " · " : ""}${a.dir}${a.id === "" ? " (default)" : ""}`, group: "Account for this project" }))}
               onChange={onAccount}
               disabled={!canPickAccount}
-              wrapClass="chip-acct"
+              wrapClass={icons ? "chip-acct chip-iconish" : "chip-acct"}
               text={
-                <>
-                  <span className="chip-name">{accountName(shownAccount)}</span>
-                  {shownAccount.plan ? <span className="chip-plan">{shownAccount.plan}</span> : null}
-                </>
+                icons ? (
+                  ""
+                ) : (
+                  <>
+                    {narrow && shownAccount.plan ? null : <span className="chip-name">{accountName(shownAccount)}</span>}
+                    {shownAccount.plan ? <span className="chip-plan">{shownAccount.plan}</span> : null}
+                  </>
+                )
               }
               title={`Signed in as ${shownAccount.email ?? "unknown"} (${shownAccount.dir}). Switching starts a new chat.`}
               tone={shownAccount.id ? "accent" : "plain"}
@@ -479,7 +486,9 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
             wrapClass="chip-model"
             text={
               <span className="chip-name">
-                {modelPick === "" && model ? prettyModel(model) : shortRec(modelOptions(models).find((o) => o.value === modelPick)?.label ?? "Model")}
+                {((name: string) => (icons ? name.split(" ")[0] : name))(
+                  modelPick === "" && model ? prettyModel(model) : shortRec(modelOptions(models).find((o) => o.value === modelPick)?.label ?? "Model"),
+                )}
               </span>
             }
             icon={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z" /></svg>}
@@ -493,7 +502,8 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
               disabled={busy}
               title="How much Claude thinks. Applies from your next message; the chat stays."
               tone={effort && levels.includes(effort) ? "accent" : "plain"}
-              text={narrow ? effortLabel(levels.includes(effort) ? effort : "") : <>Effort <span className="chip-v">{effortLabel(levels.includes(effort) ? effort : "")}</span></>}
+              wrapClass={icons ? "chip-iconish" : undefined}
+              text={icons ? "" : narrow ? effortLabel(levels.includes(effort) ? effort : "") : <>Effort <span className="chip-v">{effortLabel(levels.includes(effort) ? effort : "")}</span></>}
               icon={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 1 9 9h-9z" fill="currentColor" /></svg>}
               footer={
                 onFast && fastOk ? (
@@ -532,7 +542,8 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
             options={MODES}
             onChange={onMode}
             title="Permission mode (Shift+Tab to switch)"
-            text={narrow && mode === "bypassPermissions" ? "Allow all" : undefined}
+            wrapClass={icons ? "chip-iconish" : undefined}
+            text={icons ? "" : narrow && mode === "bypassPermissions" ? "Allow all" : undefined}
             tone={mode === "bypassPermissions" ? "danger" : mode !== "default" ? "accent" : "plain"}
             icon={
               mode === "bypassPermissions" ? (
@@ -551,25 +562,25 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
               disabled={busy}
               title={mcp ? "MCP servers are on for this project" : "MCP servers are off for this project, which saves RAM"}
               tone={mcp ? "accent" : "plain"}
-              text={narrow ? "" : undefined}
+              wrapClass={icons ? "chip-iconish" : undefined}
+              text={icons ? "" : narrow ? (mcp ? "On" : "Off") : undefined}
               icon={<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4" /></svg>}
             />
           ) : null}
-          <span className="grow-left" />
+          </div>
+          <div className="bar-right">
           {contextTokens > 0 ? (
             <ContextRing
               tokens={contextTokens}
               max={ctxMax}
               estimated={contextEstimated}
-              short={narrow}
               fmt={fmtTokens}
               onCompact={status === "ready" ? () => onSend("/compact") : undefined}
             />
           ) : null}
           {queueing && hasContent && onSendNow ? (
-            <button type="button" className="chip send-now" title="Stop Claude and send this message now (Ctrl+Enter)" onClick={() => submit(true)}>
+            <button type="button" className="chip icon-only send-now" aria-label="Send now" title="Send now: stop Claude and send this message (Ctrl+Enter)" onClick={() => submit(true)}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4l10 8-10 8zM19 5v14" /></svg>
-              {narrow ? null : "Send now"}
             </button>
           ) : null}
           {queueing && hasContent ? (
@@ -585,6 +596,7 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5" /><polyline points="5 12 12 5 19 12" /></svg>
             </button>
           )}
+          </div>
         </div>
       </form>
     </div>

@@ -401,24 +401,26 @@ button { font: inherit; color: inherit; }
 .queue-edit { flex: 1; min-width: 0; height: 24px; padding: 0 6px; border: 1px solid var(--accent); border-radius: 5px; background: var(--bg); color: var(--text); font: 12.5px var(--font); outline: none; }
 .queue-btn { width: 24px; height: 24px; flex: none; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer; }
 .queue-btn:hover { background: var(--hover); color: var(--text); }
-.send-now { flex: none; }
-.send-now { gap: 5px; padding: 0 11px; color: var(--muted); }
+.send-now { flex: none; color: var(--muted); }
 .send-now:hover { color: var(--text); }
 .send-now svg { color: currentColor !important; }
 .meter { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
-/* Composer row stays on one line: only the account chip may shrink. */
+/* Composer row: settings on the left give up space (short labels, then icons, chosen in Composer
+   by measuring); actions on the right have a fixed size, so the send button never leaves the box. */
+.composer-bar { min-width: 0; }
+.bar-left { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.bar-right { flex: none; margin-left: auto; display: flex; align-items: center; gap: 6px; padding-left: 8px; border-left: 1px solid var(--hover); }
 .composer-bar .chip { white-space: nowrap; }
 .composer-bar .chip svg { flex: none; }
-.composer-bar > .chip-wrap, .composer-bar > .chip, .composer-bar > .send { flex: none; }
-.composer-bar > .chip-acct { flex: 0 1 auto; min-width: 104px; }
+.bar-left > .chip-wrap, .bar-left > .chip { flex: none; }
+.bar-left > .chip-acct { flex: 0 1 auto; min-width: 64px; }
 .chip-acct .chip { max-width: 100%; }
-/* The model chip may shrink too (ellipsis), so the send button never leaves the box. */
-.composer-bar > .chip-model { flex: 0 1 auto; min-width: 72px; }
+.bar-left > .chip-model { flex: 0 1 auto; min-width: 72px; }
 .chip-model .chip { max-width: 100%; }
-.composer-bar { min-width: 0; }
-/* Last resort when even short labels do not fit: wrap, send button stays at the right end. */
-.composer-bar.wrap { flex-wrap: wrap; row-gap: 6px; }
-.composer-bar.wrap > .send { margin-left: auto; }
+/* Icon-only settings chip: no caret, round like the image button. */
+.bar-left > .chip-iconish { flex: none; min-width: 0; }
+.chip-iconish .chip { width: 28px; padding: 0; justify-content: center; }
+.chip-iconish .chip > svg + svg { display: none; }
 .chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chip-plan { flex: none; font-size: 10.5px; font-weight: 600; color: var(--accent); background: var(--accent-bg); border-radius: 4px; padding: 0 5px; }
 .ctx { position: relative; flex: none; }

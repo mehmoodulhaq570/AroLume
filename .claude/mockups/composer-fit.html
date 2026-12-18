@@ -1,0 +1,177 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Composer: today vs proposal</title>
+<style>
+  :root { --bg:#f7f7f8; --box:#fff; --border:#d9d9de; --hover:#ececf0; --text:#1f2328; --muted:#6b6f76; --accent:#2563eb; --accent-bg:#e5edff; --err:#d12f2f; --err-bg:#fde8e8; --err-line:#f1a5a5; }
+  body { margin:0; padding:24px 32px 60px; background:var(--bg); font:13px "Segoe UI", sans-serif; color:var(--text); }
+  h1 { font-size:20px; margin:0 0 4px; }
+  h2 { font-size:15px; margin:34px 0 4px; }
+  p.note { margin:2px 0 12px; color:var(--muted); max-width:980px; }
+  .label { font-size:12px; font-weight:600; color:var(--muted); margin:16px 0 6px; }
+  .label b { color:var(--err); } .label i { color:#16803c; font-style:normal; }
+  .box { background:var(--box); border:1px solid var(--border); border-radius:12px; padding:12px 14px 10px; box-sizing:border-box; }
+  .w-wide { width:975px; } .w-mid { width:780px; } .w-narrow { width:620px; }
+  .text { height:42px; color:var(--text); }
+  .text.ph { color:var(--muted); }
+  .bar { display:flex; align-items:center; gap:8px; }
+  .chip { height:28px; display:inline-flex; align-items:center; gap:6px; padding:0 10px; border-radius:14px; background:var(--hover); font-size:12px; font-weight:500; white-space:nowrap; flex:none; }
+  .chip .v { color:var(--muted); font-weight:400; }
+  .chip.icon { width:28px; padding:0; justify-content:center; }
+  .chip.danger { color:var(--err); background:var(--err-bg); box-shadow:inset 0 0 0 1px var(--err-line); }
+  .plan { font-size:10.5px; font-weight:600; color:var(--accent); background:var(--accent-bg); border-radius:4px; padding:0 5px; }
+  .ring { width:14px; height:14px; border-radius:50%; background:conic-gradient(var(--accent) 0 12%, #d0d0d6 12% 100%); -webkit-mask:radial-gradient(circle, transparent 4.5px, #000 5px); mask:radial-gradient(circle, transparent 4.5px, #000 5px); flex:none; }
+  .ctx { display:inline-flex; align-items:center; gap:7px; color:var(--muted); font-size:12px; white-space:nowrap; flex:none; padding:0 4px; }
+  .send { width:32px; height:32px; border-radius:50%; background:var(--accent); color:#fff; display:inline-flex; align-items:center; justify-content:center; flex:none; }
+  .sendnow { color:var(--muted); }
+  /* proposal */
+  .left { display:flex; align-items:center; gap:8px; flex:1 1 auto; min-width:0; overflow:hidden; }
+  .right { display:flex; align-items:center; gap:6px; flex:none; margin-left:auto; padding-left:8px; border-left:1px solid var(--hover); }
+  .tip { position:relative; }
+  .tip::after { content:attr(data-tip); position:absolute; bottom:36px; right:0; background:#1f2328; color:#fff; font-size:11px; padding:3px 7px; border-radius:5px; white-space:nowrap; }
+  table { border-collapse:collapse; margin-top:10px; font-size:12.5px; }
+  td, th { border:1px solid var(--border); padding:6px 10px; text-align:left; vertical-align:top; background:#fff; }
+  th { background:#f0f0f3; }
+</style>
+</head>
+<body>
+<h1>Message box: today vs proposal</h1>
+<p class="note">Light theme. Widths: 975 px (your window), 780 px and 620 px. "Busy" = Claude is working and you typed text, so "Send now" shows.</p>
+
+<!-- ====== TODAY ====== -->
+<h2>Today (version you are running, 0.4.0)</h2>
+<p class="note">Short labels only start below 620 px. Above that, the busy row is wider than the box and the send button sticks out.</p>
+
+<div class="label">Idle, 975 px — <i>fits</i></div>
+<div class="box w-wide"><div class="text ph">Ask Claude...</div>
+  <div class="bar">
+    <span class="chip icon">🖼</span>
+    <span class="chip">👤 m... <span class="plan">Ultra</span></span>
+    <span class="chip">✦ Opus 5.5</span>
+    <span class="chip">◔ Effort <span class="v">Default</span></span>
+    <span class="chip danger">⚡ Allow everything ▾</span>
+    <span class="chip">🔌 MCP off</span>
+    <span class="ctx"><span class="ring"></span>106k / 1M</span>
+    <span class="send">↑</span>
+  </div></div>
+
+<div class="label">Busy, 975 px — <b>send button outside the box</b> (your screenshot)</div>
+<div class="box w-wide"><div class="text">ok</div>
+  <div class="bar">
+    <span class="chip icon">🖼</span>
+    <span class="chip">👤 m... <span class="plan">Ultra</span></span>
+    <span class="chip">✦ Opus 5.5</span>
+    <span class="chip">◔ Effort <span class="v">Default</span></span>
+    <span class="chip danger">⚡ Allow everything ▾</span>
+    <span class="chip">🔌 MCP off</span>
+    <span class="ctx"><span class="ring"></span>106k / 1M</span>
+    <span class="chip sendnow">⏭ Send now</span>
+    <span class="send">↑</span>
+  </div></div>
+
+<div class="label">Busy, 780 px — <b>worse</b></div>
+<div class="box w-mid"><div class="text">ok</div>
+  <div class="bar">
+    <span class="chip icon">🖼</span>
+    <span class="chip">👤 m... <span class="plan">Ultra</span></span>
+    <span class="chip">✦ Opus 5.5</span>
+    <span class="chip">◔ Effort <span class="v">Default</span></span>
+    <span class="chip danger">⚡ Allow everything ▾</span>
+    <span class="chip">🔌 MCP off</span>
+    <span class="ctx"><span class="ring"></span>106k / 1M</span>
+    <span class="chip sendnow">⏭ Send now</span>
+    <span class="send">↑</span>
+  </div></div>
+
+<!-- ====== PROPOSAL ====== -->
+<h2>Proposal</h2>
+<p class="note">
+Split the row in two parts.<br>
+<b>Left = settings</b> (account, model, effort, permissions, MCP). This part gives up space when needed: first the labels get shorter, then chips become icons.<br>
+<b>Right = actions</b> (context ring, Send now, send). Fixed size, always visible, always inside the box. The token number stays in the status bar and in the ring's tooltip, so the ring has no text next to it.<br>
+"Send now" becomes a small round icon button next to the send button (tooltip "Send now: stop Claude and send this").
+</p>
+
+<div class="label">Idle, 975 px — <i>fits</i></div>
+<div class="box w-wide"><div class="text ph">Ask Claude...</div>
+  <div class="bar">
+    <div class="left">
+      <span class="chip icon">🖼</span>
+      <span class="chip">👤 m... <span class="plan">Ultra</span></span>
+      <span class="chip">✦ Opus 5.5</span>
+      <span class="chip">◔ Effort <span class="v">Default</span></span>
+      <span class="chip danger">⚡ Allow everything ▾</span>
+      <span class="chip">🔌 MCP off</span>
+    </div>
+    <div class="right">
+      <span class="ctx" title="106k / 1M tokens"><span class="ring"></span></span>
+      <span class="send">↑</span>
+    </div>
+  </div></div>
+
+<div class="label">Busy, 975 px — <i>fits, nothing shortened</i></div>
+<div class="box w-wide"><div class="text">ok</div>
+  <div class="bar">
+    <div class="left">
+      <span class="chip icon">🖼</span>
+      <span class="chip">👤 m... <span class="plan">Ultra</span></span>
+      <span class="chip">✦ Opus 5.5</span>
+      <span class="chip">◔ Effort <span class="v">Default</span></span>
+      <span class="chip danger">⚡ Allow everything ▾</span>
+      <span class="chip">🔌 MCP off</span>
+    </div>
+    <div class="right">
+      <span class="ctx"><span class="ring"></span></span>
+      <span class="chip icon sendnow tip" data-tip="Send now: stop Claude and send this">⏭</span>
+      <span class="send">↑</span>
+    </div>
+  </div></div>
+
+<div class="label">Busy, 780 px — <i>fits: shorter labels</i></div>
+<div class="box w-mid"><div class="text">ok</div>
+  <div class="bar">
+    <div class="left">
+      <span class="chip icon">🖼</span>
+      <span class="chip">👤 <span class="plan">Ultra</span></span>
+      <span class="chip">✦ Opus 5.5</span>
+      <span class="chip">◔ Default</span>
+      <span class="chip danger">⚡ Allow all ▾</span>
+      <span class="chip">🔌 Off</span>
+    </div>
+    <div class="right">
+      <span class="ctx"><span class="ring"></span></span>
+      <span class="chip icon sendnow">⏭</span>
+      <span class="send">↑</span>
+    </div>
+  </div></div>
+
+<div class="label">Busy, 620 px — <i>fits: settings become icons</i> (hover shows the full name)</div>
+<div class="box w-narrow"><div class="text">ok</div>
+  <div class="bar">
+    <div class="left">
+      <span class="chip icon">🖼</span>
+      <span class="chip icon">👤</span>
+      <span class="chip">✦ Opus</span>
+      <span class="chip icon">◔</span>
+      <span class="chip icon danger">⚡</span>
+      <span class="chip icon">🔌</span>
+    </div>
+    <div class="right">
+      <span class="ctx"><span class="ring"></span></span>
+      <span class="chip icon sendnow">⏭</span>
+      <span class="send">↑</span>
+    </div>
+  </div></div>
+
+<h2>Summary</h2>
+<table>
+  <tr><th></th><th>Today</th><th>Proposal</th></tr>
+  <tr><td>Send button</td><td>Can leave the box when busy</td><td>Always inside (right part has a fixed size)</td></tr>
+  <tr><td>Token number</td><td>Next to the ring and in the status bar</td><td>Status bar + ring tooltip only</td></tr>
+  <tr><td>Send now</td><td>Chip with text</td><td>Round icon button with tooltip</td></tr>
+  <tr><td>Little space</td><td>Short labels below 620 px only</td><td>Step 1 short labels, step 2 icons only</td></tr>
+  <tr><td>Wrapping to 2 lines</td><td>No</td><td>No (the wrap fix from today, commit 4b23151, would be replaced)</td></tr>
+</table>
+</body>
+</html>
