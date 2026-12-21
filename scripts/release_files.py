@@ -10,13 +10,14 @@ import argparse
 import datetime
 import hashlib
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "mehmoodulhaq570/AroLume"
-BUNDLE = Path("D:/cargo-target/arolume/release/bundle/nsis")
+BUNDLE = Path(os.environ.get("CARGO_TARGET_DIR", "D:/cargo-target/arolume")) / "release/bundle/nsis"
 
 
 def changelog_notes(version: str) -> str:

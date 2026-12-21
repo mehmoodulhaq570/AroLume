@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-21
+
 ### Added
 - `/effort [level]` and `/fast [on|off]` in the `/` menu. They do the same as the Effort chip and the fast mode switch. `/effort` alone shows the current level and the choices.
 
