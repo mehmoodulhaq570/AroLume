@@ -153,6 +153,21 @@ pub fn load_session(app: tauri::AppHandle, cwd: String, id: String, account: Opt
     Ok(lines)
 }
 
+/// Deletes a stored chat: its transcript, its helper-agent folder and the app's saved thinking.
+#[tauri::command]
+pub fn delete_session(app: tauri::AppHandle, cwd: String, id: String, account: Option<String>) -> Result<(), String> {
+    if !valid_id(&id) {
+        return Err("Bad session id".into());
+    }
+    let dir = project_dir(&cwd, account.as_deref()).ok_or("No home folder")?;
+    std::fs::remove_file(dir.join(format!("{id}.jsonl"))).map_err(|e| format!("Could not delete the chat: {e}"))?;
+    let _ = std::fs::remove_dir_all(dir.join(&id));
+    if let Some(p) = thinking_file(&app, &id) {
+        let _ = std::fs::remove_file(p);
+    }
+    Ok(())
+}
+
 /// One helper agent's lines, read when its Agent call finishes, so the live chat shows its messages too.
 #[tauri::command]
 pub fn load_helper(cwd: String, session: String, tool: String, account: Option<String>) -> Result<Vec<Value>, String> {

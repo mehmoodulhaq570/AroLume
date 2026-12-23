@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- A ⋯ menu on the current chat in the sidebar: New chat, Copy session ID and Delete chat. Delete asks first, then removes the chat from disk and starts a new one.
+
 ### Fixed
 - Mermaid charts now show their colours and styles. Before, the installed app's security policy blocked them.
 

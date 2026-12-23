@@ -836,3 +836,12 @@ button { font: inherit; color: inherit; }
 .chip.fast-chip { background: var(--warn-bg); color: var(--warn); }
 .chip.fast-chip.off { background: var(--hover); color: var(--muted); }
 .chip.fast-chip.off .bolt { opacity: .6; }
+
+/* Current chat row: options menu */
+.sess-menu-wrap { position: relative; margin-left: auto; flex: none; }
+.sess-more { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.sess-more:hover, .sess-more[aria-expanded="true"] { background: var(--raised); color: var(--text); }
+.chip-menu.sess-menu { left: auto; right: 0; bottom: auto; top: calc(100% + 4px); }
+.sess-menu button { display: block; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; white-space: nowrap; cursor: pointer; }
+.sess-menu button:hover, .sess-menu button:focus-visible { background: var(--hover); }
+.sess-menu button.danger { color: var(--err); }

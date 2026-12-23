@@ -409,6 +409,39 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
     [folder, start, leave],
   );
 
+  // Menu on the current chat row in the sidebar.
+  const [chatMenu, setChatMenu] = useState(false);
+  const [askDelete, setAskDelete] = useState(false);
+  useEffect(() => {
+    if (!chatMenu) return;
+    const close = (e: Event) => {
+      if (!(e.target as HTMLElement | null)?.closest?.(".sess-menu-wrap")) setChatMenu(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setChatMenu(false);
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [chatMenu]);
+  // Start a new chat first, so the old process lets go of the file, then delete it.
+  const deleteChat = useCallback(
+    (sid: string) =>
+      leave(async () => {
+        setOpenFile(null);
+        setAttach(null);
+        await start(folder);
+        try {
+          await invoke("delete_session", { cwd: folder, id: sid, account });
+          setPast((p) => p.filter((x) => x.id !== sid));
+        } catch (e) {
+          notice(String(e), "error");
+        }
+      }),
+    [folder, account, start, leave, notice],
+  );
+
   const commands = useMemo(() => withAppCommands(state.commands), [state.commands]);
 
   /** Slash commands the app does itself; everything else goes to the CLI as typed. */
@@ -554,6 +587,20 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
               <div className="session active">
                 <span className="sdot" aria-hidden="true" />
                 <span className="session-title">{title}</span>
+                {state.sessionId && firstUser ? (
+                  <span className="sess-menu-wrap">
+                    <button className="sess-more" onClick={() => setChatMenu((o) => !o)} aria-haspopup="menu" aria-expanded={chatMenu} title="Chat options" aria-label="Chat options">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+                    </button>
+                    {chatMenu ? (
+                      <div className="chip-menu sess-menu" role="menu">
+                        <button role="menuitem" onClick={() => (setChatMenu(false), newSession())}>New chat</button>
+                        <button role="menuitem" onClick={() => (setChatMenu(false), navigator.clipboard.writeText(state.sessionId ?? "").catch(() => {}))}>Copy session ID</button>
+                        <button role="menuitem" className="danger" onClick={() => (setChatMenu(false), setAskDelete(true))}>Delete chat</button>
+                      </div>
+                    ) : null}
+                  </span>
+                ) : null}
               </div>
               {[
                 { label: "Today", rows: others.filter((p) => isToday(p.modified)) },
@@ -688,6 +735,19 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
             applyMode("bypassPermissions");
           }}
           onNo={() => setAskBypass(false)}
+        />
+      ) : null}
+      {askDelete && state.sessionId ? (
+        <Confirm
+          title="Delete this chat?"
+          body={<>"{title.slice(0, 80)}" is removed from disk and cannot be resumed again. Files Claude changed stay as they are.</>}
+          yes="Delete"
+          danger
+          onYes={() => {
+            setAskDelete(false);
+            deleteChat(state.sessionId!);
+          }}
+          onNo={() => setAskDelete(false)}
         />
       ) : null}
       {askFast ? (

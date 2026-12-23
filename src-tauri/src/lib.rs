@@ -44,6 +44,7 @@ pub fn run() {
             files::open_in_editor,
             sessions::list_sessions,
             sessions::load_session,
+            sessions::delete_session,
             sessions::save_thinking,
             sessions::load_helper,
             pty::pty_shells,
