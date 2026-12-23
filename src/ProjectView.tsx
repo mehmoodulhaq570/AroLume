@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ProjectSummary, Overview } from "./projects";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
-import { isPermissionMode, useClaude, type Attachment, type PermissionDecision, type PermissionMode, type PermissionRequest } from "./claude/useClaude";
+import { isPermissionMode, isWorking, useClaude, type Attachment, type PermissionDecision, type PermissionMode, type PermissionRequest } from "./claude/useClaude";
 import type { Account } from "./accounts";
 import { Confirm } from "./components/Confirm";
 import { Chat } from "./components/Chat";
@@ -54,7 +54,7 @@ interface Props {
 
 /** Everything for one project: sessions, chat, terminals and changes. Stays mounted when you switch away. */
 export function ProjectView({ id, folder, active, overview, onFolder, onSummary }: Props) {
-  const { state, start: startRaw, sleep, send: sendRaw, interrupt, respond: respondRaw, setMode: setModeLive, notice } = useClaude(id);
+  const { state, chatKey, background, show, close, start: startRaw, sleep, send: sendRaw, interrupt, respond: respondRaw, setMode: setModeLive, notice } = useClaude(id);
   const [modelPick, setModelPick] = useState("");
   const [mode, setMode] = useState<PermissionMode>("default");
   // MCP servers per project, off unless turned on: each one can hold hundreds of MB of RAM.
@@ -193,14 +193,16 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
     return () => clearTimeout(t);
   }, [active, state.status, sleep]);
 
-  // Tell the rail what this project is doing.
-  const first = state.pending[0];
+  // Tell the rail what this project is doing, hidden chats included.
+  const asking = [state, ...background.map((b) => b.state)].flatMap((s) => s.pending);
+  const busy = state.status === "busy" || background.some((b) => isWorking(b.state));
+  const first = asking[0];
   const pendingText = first
     ? `${first.displayName}${typeof first.input.command === "string" ? ` ${first.input.command}` : typeof first.input.file_path === "string" ? ` ${relPath(first.input.file_path, folder)}` : ""}`
     : null;
   useEffect(() => {
-    onSummary(id, { status: state.status, pending: state.pending.length, pendingText, model: state.model, tokens: state.contextTokens });
-  }, [id, onSummary, state.status, state.pending.length, pendingText, state.model, state.contextTokens]);
+    onSummary(id, { status: busy ? "busy" : state.status, pending: asking.length, pendingText, model: state.model, tokens: state.contextTokens });
+  }, [id, onSummary, busy, state.status, asking.length, pendingText, state.model, state.contextTokens]);
 
   // Focus the message box when this project is shown.
   useEffect(() => {
@@ -220,7 +222,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   useEffect(() => {
     if (!folder || (state.status !== "ready" && state.status !== "exited")) return;
     invoke<typeof past>("list_sessions", { cwd: folder, account }).then(setPast).catch(() => setPast([]));
-  }, [folder, account, state.status]);
+  }, [folder, account, state.status, chatKey, background.length]);
 
   // Branch and changed files for the status bar, refreshed after each turn.
   useEffect(() => {
@@ -409,6 +411,18 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
     [folder, start, leave],
   );
 
+  // Back to a chat that kept working. It gets the permission mode now picked, so the picker stays true.
+  const openRunning = useCallback(
+    (key: string) =>
+      leave(() => {
+        setOpenFile(null);
+        setAttach(null);
+        show(key);
+        setModeLive(picks.current.mode);
+      }),
+    [leave, show, setModeLive],
+  );
+
   // Menu on the current chat row in the sidebar.
   const [chatMenu, setChatMenu] = useState(false);
   const [askDelete, setAskDelete] = useState(false);
@@ -429,9 +443,12 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   const deleteChat = useCallback(
     (sid: string) =>
       leave(async () => {
+        const old = chatKey;
         setOpenFile(null);
         setAttach(null);
         await start(folder);
+        // A working chat was only moved aside: stop it before its file is removed.
+        if (isWorking(state)) await close(old);
         try {
           await invoke("delete_session", { cwd: folder, id: sid, account });
           setPast((p) => p.filter((x) => x.id !== sid));
@@ -439,7 +456,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
           notice(String(e), "error");
         }
       }),
-    [folder, account, start, leave, notice],
+    [folder, account, start, leave, notice, chatKey, state, close],
   );
 
   const commands = useMemo(() => withAppCommands(state.commands), [state.commands]);
@@ -466,38 +483,55 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
     [commands, state.items, state.models, state.fastMode, modelPick, effort, fast, newSession, pickModel, pickEffort, pickFast, notice, sendRaw],
   );
 
-  // Messages typed while Claude works go out one by one when it is free.
+  // Messages typed while Claude works go out one by one when it is free. Each chat has its own queue.
   // Stop pauses the queue; "Send now" stops the turn and sends one message first.
-  const [queue, setQueue] = useState<Queued[]>([]);
-  const [queuePaused, setQueuePaused] = useState(false);
+  const [queues, setQueues] = useState<Record<string, { items: Queued[]; paused: boolean }>>({});
+  const { items: queue, paused: queuePaused } = queues[chatKey] ?? { items: [], paused: false };
+  const editQueue = useCallback(
+    (key: string, fn: (items: Queued[]) => Queued[], paused?: boolean) =>
+      setQueues((all) => {
+        const q = all[key] ?? { items: [], paused: false };
+        return { ...all, [key]: { items: fn(q.items), paused: paused ?? q.paused } };
+      }),
+    [],
+  );
+  const setQueue = (fn: (items: Queued[]) => Queued[]) => editQueue(chatKey, fn);
+  const setQueuePaused = (paused: boolean) => editQueue(chatKey, (q) => q, paused);
   const queueId = useRef(0);
-  const sendFirst = useRef<Queued | null>(null);
-  const enqueue = useCallback((text: string, images: Attachment[]) => setQueue((q) => [...q, { id: ++queueId.current, text, images }]), []);
+  const enqueue = useCallback((text: string, images: Attachment[]) => editQueue(chatKey, (q) => [...q, { id: ++queueId.current, text, images }]), [chatKey, editQueue]);
   const stop = useCallback(() => {
-    setQueuePaused(true);
+    editQueue(chatKey, (q) => q, true);
     interrupt();
-  }, [interrupt]);
+  }, [chatKey, editQueue, interrupt]);
   const sendNow = useCallback(
     (text: string, images: Attachment[]) => {
-      sendFirst.current = { id: 0, text, images };
+      editQueue(chatKey, (q) => [{ id: ++queueId.current, text, images }, ...q], false);
       interrupt();
     },
-    [interrupt],
+    [chatKey, editQueue, interrupt],
   );
   useEffect(() => {
-    if (state.status !== "ready" || state.pending.length) return;
-    const first = sendFirst.current;
-    if (first) {
-      sendFirst.current = null;
-      setQueuePaused(false);
-      send(first.text, first.images);
-      return;
-    }
-    if (queuePaused || queue.length === 0) return;
-    const [next, ...rest] = queue;
-    setQueue(rest);
+    if (state.status !== "ready" || state.pending.length || queuePaused || queue.length === 0) return;
+    const [next] = queue;
+    editQueue(chatKey, (q) => q.slice(1));
     send(next.text, next.images);
-  }, [state.status, state.pending.length, queue, queuePaused, send]);
+  }, [state.status, state.pending.length, queue, queuePaused, send, chatKey, editQueue]);
+
+  // A hidden chat that finished sends its next queued message, or closes to free memory.
+  // It is on disk, so it moves back to the list of past chats.
+  useEffect(() => {
+    const timers: number[] = [];
+    for (const b of background) {
+      if (b.state.status !== "ready" || b.state.pending.length) continue;
+      const q = queues[b.key];
+      if (!q?.items.length) timers.push(window.setTimeout(() => close(b.key), 3000));
+      else if (!q.paused) {
+        editQueue(b.key, (items) => items.slice(1));
+        sendRaw(q.items[0].text, q.items[0].images, b.key);
+      }
+    }
+    return () => timers.forEach(clearTimeout);
+  }, [background, queues, close, editQueue, sendRaw]);
 
   // Esc stops the current turn.
   useEffect(() => {
@@ -525,7 +559,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
 
   const openFileRef = useRef(openFile);
   openFileRef.current = openFile;
-  const others = past.filter((p) => p.id !== state.sessionId);
+  const others = past.filter((p) => p.id !== state.sessionId && !background.some((b) => b.state.sessionId === p.id));
   // Sidebar list: files changed in git first, then recently opened ones. Kept short.
   const shownFiles: { path: string; status?: string }[] = [];
   const seen = new Set<string>();
@@ -602,6 +636,21 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
                   </span>
                 ) : null}
               </div>
+              {background.length ? (
+                <div className="side-group">
+                  <div className="side-label">Still open</div>
+                  {background.map((b) => {
+                    const said = b.state.items.find((i) => i.kind === "user");
+                    const name = said?.kind === "user" ? said.text : "New session";
+                    return (
+                      <button key={b.key} className="session past" onClick={() => openRunning(b.key)} title={name}>
+                        <span className="session-title">{name}</span>
+                        <span className="session-sub">{b.state.pending.length ? "needs you" : b.state.status === "busy" ? "working" : b.state.status === "exited" ? "stopped" : "done"}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
               {[
                 { label: "Today", rows: others.filter((p) => isToday(p.modified)) },
                 { label: "Earlier", rows: others.filter((p) => !isToday(p.modified)) },
@@ -684,7 +733,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
                 accounts={accounts}
                 account={account}
                 onAccount={pickAccount}
-                canPickAccount={state.status !== "busy"}
+                canPickAccount={!busy}
                 cwd={folder}
                 contextTokens={state.contextTokens}
                 contextEstimated={state.contextEstimated}

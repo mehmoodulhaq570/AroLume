@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
@@ -221,7 +221,8 @@ export type Action =
   | { type: "history"; gen: number; items: Item[]; sessionId: string; tokens?: number }
   | { type: "helper"; gen: number; toolId: string; lines: any[] }
   | { type: "notice"; text: string; tone: "info" | "error" }
-  | { type: "stopping" };
+  | { type: "stopping" }
+  | { type: "lists"; commands: SlashCommand[]; models: ModelInfo[]; contextWindow: number };
 
 let keySeq = 0;
 const nextKey = (p: string) => `${p}-${++keySeq}`;
@@ -667,21 +668,64 @@ export function reducer(s: ClaudeState, a: Action): ClaudeState {
     }
     case "notice":
       return { ...s, items: [...s.items, { kind: "notice", key: nextKey("n"), text: a.text, tone: a.tone }] };
+    case "lists":
+      return { ...s, commands: a.commands, models: a.models, contextWindow: a.contextWindow };
     case "stopping":
       return s.status === "busy" ? { ...s, stopping: true } : s;
   }
 }
 
-/** Owns the Claude Code session of one project and turns its stream-json events into chat items. */
+/** One state per chat, so a chat you left keeps receiving its reply. */
+export type Chats = Record<string, ClaudeState>;
+export function chatsReducer(s: Chats, x: { key: string; a?: Action }): Chats {
+  if (!x.a) {
+    const { [x.key]: _gone, ...rest } = s;
+    return rest;
+  }
+  // Late events of a closed chat must not bring it back.
+  if (!s[x.key] && x.a.type !== "starting" && x.a.type !== "asleep" && x.a.type !== "notice") return s;
+  const next = reducer(s[x.key] ?? initial, x.a);
+  return next === s[x.key] ? s : { ...s, [x.key]: next };
+}
+
+/** Claude is still replying or waiting for an answer: leaving the chat must not stop it. */
+export const isWorking = (s?: ClaudeState) => !!s && (s.status === "busy" || s.pending.length > 0);
+
+/**
+ * Owns the Claude Code sessions of one project and turns their stream-json events into chat items.
+ * One chat is shown. A chat left while working stays in `background` with its own process.
+ */
 export function useClaude(project: string) {
-  const [state, dispatch] = useReducer(reducer, initial);
-  const queue = useRef<{ gen: number; data: any }[]>([]);
+  const [chats, dispatchChat] = useReducer(chatsReducer, {});
+  // Process keys are "<project>#<n>"; `stop_session` with the bare project id stops them all.
+  const [chatKey, setChatKey] = useState(`${project}#0`);
+  const keyRef = useRef(chatKey);
+  const chatCount = useRef(0);
+  const chatsRef = useRef(chats);
+  chatsRef.current = chats;
+  const state = chats[chatKey] ?? initial;
+  const dispatch = useCallback((a: Action, key = keyRef.current) => dispatchChat({ key, a }), []);
+  const queue = useRef<{ key: string; gen: number; data: any }[]>([]);
   const frame = useRef<number | null>(null);
   // Start from the clock so a reloaded page never reuses the number of an older process.
   const genRef = useRef(Date.now());
-  const cwdRef = useRef<string | null>(null);
-  // The project's login folder ("" = default); history is read from there too.
-  const accountRef = useRef("");
+  // Where each chat runs. The login folder ("" = default) is where its history is read from.
+  const homes = useRef(new Map<string, { gen: number; cwd: string; account: string }>());
+
+  const close = useCallback(async (key: string) => {
+    homes.current.delete(key);
+    dispatchChat({ key });
+    await invoke("stop_session", { project: key }).catch(() => {});
+  }, []);
+
+  /** Show another chat. The one left behind keeps running only if it is working. */
+  const show = useCallback((key: string) => {
+    const old = keyRef.current;
+    if (old === key) return;
+    keyRef.current = key;
+    setChatKey(key);
+    if (!isWorking(chatsRef.current[old])) close(old);
+  }, [close]);
 
   useEffect(() => {
     // Batch events per animation frame so fast token streams don't re-render per token.
@@ -689,11 +733,11 @@ export function useClaude(project: string) {
       frame.current = null;
       const events = queue.current;
       queue.current = [];
-      if (events.length) dispatch({ type: "events", events });
+      for (const key of new Set(events.map((e) => e.key))) dispatch({ type: "events", events: events.filter((e) => e.key === key) }, key);
     };
     // The CLI often saves thinking blocks without their text, so keep the text that streams in.
-    const think = { session: "", message: "", blocks: new Map<number, string>() };
-    const keepThinking = (d: any) => {
+    const trackers = new Map<string, { session: string; message: string; blocks: Map<number, string> }>();
+    const keepThinking = (d: any, think: { session: string; message: string; blocks: Map<number, string> }) => {
       if (d?.type === "system" && d.subtype === "init" && d.session_id) think.session = d.session_id;
       if (d?.type !== "stream_event" || d.parent_tool_use_id) return;
       const ev = d.event;
@@ -712,7 +756,7 @@ export function useClaude(project: string) {
     };
     // When an Agent call finishes, read its helper's saved messages (live events leave out its text).
     const agents = new Set<string>();
-    const watchHelpers = (d: any, gen: number) => {
+    const watchHelpers = (d: any, gen: number, key: string, session: string) => {
       if (d?.parent_tool_use_id) return;
       const ev = d?.type === "stream_event" ? d.event : null;
       if (ev?.type === "content_block_start" && ev.content_block?.type === "tool_use" && (ev.content_block.name === "Agent" || ev.content_block.name === "Task"))
@@ -722,34 +766,39 @@ export function useClaude(project: string) {
         if (b?.type !== "tool_result" || !agents.has(b.tool_use_id)) continue;
         agents.delete(b.tool_use_id);
         const tool = b.tool_use_id;
-        if (cwdRef.current && think.session)
-          invoke<any[]>("load_helper", { cwd: cwdRef.current, session: think.session, tool, account: accountRef.current })
-            .then((lines) => dispatch({ type: "helper", gen, toolId: tool, lines }))
+        const home = homes.current.get(key);
+        if (home && session)
+          invoke<any[]>("load_helper", { cwd: home.cwd, session, tool, account: home.account })
+            .then((lines) => dispatch({ type: "helper", gen, toolId: tool, lines }, key))
             .catch(() => {});
       }
     };
     const unEvent = listen<{ project: string; gen: number; data: any }>("claude://event", (e) => {
-      if (e.payload.project !== project) return;
+      const key = e.payload.project;
+      if (!key.startsWith(`${project}#`)) return;
       const d = e.payload.data;
-      if (e.payload.gen === genRef.current) {
-        keepThinking(d);
-        watchHelpers(d, e.payload.gen);
+      const current = homes.current.get(key)?.gen === e.payload.gen;
+      if (current) {
+        const think = trackers.get(key) ?? { session: "", message: "", blocks: new Map<number, string>() };
+        trackers.set(key, think);
+        keepThinking(d, think);
+        watchHelpers(d, e.payload.gen, key, think.session);
       }
-      if (d?.type === "control_request" && d.request?.subtype !== "can_use_tool" && e.payload.gen === genRef.current) {
+      if (d?.type === "control_request" && d.request?.subtype !== "can_use_tool" && current) {
         // Never leave the CLI waiting on a request we can't handle.
         invoke("control_response", {
-          project,
+          project: key,
           requestId: d.request_id,
           error: `AroLume does not support "${d.request?.subtype}" yet`,
         }).catch(() => {});
       }
-      queue.current.push(e.payload);
+      queue.current.push({ key, gen: e.payload.gen, data: d });
       if (frame.current === null) frame.current = requestAnimationFrame(flush);
     });
     const unExit = listen<{ project: string; gen: number }>("claude://exit", (e) => {
-      if (e.payload.project !== project) return;
+      if (!e.payload.project.startsWith(`${project}#`)) return;
       flush();
-      dispatch({ type: "exit", gen: e.payload.gen });
+      dispatch({ type: "exit", gen: e.payload.gen }, e.payload.project);
     });
     return () => {
       unEvent.then((f) => f());
@@ -759,59 +808,77 @@ export function useClaude(project: string) {
   }, [project]);
 
   const start = useCallback(async (cwd: string, opts: { model?: string; resume?: string; mode?: PermissionMode; mcp?: boolean; account?: string; effort?: string; fast?: boolean } = {}) => {
-    const gen = ++genRef.current;
-    cwdRef.current = cwd;
     const account = opts.account ?? "";
-    accountRef.current = account;
-    dispatch({ type: "starting", gen });
+    // Chats of another folder are not listed here, so they cannot stay open.
+    for (const [k, h] of homes.current) if (k !== keyRef.current && h.cwd !== cwd) close(k);
+    const running = opts.resume && Object.keys(chatsRef.current).find((k) => k !== keyRef.current && chatsRef.current[k].sessionId === opts.resume);
+    if (running) return show(running);
+    const old = chatsRef.current[keyRef.current];
+    // A new or different chat gets its own process while this one works. A restart of the same chat replaces it.
+    if (isWorking(old) && homes.current.get(keyRef.current)?.cwd === cwd && (!opts.resume || opts.resume !== old?.sessionId)) {
+      keyRef.current = `${project}#${++chatCount.current}`;
+      setChatKey(keyRef.current);
+    }
+    const key = keyRef.current;
+    const gen = ++genRef.current;
+    homes.current.set(key, { gen, cwd, account });
+    dispatch({ type: "starting", gen }, key);
+    // The command and model lists are the same in the same folder.
+    if (old) dispatch({ type: "lists", commands: old.commands, models: old.models, contextWindow: old.contextWindow }, key);
     if (opts.resume) {
       try {
         const lines = await invoke<any[]>("load_session", { cwd, id: opts.resume, account });
-        dispatch({ type: "history", gen, items: historyItems(lines), sessionId: opts.resume, tokens: savedContextTokens(lines) });
+        dispatch({ type: "history", gen, items: historyItems(lines), sessionId: opts.resume, tokens: savedContextTokens(lines) }, key);
       } catch (e) {
-        dispatch({ type: "notice", text: `Could not load the old messages: ${e}`, tone: "error" });
+        dispatch({ type: "notice", text: `Could not load the old messages: ${e}`, tone: "error" }, key);
       }
     }
+    // Left or replaced while the history loaded.
+    if (homes.current.get(key)?.gen !== gen) return;
     try {
-      await invoke("start_session", { project, sessionGen: gen, cwd, model: opts.model, resume: opts.resume, permissionMode: opts.mode, mcp: opts.mcp ?? false, account, effort: opts.effort, fast: opts.fast ?? false });
-      dispatch({ type: "spawned", gen });
-      invoke("list_commands", { project }).catch(() => {});
+      await invoke("start_session", { project: key, sessionGen: gen, cwd, model: opts.model, resume: opts.resume, permissionMode: opts.mode, mcp: opts.mcp ?? false, account, effort: opts.effort, fast: opts.fast ?? false });
+      dispatch({ type: "spawned", gen }, key);
+      invoke("list_commands", { project: key }).catch(() => {});
     } catch (e) {
-      dispatch({ type: "notice", text: String(e), tone: "error" });
+      dispatch({ type: "notice", text: String(e), tone: "error" }, key);
     }
-  }, [project]);
+  }, [project, close, show, dispatch]);
 
   /** Stop the process but keep the chat. The session can be resumed later. */
   const sleep = useCallback(async () => {
-    dispatch({ type: "asleep", gen: ++genRef.current });
-    await invoke("stop_session", { project }).catch(() => {});
-  }, [project]);
+    const key = keyRef.current;
+    const gen = ++genRef.current;
+    const home = homes.current.get(key);
+    if (home) home.gen = gen;
+    dispatch({ type: "asleep", gen }, key);
+    await invoke("stop_session", { project: key }).catch(() => {});
+  }, [dispatch]);
 
-  const send = useCallback(async (text: string, images: Attachment[] = []) => {
-    dispatch({ type: "user", text, images: images.map((i) => i.url) });
+  const send = useCallback(async (text: string, images: Attachment[] = [], key = keyRef.current) => {
+    dispatch({ type: "user", text, images: images.map((i) => i.url) }, key);
     try {
-      await invoke("send_message", { project, text, images: images.map(({ mediaType, data }) => ({ mediaType, data })) });
+      await invoke("send_message", { project: key, text, images: images.map(({ mediaType, data }) => ({ mediaType, data })) });
     } catch (e) {
-      dispatch({ type: "notice", text: String(e), tone: "error" });
+      dispatch({ type: "notice", text: String(e), tone: "error" }, key);
     }
-  }, [project]);
+  }, [dispatch]);
 
   const interrupt = useCallback(async () => {
     dispatch({ type: "stopping" });
     try {
-      await invoke("interrupt", { project });
+      await invoke("interrupt", { project: keyRef.current });
     } catch (e) {
       dispatch({ type: "notice", text: String(e), tone: "error" });
     }
-  }, [project]);
+  }, [dispatch]);
 
   const setMode = useCallback(async (mode: PermissionMode) => {
     try {
-      await invoke("set_permission_mode", { project, mode });
+      await invoke("set_permission_mode", { project: keyRef.current, mode });
     } catch (e) {
       dispatch({ type: "notice", text: String(e), tone: "error" });
     }
-  }, [project]);
+  }, [dispatch]);
 
   /** Answer a permission prompt. "Always" applies the CLI's own suggested rules. */
   const respond = useCallback(async (req: PermissionRequest, decision: PermissionDecision) => {
@@ -833,13 +900,17 @@ export function useClaude(project: string) {
           }
         : { behavior: "deny", message: decision.message?.trim() || "The user denied this. Ask how they want to proceed." };
     try {
-      await invoke("control_response", { project, requestId: req.requestId, response });
+      await invoke("control_response", { project: keyRef.current, requestId: req.requestId, response });
     } catch (e) {
       dispatch({ type: "notice", text: String(e), tone: "error" });
     }
-  }, [project]);
+  }, [dispatch]);
 
-  const notice = useCallback((text: string, tone: "info" | "error" = "info") => dispatch({ type: "notice", text, tone }), []);
+  const notice = useCallback((text: string, tone: "info" | "error" = "info") => dispatch({ type: "notice", text, tone }), [dispatch]);
 
-  return { state, start, sleep, send, interrupt, respond, setMode, notice };
+  const background = Object.entries(chats)
+    .filter(([k]) => k !== chatKey)
+    .map(([key, s]) => ({ key, state: s }));
+
+  return { state, chatKey, background, show, close, start, sleep, send, interrupt, respond, setMode, notice };
 }

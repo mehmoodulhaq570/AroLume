@@ -5,6 +5,9 @@
 ### Added
 - A ⋯ menu on the current chat in the sidebar: New chat, Copy session ID and Delete chat. Delete asks first, then removes the chat from disk and starts a new one.
 
+### Changed
+- Starting or opening another chat no longer stops a reply in progress. The chat keeps working and is listed under "Still open" in the sidebar, marked working or needs you. When it finishes, it moves back to the past chats. Changing the project folder or closing the project still stops it.
+
 ### Fixed
 - Mermaid charts now show their colours and styles. Before, the installed app's security policy blocked them.
 

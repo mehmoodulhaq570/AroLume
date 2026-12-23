@@ -347,7 +347,9 @@ pub fn list_docs(root: String) -> Vec<(String, u64)> {
 #[tauri::command]
 pub fn stop_session(state: State<'_, ClaudeState>, project: String) -> Result<(), String> {
     let mut map = state.running.lock().map_err(|e| e.to_string())?;
-    map.remove(&project);
+    // A project id stops all of its chats ("<id>#<n>"); a chat key stops that one.
+    let chats = format!("{project}#");
+    map.retain(|k, _| *k != project && !k.starts_with(&chats));
     Ok(())
 }
 
