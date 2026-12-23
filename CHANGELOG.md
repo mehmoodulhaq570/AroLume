@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Mermaid charts now show their colours and styles. Before, the installed app's security policy blocked them.
+
 ## [0.4.2] - 2026-12-21
 
 ### Added
