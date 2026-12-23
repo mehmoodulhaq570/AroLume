@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
 ### Added
 - A ⋯ menu on the current chat in the sidebar: New chat, Copy session ID and Delete chat. Delete asks first, then removes the chat from disk and starts a new one.
 
