@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-24
+
 ### Fixed
 - The Docs panel can now be opened in folders without git, with a Docs button in the title bar.
 
