@@ -778,6 +778,14 @@ export function useClaude(project: string) {
             .catch(() => {});
       }
     };
+    // The Rust side shows it only when the window is not in front.
+    const alert = (key: string, what: string, detail?: string) => {
+      const chat = chatsRef.current[key];
+      const first = chat?.items.find((i) => i.kind === "user");
+      const cwd = homes.current.get(key)?.cwd ?? "";
+      const body = [first?.kind === "user" ? first.text.slice(0, 60) : "", detail?.slice(0, 120)].filter(Boolean).join("\n");
+      invoke("notify", { key, session: chat?.sessionId ?? null, title: `${cwd.split(/[\\/]/).filter(Boolean).pop() ?? "AroLume"} ${what}`, body }).catch(() => {});
+    };
     const unEvent = listen<{ project: string; gen: number; data: any }>("claude://event", (e) => {
       const key = e.payload.project;
       if (!key.startsWith(`${project}#`)) return;
@@ -799,6 +807,11 @@ export function useClaude(project: string) {
       }
       if (current && d?.type === "result") {
         invoke("get_usage", { project: key }).catch(() => {});
+        alert(key, "finished");
+      } else if (current && d?.type === "control_request" && d.request?.subtype === "can_use_tool") {
+        const { tool_name, display_name, input } = d.request;
+        const what = typeof input?.command === "string" ? input.command : typeof input?.file_path === "string" ? input.file_path : "";
+        alert(key, "needs you", tool_name === "AskUserQuestion" ? "Claude has a question" : `Permission: ${display_name ?? tool_name} ${what}`.trim());
       }
       queue.current.push({ key, gen: e.payload.gen, data: d });
       if (frame.current === null) frame.current = requestAnimationFrame(flush);

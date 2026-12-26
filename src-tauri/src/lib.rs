@@ -4,6 +4,7 @@ mod envcheck;
 mod files;
 mod gitinfo;
 mod memory;
+mod notify;
 mod pty;
 mod sessions;
 
@@ -32,6 +33,7 @@ pub fn run() {
             claude::set_permission_mode,
             claude::list_commands,
             claude::get_usage,
+            notify::notify,
             claude::list_files,
             claude::list_docs,
             gitinfo::git_info,

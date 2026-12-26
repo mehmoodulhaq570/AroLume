@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ProjectSummary, Overview } from "./projects";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { isPermissionMode, isWorking, useClaude, type Attachment, type PermissionDecision, type PermissionMode, type PermissionRequest } from "./claude/useClaude";
 import type { Account } from "./accounts";
 import { Confirm } from "./components/Confirm";
@@ -423,6 +424,18 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
       }),
     [leave, show, setModeLive],
   );
+
+  // A click on a notification: go to that chat. One that closed after finishing is resumed from disk.
+  const notified = useRef((_: { key: string; session: string | null }) => {});
+  notified.current = ({ key, session }) => {
+    if (!key.startsWith(`${id}#`) || key === chatKey) return;
+    if (background.some((b) => b.key === key)) openRunning(key);
+    else if (session && session !== state.sessionId) resume(session);
+  };
+  useEffect(() => {
+    const un = listen<{ key: string; session: string | null }>("notify://open", (e) => notified.current(e.payload));
+    return () => void un.then((f) => f());
+  }, []);
 
   // Menu on the current chat row in the sidebar.
   const [chatMenu, setChatMenu] = useState(false);

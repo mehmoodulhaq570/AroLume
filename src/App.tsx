@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { unsavedFiles } from "./unsaved";
 import { ProjectView, folderName } from "./ProjectView";
@@ -163,6 +164,15 @@ export default function App() {
 
   const onSummary = useCallback((id: string, s: ProjectSummary) => {
     setSummaries((all) => (sameSummary(all[id], s) ? all : { ...all, [id]: s }));
+  }, []);
+
+  // A click on a notification: show its project. ProjectView then picks the chat.
+  useEffect(() => {
+    const un = listen<{ key: string }>("notify://open", (e) => {
+      const id = e.payload.key.slice(0, e.payload.key.lastIndexOf("#"));
+      if (projectsRef.current.some((p) => p.id === id)) setActiveId(id);
+    });
+    return () => void un.then((f) => f());
   }, []);
 
   // Ctrl+1 to 9 switch project.
