@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-26
+
 ### Added
 - A Windows notification and a flashing taskbar icon when a chat finishes or needs you and AroLume is not in front. Clicking it opens that chat.
 - Plan usage limits in the status bar: the tightest limit, and both limits with their reset times on click. Shown only for accounts with plan limits.
