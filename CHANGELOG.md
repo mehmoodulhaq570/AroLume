@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Plan usage limits in the status bar: the tightest limit, and both limits with their reset times on click. Shown only for accounts with plan limits.
+
 ## [0.5.1] - 2026-12-24
 
 ### Fixed

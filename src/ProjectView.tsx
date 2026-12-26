@@ -18,6 +18,7 @@ import { ResumePicker } from "./components/ResumePicker";
 import { OpenFileContext } from "./components/OpenFile";
 import { parseSlash, withAppCommands } from "./components/slash";
 import { ThemeSwitch } from "./components/ThemeSwitch";
+import { UsageMeter } from "./components/UsageMeter";
 import { effortArgs, effortLevels, modelInfo, slashEffort, slashFast } from "./components/effort";
 
 function shortAgo(secs: number): string {
@@ -846,6 +847,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
           {overview.memoryMb !== null ? <span title="This app and the programs it started">Memory {overview.memoryMb} MB</span> : null}
           {state.contextTokens > 0 ? <span>{fmtTokens(state.contextTokens)} / {fmtTokens(contextMax(state.contextTokens, state.contextWindow))} tokens</span> : null}
           {state.model ? <span>{prettyModel(state.model)}</span> : null}
+          <UsageMeter limits={state.limits} />
           <ThemeSwitch />
         </footer>
       )}

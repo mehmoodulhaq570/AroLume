@@ -436,7 +436,7 @@ button { font: inherit; color: inherit; }
 .ctx-card::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 10px; }
 .ctx-compact { align-self: flex-start; margin-top: 4px; height: 26px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--panel); color: var(--text); font: 500 12px var(--font); cursor: pointer; }
 .ctx-compact:hover { background: var(--hover); }
-.meter-bar { width: 60px; height: 4px; border-radius: 2px; background: var(--hover); overflow: hidden; }
+.meter-bar { width: 60px; height: 4px; border-radius: 2px; background: var(--border-strong); overflow: hidden; }
 .meter-fill { display: block; height: 100%; background: var(--accent); }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -845,3 +845,12 @@ button { font: inherit; color: inherit; }
 .sess-menu button { display: block; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; white-space: nowrap; cursor: pointer; }
 .sess-menu button:hover, .sess-menu button:focus-visible { background: var(--hover); }
 .sess-menu button.danger { color: var(--err); }
+
+/* Plan usage limits in the status bar */
+.um { position: relative; }
+.um-bar { display: inline-block; width: 60px; height: 6px; border-radius: 3px; background: var(--border-strong); overflow: hidden; }
+.um-bar i { display: block; height: 100%; background: var(--accent); }
+.um-bar.low i { background: var(--amber); }
+.um-pop { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 20; width: 260px; display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; background: var(--panel); color: var(--text); font-size: 13px; border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: 0 8px 24px rgb(var(--shadow-rgb) / calc(.4 * var(--shadow-k))); }
+.um-pop .um-bar { display: block; width: 100%; margin: 6px 0 4px; }
+.um-pop small { color: var(--muted); }

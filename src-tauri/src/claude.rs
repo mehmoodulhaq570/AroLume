@@ -260,6 +260,16 @@ pub fn interrupt(state: State<'_, ClaudeState>, project: String) -> Result<(), S
     )
 }
 
+/// Ask the CLI for the plan usage limits. Costs no tokens.
+#[tauri::command]
+pub fn get_usage(state: State<'_, ClaudeState>, project: String) -> Result<(), String> {
+    write_line(
+        &state,
+        &project,
+        json!({ "type": "control_request", "request_id": "usage", "request": { "subtype": "get_usage" } }),
+    )
+}
+
 /// Ask the CLI for its slash commands. The answer comes back as a `control_response` event.
 #[tauri::command]
 pub fn list_commands(state: State<'_, ClaudeState>, project: String) -> Result<(), String> {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { toLimits, type Limit } from "./usage";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -176,6 +177,7 @@ export interface ClaudeState {
   /** contextTokens was counted from the saved chat; Claude hasn't confirmed it yet. */
   contextEstimated: boolean;
   costUsd: number;
+  limits: Limit[];
   /** The model's context window from the CLI's last result; 0 until the first turn ends. */
   contextWindow: number;
   stderrTail: string[];
@@ -200,6 +202,7 @@ export const initial: ClaudeState = {
   contextTokens: 0,
   contextEstimated: false,
   costUsd: 0,
+  limits: [],
   contextWindow: 0,
   stderrTail: [],
   msgId: null,
@@ -404,6 +407,8 @@ function updateItem(items: Item[], key: string, fn: (it: any) => Item): Item[] {
 function applyEvent(s: ClaudeState, data: any): ClaudeState {
   switch (data?.type) {
     case "control_response": {
+      if (data.response?.request_id === "usage")
+        return data.response.subtype === "success" ? { ...s, limits: toLimits(data.response.response) } : s;
       const list = data.response?.response?.commands;
       const models = toModels(data.response?.response?.models);
       if (!Array.isArray(list)) return s;
@@ -792,6 +797,9 @@ export function useClaude(project: string) {
           error: `AroLume does not support "${d.request?.subtype}" yet`,
         }).catch(() => {});
       }
+      if (current && d?.type === "result") {
+        invoke("get_usage", { project: key }).catch(() => {});
+      }
       queue.current.push({ key, gen: e.payload.gen, data: d });
       if (frame.current === null) frame.current = requestAnimationFrame(flush);
     });
@@ -839,6 +847,7 @@ export function useClaude(project: string) {
       await invoke("start_session", { project: key, sessionGen: gen, cwd, model: opts.model, resume: opts.resume, permissionMode: opts.mode, mcp: opts.mcp ?? false, account, effort: opts.effort, fast: opts.fast ?? false });
       dispatch({ type: "spawned", gen }, key);
       invoke("list_commands", { project: key }).catch(() => {});
+      invoke("get_usage", { project: key }).catch(() => {});
     } catch (e) {
       dispatch({ type: "notice", text: String(e), tone: "error" }, key);
     }

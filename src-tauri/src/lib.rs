@@ -31,6 +31,7 @@ pub fn run() {
             claude::control_response,
             claude::set_permission_mode,
             claude::list_commands,
+            claude::get_usage,
             claude::list_files,
             claude::list_docs,
             gitinfo::git_info,
