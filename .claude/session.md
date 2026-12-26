@@ -4,16 +4,18 @@
 AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code extension. Light on RAM, unlike Electron apps.
 
 ## Start here next time
-- Latest release: **0.5.1** (published 2026-12-24). Tests: 117 Vitest, 40 Rust.
-- Unreleased on main: Windows notifications (`notify.rs`, sent from `useClaude.ts`) and plan limits in the status bar (`get_usage` control request, `usage.ts`, `UsageMeter.tsx`).
+- Published release: **0.5.1**. Tests: 117 Vitest, 40 Rust.
+- **0.6.0** tag pushed 2026-12-27 (notifications, plan limits; user confirmed both work in dev). Next: check `gh run list` (Test, Release, Store package), then the user tries the draft installer, checks one notification and presses Publish.
+- Store package: `scripts/make_msix.py` + `.github/workflows/store.yml`, MSIX is the `msix` run artifact (unsigned, version 1.6.0.0, updater off). First run not verified yet. Then: upload in Partner Center, `PRIVACY.md`, Store text, screenshots. Store ID `9MXSBRLXTWSF`. Untested in MSIX: notifications, AppData redirection for the `claude` child process.
+- Builds happen on GitHub, not on this PC (global rule).
 - Release with `/release <version>` (`.claude/skills/release/SKILL.md`). GitHub builds it (`release.yml`, needs the two `TAURI_SIGNING_*` repo secrets).
 - Signing key: `~/.tauri/arolume.key` (+ `.password`), copy in `D:\arolum-backup`. If lost, installed apps can never update. A copy off this PC would be safer.
 - Older release and feature notes: `.claude/history.md` (not needed at session start).
 
 ## Left to do
-- Notifications: the user still has to click a real one (dev and installed build). Installed toasts use id `com.arolume.app`, not checked yet. A background chat's permission prompt is not checked live.
+- Notifications: installed build (id `com.arolume.app`) and a background chat's permission prompt are not checked live.
 - Issue #1 (terminal) stays open until the user confirms the PowerShell crash is gone.
-- Microsoft Store: the user is making a developer account and reserving "AroLume". Then: MSIX with the updater off, `PRIVACY.md`, Store text (must say Claude Code CLI is required), screenshots.
+- Microsoft Store: account and name done. Store text must say Claude Code CLI is required.
 - Later: winget, Scoop, ARM64 build, macOS, Linux, UI translations (details in history.md).
 - Code signing and login handling.
 - Background chats: permission prompts and queued messages in a hidden chat are not checked live. Past chats in the sidebar have no menu.
