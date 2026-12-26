@@ -12,7 +12,9 @@ pub fn notify(app: AppHandle, key: String, session: Option<String>, title: Strin
     }
     let _ = window.request_user_attention(Some(UserAttentionType::Informational));
     // Dev builds have no Start menu shortcut, so Windows only shows their toasts under PowerShell's id.
-    let id = if tauri::is_dev() { Toast::POWERSHELL_APP_ID } else { app.config().identifier.as_str() };
+    // A Store package has its own id, set at build time by scripts/make_msix.py.
+    let installed = option_env!("AROLUME_APP_ID").unwrap_or(app.config().identifier.as_str());
+    let id = if tauri::is_dev() { Toast::POWERSHELL_APP_ID } else { installed };
     let handle = app.clone();
     Toast::new(id)
         .title(&title)

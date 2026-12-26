@@ -23,6 +23,8 @@ export function UpdateBanner({ working }: Props) {
   const busy = useRef(false);
 
   useEffect(() => {
+    // The Microsoft Store updates its own build (scripts/make_msix.py sets this).
+    if (import.meta.env.VITE_STORE) return;
     const run = () => {
       if (busy.current) return;
       check()

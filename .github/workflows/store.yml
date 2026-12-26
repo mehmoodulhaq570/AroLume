@@ -1,0 +1,33 @@
+name: Store package
+
+# Builds the unsigned MSIX to upload in Partner Center. Not part of the public release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    runs-on: windows-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: python scripts/make_msix.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: msix
+          path: src-tauri/target/msix/*.msix
+          if-no-files-found: error
