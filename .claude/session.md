@@ -17,7 +17,8 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 - Notifications: installed build (id `com.arolume.app`) and a background chat's permission prompt are not checked live.
 - Issue #1 (terminal) stays open until the user confirms the PowerShell crash is gone.
 - Microsoft Store: account and name done. Store text must say Claude Code CLI is required.
-- Later: winget, Scoop, ARM64 build, macOS, Linux, UI translations (details in history.md).
+- Later: winget, ARM64 build, macOS, Linux, UI translations (details in history.md).
+- Install options (decided 2026-12-27): after Store certification, check `winget install 9MXSBRLXTWSF` (msstore source). Then a winget-pkgs listing for the GitHub .exe, updated by an Action on release publish. ARM64 only if users ask (x64 runs emulated; can't test here). Scoop: not doing (fights the in-app updater, needs its own bucket).
 - Code signing and login handling.
 - Background chats: permission prompts and queued messages in a hidden chat are not checked live. Past chats in the sidebar have no menu.
 - The user asked for an alternative to the account chip.
