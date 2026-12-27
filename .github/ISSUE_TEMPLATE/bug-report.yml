@@ -1,0 +1,47 @@
+name: Bug report
+description: Something in AroLume does not work as expected
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: AroLume version
+      description: Shown in the update banner, or in Settings > Apps on Windows.
+      placeholder: "0.6.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Installed from
+      options:
+        - GitHub installer
+        - Microsoft Store
+    validations:
+      required: true
+  - type: input
+    id: claude
+    attributes:
+      label: Claude Code version
+      description: Run `claude --version` in a terminal.
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: Steps to make it happen again.
+      placeholder: "1. Open a project\n2. Send a message\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Error text and screenshots help a lot. Drag images into this box.
+    validations:
+      required: true
