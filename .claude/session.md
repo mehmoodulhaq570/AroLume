@@ -8,6 +8,7 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 - 0.6.0 published 2026-12-27. Store: submission 1 (MSIX 1.6.0.0) sent for certification 2026-12-27. Next: wait for the result (1-3 business days), fix anything it reports. Store images in Downloads\AroLume-0.6.0-msix; privacy policy is PRIVACY.md.
 - Store package: `scripts/make_msix.py` + `.github/workflows/store.yml`, MSIX is the `msix` run artifact (unsigned, version 1.6.0.0, updater off). First run not verified yet. Then: upload in Partner Center, `PRIVACY.md`, Store text, screenshots. Store ID `9MXSBRLXTWSF`. Untested in MSIX: notifications, AppData redirection for the `claude` child process.
 - Builds happen on GitHub, not on this PC (global rule).
+- Claude setup (2026-12-27): skills `drive-app` (live checks, `qa.py`, `ram.ps1`) and `/store-submit` (Store updates, text in `listing.md`); hooks in `.claude/hooks` (tsc after TS edits, ~10 s; block edits to latest.json, lock files, src-tauri/gen); agent `ipc-checker`; context7 MCP (local scope).
 - Release with `/release <version>` (`.claude/skills/release/SKILL.md`). GitHub builds it (`release.yml`, needs the two `TAURI_SIGNING_*` repo secrets).
 - Signing key: `~/.tauri/arolume.key` (+ `.password`), copy in `D:\arolum-backup`. If lost, installed apps can never update. A copy off this PC would be safer.
 - Older release and feature notes: `.claude/history.md` (not needed at session start).
@@ -54,7 +55,7 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 - `npm run tauri dev` with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`. If the installed AroLume is open, WebView2 fails with 0x8007139F; also set `WEBVIEW2_USER_DATA_FOLDER` to a scratch folder. Playwright `connect_over_cdp` works for driving it.
 - Accounts: an account id is the config folder path, "" = default. Default `~/.claude` keeps `.claude.json` in the home folder; other folders keep it inside. Saved per project in localStorage `ct.account:<folder>`; "Allow everything" confirmation in `ct.bypassOk:<folder>`.
 - `dragDropEnabled: false` in tauri.conf.json so HTML drag and drop of image files works. Check both `http://[::1]:9222/json` and `http://127.0.0.1:9222/json`.
-- Scratchpad scripts (temporary, re-make if gone): `qa.py` (click/send/chat/wait/idle/js/shot), `drive.py`, `pick4.ps1` (drives the native folder dialog with UI Automation + WM_SETTEXT/BM_CLICK; process name `arolume`), `ram.ps1` (RAM of the app's process tree). Test folders: "fv" and "proj" git repos in the scratchpad.
+- App-driving helpers now live in `.claude/skills/drive-app/` (`qa.py`, `ram.ps1`). `pick4.ps1` (native folder dialog) is gone; `qa.py open` sets the project through localStorage instead. Test folders: "fv" and "proj" git repos in the scratchpad.
 - Release and dev builds keep separate localStorage (different origin), so the release app starts with no projects.
 - Pick visible elements (`offsetParent`): every project has its own chat and status bar. Chip menus react to mousedown, so use real CDP mouse events.
 - Drive the app with CDP, never SendKeys (SendKeys once typed into another window).
