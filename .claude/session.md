@@ -4,8 +4,8 @@
 AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code extension. Light on RAM, unlike Electron apps.
 
 ## Start here next time
-- Published release: **0.5.1**. Tests: 117 Vitest, 40 Rust.
-- **0.6.0** tag pushed 2026-12-27 (notifications, plan limits; user confirmed both work in dev). Next: check `gh run list` (Test, Release, Store package), then the user tries the draft installer, checks one notification and presses Publish.
+- Published release: **0.6.0** (2026-12-27). Tests: 117 Vitest, 40 Rust.
+- 0.6.0 published 2026-12-27. Next: upload the `msix` artifact (Store package run 51997656927) in Partner Center.
 - Store package: `scripts/make_msix.py` + `.github/workflows/store.yml`, MSIX is the `msix` run artifact (unsigned, version 1.6.0.0, updater off). First run not verified yet. Then: upload in Partner Center, `PRIVACY.md`, Store text, screenshots. Store ID `9MXSBRLXTWSF`. Untested in MSIX: notifications, AppData redirection for the `claude` child process.
 - Builds happen on GitHub, not on this PC (global rule).
 - Release with `/release <version>` (`.claude/skills/release/SKILL.md`). GitHub builds it (`release.yml`, needs the two `TAURI_SIGNING_*` repo secrets).
