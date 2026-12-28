@@ -6,6 +6,7 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 ## Start here next time
 - **PR #7** (branch `claude/adoring-albattani-zqq7uj`, opened 2026-12-28, not merged when this was written): the four worst findings of a code review. All tests pass on Windows CI. Next: try it in the real app (below), merge, then take the "Code review" list under Left to do. Not released; notes are under [Unreleased] in CHANGELOG.
 - Check live before merging PR #7: the trust question shows once per already open project; Undo in the Changes panel, in a project that is a subfolder of a repo, changes only the picked file.
+- PR #7 was tried in the real app on Linux (2026-12-28): trust question, Undo in a subfolder project, a chat with a permission prompt. Still to try on Windows.
 - Published release: **0.6.0** (2026-12-27). Tests on PR #7: 119 Vitest, 42 Rust.
 - 0.6.0 published 2026-12-27. Store: submission 1 (MSIX 1.6.0.0) sent for certification 2026-12-27. Next: wait for the result (1-3 business days), fix anything it reports. Store images in Downloads\AroLume-0.6.0-msix; privacy policy is PRIVACY.md.
 - Store package: `scripts/make_msix.py` + `.github/workflows/store.yml`, MSIX is the `msix` run artifact (unsigned, version 1.6.0.0, updater off). First run not verified yet. Then: upload in Partner Center, `PRIVACY.md`, Store text, screenshots. Store ID `9MXSBRLXTWSF`. Untested in MSIX: notifications, AppData redirection for the `claude` child process.
@@ -16,15 +17,7 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 - Older release and feature notes: `.claude/history.md` (not needed at session start).
 
 ## Left to do
-- Code review 2026-12-28, not fixed yet (found by reading the code unless marked):
-  - Changes panel: file names with spaces fail, because git puts quotes around them (reproduced for Stage). Fix: `git status --porcelain=v1 -z` in `git_changes`.
-  - Chat loads any `https:` image by itself (`img-src` in tauri.conf.json, `Markdown.tsx`): a prompt injection could leak data in an image URL. Block or click-to-load in chat; README badges in the file view use it too.
-  - Almost all Tauri commands are sync, so they run on the main thread and can freeze the window (git, `list_files`, `load_session`, `memory_mb` every 10 s). Make them async.
-  - If `claude` can't start, the chat stays on "Starting Claude…" (`start` in useClaude.ts: the catch never leaves "starting").
-  - `Command::new("claude")` finds only `claude.exe`; an npm install normally has `claude.cmd`. Not checked on Windows.
-  - "Open in editor" without VS Code uses the default app, which runs a `.bat` (`open_in_editor` in files.rs).
-  - Closing the window warns about unsaved files but not about a chat that is still working (App.tsx).
-  - `list_sessions` reads up to 200 lines of every chat after each turn, then keeps 30. Sort by date first.
+- Code review 2026-12-28: the other 8 findings are fixed on branch `claude/review-fixes` (on top of PR #7), not merged. Run on Linux only. Check on Windows: Claude from an npm install (`claude_exe.rs`), "Open in editor" on a `.bat` without VS Code, no freezes in a big project.
 - Notifications: installed build (id `com.arolume.app`) and a background chat's permission prompt are not checked live.
 - Issue #1 (terminal) stays open until the user confirms the PowerShell crash is gone.
 - Microsoft Store: account and name done. Store text must say Claude Code CLI is required.
@@ -76,6 +69,8 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 - Git Bash turns a leading `/word` argument into a Windows path; use `MSYS_NO_PATHCONV=1`. Python defaults to cp1252: set `PYTHONIOENCODING=utf-8` / `PYTHONUTF8=1`.
 
 ## Decisions
+- Web images are blocked by the CSP (`img-src 'self' data:`), not only in `Markdown.tsx`: styles and charts can load images too. README badges show as links.
+- Commands that read files or run git are `#[tauri::command(async)]`. Commands that write to Claude or a terminal stay sync, so they keep their order.
 - Tauri 2 (Rust) + React + TypeScript; Electron dropped for RAM. No Node sidecar.
 - One Claude process per project; idle ones sleep. The UI tags each process with a generation number so late events from an old process are ignored.
 - Closing a project calls `stop_session` from App, not from an unmount cleanup (StrictMode runs cleanups in dev).

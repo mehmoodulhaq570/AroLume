@@ -88,7 +88,7 @@ fn is_config_name(name: &str) -> bool {
 }
 
 /// Logins on this PC: the default first, then every `~/.claude-*` folder that has one.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_accounts() -> Vec<Account> {
     let mut out = Vec::new();
     let default = default_dir();
