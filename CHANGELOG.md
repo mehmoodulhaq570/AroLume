@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+- AroLume asks once per folder whether you trust it before Claude starts there, because a folder's own settings can run commands. Projects you already have open are asked once too.
+
+### Fixed
+- In a project that is a subfolder of a git repository, Undo, Stage and Unstage could act on a different file with the same name. The Changes list now shows only files inside the project folder.
+- "Allow everything" no longer stays on when you change a project to another folder.
+- Changing the project folder now asks about unsaved edits instead of dropping them.
+
 ## [0.6.0] - 2026-12-26
 
 ### Added

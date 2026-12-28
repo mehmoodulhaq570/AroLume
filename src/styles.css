@@ -227,6 +227,9 @@ button { font: inherit; color: inherit; }
 .empty h2 { color: var(--text); font-size: 20px; font-weight: 600; margin: 0 0 6px; }
 .empty p { margin: 0 0 16px; }
 .empty.center { margin: auto; }
+.trust-gate { max-width: 520px; padding: 48px 24px; outline: none; }
+.trust-gate .mono { overflow-wrap: anywhere; }
+.trust-btns { display: flex; gap: 8px; justify-content: center; align-items: center; }
 .empty-logo { width: 56px; height: 56px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; }
 .empty h2 { font-size: 24px; letter-spacing: -.01em; }
 .starters { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
