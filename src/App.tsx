@@ -11,7 +11,7 @@ import { Welcome, rememberRecent } from "./components/Welcome";
 import { TrustGate, TRUST_TEXT } from "./components/TrustGate";
 import { isTrusted, trustFolder } from "./trust";
 import { UpdateBanner } from "./components/UpdateBanner";
-import { closeText, type Overview, type Project, type ProjectSummary } from "./projects";
+import { closeText, workingProjects, type Overview, type Project, type ProjectSummary } from "./projects";
 
 const PROJECTS_KEY = "projects";
 const ACTIVE_KEY = "activeProject";
@@ -92,15 +92,18 @@ export default function App() {
   // Trust is kept in storage; this only draws the page again after it changes.
   const [, setTrustTick] = useState(0);
   const [setupHelp, setSetupHelp] = useState(false);
-  // Files with unsaved edits, shown when the window is being closed.
-  const [quitting, setQuitting] = useState<string[] | null>(null);
+  // What closing the window would lose: files with unsaved edits and projects where Claude is working.
+  const [quitting, setQuitting] = useState<{ files: string[]; working: string[] } | null>(null);
+  const summariesRef = useRef(summaries);
+  summariesRef.current = summaries;
   useEffect(() => {
     const win = getCurrentWindow();
     const off = win.onCloseRequested((e) => {
       const files = unsavedFiles();
-      if (!files.length) return;
+      const working = workingProjects(projectsRef.current, summariesRef.current).map((p) => folderName(p.folder));
+      if (!files.length && !working.length) return;
       e.preventDefault();
-      setQuitting(files);
+      setQuitting({ files, working });
     });
     return () => void off.then((f) => f());
   }, []);
@@ -319,12 +322,21 @@ export default function App() {
           title="Close AroLume?"
           body={
             <>
-              {quitting.length === 1 ? "This file has unsaved changes:" : `${quitting.length} files have unsaved changes:`}
-              <ul className="confirm-files">{quitting.slice(0, 6).map((f, i) => <li key={i}>{f}</li>)}</ul>
-              {quitting.length > 6 ? `and ${quitting.length - 6} more. ` : null}Closing loses them.
+              {quitting.working.length ? (
+                <p>
+                  Claude is still working or waiting for you in <b>{quitting.working.join(", ")}</b>. Closing stops it in the middle of the task. You can open the chat again later with /resume.
+                </p>
+              ) : null}
+              {quitting.files.length ? (
+                <>
+                  {quitting.files.length === 1 ? "This file has unsaved changes:" : `${quitting.files.length} files have unsaved changes:`}
+                  <ul className="confirm-files">{quitting.files.slice(0, 6).map((f, i) => <li key={i}>{f}</li>)}</ul>
+                  {quitting.files.length > 6 ? `and ${quitting.files.length - 6} more. ` : null}Closing loses them.
+                </>
+              ) : null}
             </>
           }
-          yes="Close without saving"
+          yes={quitting.files.length ? "Close without saving" : "Close anyway"}
           danger
           onYes={() => void getCurrentWindow().destroy()}
           onNo={() => setQuitting(null)}

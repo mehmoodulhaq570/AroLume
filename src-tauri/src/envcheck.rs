@@ -27,12 +27,20 @@ fn quiet(cmd: &mut Command) -> &mut Command {
 }
 
 fn run(exe: &str, args: &[&str]) -> Option<String> {
-    let out = quiet(Command::new(exe).args(args)).output().ok()?;
+    output(Command::new(exe).args(args))
+}
+
+fn run_claude(args: &[&str]) -> Option<String> {
+    output(crate::claude_exe::command().args(args))
+}
+
+fn output(cmd: &mut Command) -> Option<String> {
+    let out = quiet(cmd).output().ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
 fn auth() -> (Option<bool>, Option<String>) {
-    let Some(text) = run("claude", &["auth", "status", "--json"]) else { return (None, None) };
+    let Some(text) = run_claude(&["auth", "status", "--json"]) else { return (None, None) };
     let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else { return (None, None) };
     let plan = v.get("subscriptionType").and_then(|p| p.as_str()).map(str::to_string);
     (v.get("loggedIn").and_then(|b| b.as_bool()), plan)
@@ -108,7 +116,7 @@ pub async fn env_check() -> EnvCheck {
     tauri::async_runtime::spawn_blocking(|| {
         #[cfg(windows)]
         refresh_path();
-        let claude = std::thread::spawn(|| run("claude", &["--version"]));
+        let claude = std::thread::spawn(|| run_claude(&["--version"]));
         let git = std::thread::spawn(|| run("git", &["--version"]).map(|s| s.trim_start_matches("git version ").to_string()));
         let (signed_in, plan) = auth();
         let claude = claude.join().ok().flatten();

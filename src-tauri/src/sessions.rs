@@ -93,40 +93,37 @@ fn is_tool_run(title: &str) -> bool {
 }
 
 /// Past sessions for a folder, newest first (at most 30).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_sessions(cwd: String, account: Option<String>) -> Vec<SessionInfo> {
     let Some(dir) = project_dir(&cwd, account.as_deref()) else { return vec![] };
+    recent_sessions(&dir, 30)
+}
+
+/// The newest `max` chats in `dir`. Sorted by date first, so older transcripts are not opened.
+fn recent_sessions(dir: &std::path::Path, max: usize) -> Vec<SessionInfo> {
     let Ok(rd) = std::fs::read_dir(dir) else { return vec![] };
-    let mut out = Vec::new();
-    for entry in rd.flatten() {
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("jsonl") {
-            continue;
-        }
-        let Some(id) = path.file_stem().and_then(|s| s.to_str()).map(String::from) else { continue };
-        let modified = entry
-            .metadata()
-            .and_then(|m| m.modified())
-            .ok()
-            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        let Ok(file) = std::fs::File::open(&path) else { continue };
-        // The first real prompt is near the top; do not read whole transcripts.
-        let lines = BufReader::new(file).lines().take(200).flatten().filter_map(|l| serde_json::from_str::<Value>(&l).ok());
-        let Some(title) = session_title(lines) else { continue };
-        if is_tool_run(&title) {
-            continue;
-        }
-        out.push(SessionInfo { id, title, modified });
-    }
-    out.sort_by(|a, b| b.modified.cmp(&a.modified));
-    out.truncate(30);
-    out
+    let mut files: Vec<_> = rd
+        .flatten()
+        .map(|e| (e.metadata().and_then(|m| m.modified()).unwrap_or(UNIX_EPOCH), e.path()))
+        .filter(|(_, p)| p.extension().and_then(|e| e.to_str()) == Some("jsonl"))
+        .collect();
+    files.sort_by(|a, b| b.0.cmp(&a.0));
+    files
+        .into_iter()
+        .filter_map(|(modified, path)| {
+            let id = path.file_stem()?.to_str()?.to_string();
+            let file = std::fs::File::open(&path).ok()?;
+            // The first real prompt is near the top; do not read whole transcripts.
+            let lines = BufReader::new(file).lines().take(200).flatten().filter_map(|l| serde_json::from_str::<Value>(&l).ok());
+            let title = session_title(lines).filter(|t| !is_tool_run(t))?;
+            Some(SessionInfo { id, title, modified: modified.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) })
+        })
+        .take(max)
+        .collect()
 }
 
 /// The user and assistant messages of one stored session, in order.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn load_session(app: tauri::AppHandle, cwd: String, id: String, account: Option<String>) -> Result<Vec<Value>, String> {
     if !valid_id(&id) {
         return Err("Bad session id".into());
@@ -154,7 +151,7 @@ pub fn load_session(app: tauri::AppHandle, cwd: String, id: String, account: Opt
 }
 
 /// Deletes a stored chat: its transcript, its helper-agent folder and the app's saved thinking.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_session(app: tauri::AppHandle, cwd: String, id: String, account: Option<String>) -> Result<(), String> {
     if !valid_id(&id) {
         return Err("Bad session id".into());
@@ -169,7 +166,7 @@ pub fn delete_session(app: tauri::AppHandle, cwd: String, id: String, account: O
 }
 
 /// One helper agent's lines, read when its Agent call finishes, so the live chat shows its messages too.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn load_helper(cwd: String, session: String, tool: String, account: Option<String>) -> Result<Vec<Value>, String> {
     if !valid_id(&session) {
         return Err("Bad session id".into());
@@ -269,6 +266,26 @@ mod tests {
 
     fn user(content: Value) -> Value {
         json!({ "type": "user", "message": { "role": "user", "content": content } })
+    }
+
+    #[test]
+    fn lists_the_newest_chats_and_skips_ones_without_a_title() {
+        let dir = std::env::temp_dir().join(format!("arolume-sessions-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let add = |name: &str, line: Value, secs: u64| {
+            let p = dir.join(name);
+            std::fs::write(&p, line.to_string()).unwrap();
+            let f = std::fs::OpenOptions::new().write(true).open(&p).unwrap();
+            f.set_modified(UNIX_EPOCH + std::time::Duration::from_secs(secs)).unwrap();
+        };
+        add("old.jsonl", user(json!("old")), 1000);
+        add("new.jsonl", user(json!("new")), 4000);
+        add("empty.jsonl", json!({ "type": "summary" }), 5000);
+        add("mid.jsonl", user(json!("mid")), 2000);
+        add("notes.txt", user(json!("no")), 6000);
+        let list: Vec<_> = recent_sessions(&dir, 2).into_iter().map(|s| (s.id, s.title, s.modified)).collect();
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(list, [("new".into(), "new".into(), 4000), ("mid".to_string(), "mid".to_string(), 2000)]);
     }
 
     #[test]

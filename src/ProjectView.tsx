@@ -235,18 +235,24 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   // Refresh the list when a folder opens and after each turn, once the CLI has written the file.
   useEffect(() => {
     if (!folder || (state.status !== "ready" && state.status !== "exited")) return;
-    invoke<typeof past>("list_sessions", { cwd: folder, account }).then(setPast).catch(() => setPast([]));
+    let old = false; // answers can come back out of order
+    invoke<typeof past>("list_sessions", { cwd: folder, account }).catch(() => []).then((l) => { if (!old) setPast(l); });
+    return () => { old = true; };
   }, [folder, account, state.status, chatKey, background.length]);
 
   // Branch and changed files for the status bar, refreshed after each turn.
   useEffect(() => {
     if (!folder || (state.status !== "ready" && state.status !== "exited")) return;
-    invoke<{ branch: string; changed: number } | null>("git_info", { cwd: folder }).then(setGit).catch(() => setGit(null));
+    let old = false;
+    invoke<{ branch: string; changed: number } | null>("git_info", { cwd: folder }).catch(() => null).then((g) => { if (!old) setGit(g); });
+    return () => { old = true; };
   }, [folder, state.status]);
 
+  const changesSeq = useRef(0);
   const refreshChanges = useCallback(() => {
     if (!folder) return;
-    invoke<Change[] | null>("git_changes", { cwd: folder }).then((c) => setChanges(c ?? [])).catch(() => setChanges([]));
+    const n = ++changesSeq.current; // only the newest answer counts
+    invoke<Change[] | null>("git_changes", { cwd: folder }).catch(() => null).then((c) => { if (n === changesSeq.current) setChanges(c ?? []); });
   }, [folder]);
   // Stage, unstage or undo from the Changes panel. `gitTick` reloads an open file the action changed.
   const [gitTick, setGitTick] = useState(0);

@@ -5,10 +5,20 @@
 ### Added
 - AroLume asks once per folder whether you trust it before Claude starts there, because a folder's own settings can run commands. Projects you already have open are asked once too.
 
+### Changed
+- Images from the web are no longer loaded in chats and files, because their address could be used to send data out. They show as links that open in your browser. Images in your project still show.
+- Closing the window asks first when Claude is still working or waiting for you.
+- "Open in editor" without VS Code opens scripts, web pages and other files that could run in Notepad, instead of running them.
+
 ### Fixed
 - In a project that is a subfolder of a git repository, Undo, Stage and Unstage could act on a different file with the same name. The Changes list now shows only files inside the project folder.
 - "Allow everything" no longer stays on when you change a project to another folder.
 - Changing the project folder now asks about unsaved edits instead of dropping them.
+- Claude Code installed with npm is now found.
+- The window no longer freezes while git or a large folder is being read.
+- Files with spaces or brackets in their name can be staged, unstaged and undone in the Changes panel.
+- When Claude can't be started, the chat shows the error instead of staying on "Starting Claude…".
+- The list of past chats loads faster in folders with many chats.
 
 ## [0.6.0] - 2026-12-26
 
