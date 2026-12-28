@@ -5,7 +5,9 @@
 use serde::Serialize;
 use serde_json::Value;
 use std::io::{BufRead, BufReader};
-use std::path::PathBuf;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
 use std::time::UNIX_EPOCH;
 
 #[derive(Serialize)]
@@ -99,8 +101,8 @@ pub fn list_sessions(cwd: String, account: Option<String>) -> Vec<SessionInfo> {
     recent_sessions(&dir, 30)
 }
 
-/// The newest `max` chats in `dir`. Sorted by date first, so older transcripts are not opened.
-fn recent_sessions(dir: &std::path::Path, max: usize) -> Vec<SessionInfo> {
+/// Transcripts in `dir`, newest first.
+fn chat_files(dir: &Path) -> Vec<(std::time::SystemTime, PathBuf)> {
     let Ok(rd) = std::fs::read_dir(dir) else { return vec![] };
     let mut files: Vec<_> = rd
         .flatten()
@@ -109,17 +111,110 @@ fn recent_sessions(dir: &std::path::Path, max: usize) -> Vec<SessionInfo> {
         .collect();
     files.sort_by(|a, b| b.0.cmp(&a.0));
     files
-        .into_iter()
-        .filter_map(|(modified, path)| {
-            let id = path.file_stem()?.to_str()?.to_string();
-            let file = std::fs::File::open(&path).ok()?;
-            // The first real prompt is near the top; do not read whole transcripts.
-            let lines = BufReader::new(file).lines().take(200).flatten().filter_map(|l| serde_json::from_str::<Value>(&l).ok());
-            let title = session_title(lines).filter(|t| !is_tool_run(t))?;
-            Some(SessionInfo { id, title, modified: modified.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) })
-        })
-        .take(max)
-        .collect()
+}
+
+/// What the list shows for one transcript. None for one without a prompt, or that a plugin made.
+fn session_info(modified: std::time::SystemTime, path: &Path) -> Option<SessionInfo> {
+    let id = path.file_stem()?.to_str()?.to_string();
+    let file = std::fs::File::open(path).ok()?;
+    // The first real prompt is near the top; do not read whole transcripts.
+    let lines = BufReader::new(file).lines().take(200).flatten().filter_map(|l| serde_json::from_str::<Value>(&l).ok());
+    let title = session_title(lines).filter(|t| !is_tool_run(t))?;
+    Some(SessionInfo { id, title, modified: modified.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) })
+}
+
+/// The newest `max` chats in `dir`. Sorted by date first, so older transcripts are not opened.
+fn recent_sessions(dir: &Path, max: usize) -> Vec<SessionInfo> {
+    chat_files(dir).into_iter().filter_map(|(modified, path)| session_info(modified, &path)).take(max).collect()
+}
+
+#[derive(Serialize)]
+pub struct FoundSession {
+    #[serde(flatten)]
+    info: SessionInfo,
+    /// Text around the match. None when only the name the user gave the chat matched.
+    snippet: Option<String>,
+}
+
+const MAX_FOUND: usize = 50;
+
+/// Number of the latest search per folder. Typing on starts a new search, and the older one stops.
+static SEARCHES: LazyLock<Mutex<HashMap<String, u64>>> = LazyLock::new(Default::default);
+
+fn latest_search(cwd: &str) -> u64 {
+    SEARCHES.lock().unwrap_or_else(|e| e.into_inner()).get(cwd).copied().unwrap_or(0)
+}
+
+/// Chats of a folder whose messages hold `query`, newest first (at most 50). `named` are the chats
+/// whose given name matches; names are kept by the page. None when a newer search replaced this one.
+#[tauri::command(async)]
+pub fn search_sessions(cwd: String, account: Option<String>, query: String, named: Vec<String>) -> Option<Vec<FoundSession>> {
+    let mine = {
+        let mut all = SEARCHES.lock().unwrap_or_else(|e| e.into_inner());
+        let n = all.entry(cwd.clone()).or_insert(0);
+        *n += 1;
+        *n
+    };
+    let Some(dir) = project_dir(&cwd, account.as_deref()) else { return Some(vec![]) };
+    search_in(&dir, &query, &named, || latest_search(&cwd) == mine)
+}
+
+fn search_in(dir: &Path, query: &str, named: &[String], go_on: impl Fn() -> bool) -> Option<Vec<FoundSession>> {
+    let query = fold(&one_line(query));
+    let mut out = Vec::new();
+    if query.is_empty() {
+        return Some(out);
+    }
+    for (modified, path) in chat_files(dir) {
+        if !go_on() {
+            return None;
+        }
+        let Some(id) = path.file_stem().and_then(|s| s.to_str()) else { continue };
+        let snippet = find_text(&path, &query);
+        if snippet.is_none() && !named.iter().any(|n| n == id) {
+            continue;
+        }
+        if let Some(info) = session_info(modified, &path) {
+            out.push(FoundSession { info, snippet });
+        }
+        if out.len() >= MAX_FOUND {
+            break;
+        }
+    }
+    Some(out)
+}
+
+fn one_line(t: &str) -> String {
+    t.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Lower case with exactly one character per character, so positions stay the same.
+fn fold(t: &str) -> String {
+    t.chars().map(|c| c.to_lowercase().next().unwrap_or(c)).collect()
+}
+
+/// The first message in a transcript that holds `query` (folded, on one line), cut to the part around it.
+fn find_text(path: &Path, query: &str) -> Option<String> {
+    // Most lines are tool output. Only a line with this word in it is worth parsing.
+    // Quotes and backslashes are written differently in JSON, so such words cannot be used.
+    let word = query.split(' ').filter(|w| !w.contains(['"', '\\'])).max_by_key(|w| w.len()).unwrap_or("");
+    let file = std::fs::File::open(path).ok()?;
+    BufReader::new(file).lines().map_while(Result::ok).filter(|l| fold(l).contains(word)).find_map(|l| {
+        let v = serde_json::from_str::<Value>(&l).ok()?;
+        if !matches!(v.get("type").and_then(Value::as_str), Some("user" | "assistant")) || !is_real(&v) {
+            return None;
+        }
+        snippet(&user_text(&v)?, query)
+    })
+}
+
+fn snippet(text: &str, query: &str) -> Option<String> {
+    let text = one_line(text);
+    let folded = fold(&text);
+    let at = folded[..folded.find(query)?].chars().count();
+    let start = at.saturating_sub(12);
+    let part: String = text.chars().skip(start).take(100).collect();
+    Some(if start > 0 { format!("…{part}") } else { part })
 }
 
 /// The user and assistant messages of one stored session, in order.
@@ -286,6 +381,36 @@ mod tests {
         let list: Vec<_> = recent_sessions(&dir, 2).into_iter().map(|s| (s.id, s.title, s.modified)).collect();
         std::fs::remove_dir_all(&dir).ok();
         assert_eq!(list, [("new".into(), "new".into(), 4000), ("mid".to_string(), "mid".to_string(), 2000)]);
+    }
+
+    #[test]
+    fn search_finds_messages_and_named_chats() {
+        let dir = std::env::temp_dir().join(format!("arolume-search-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let add = |name: &str, lines: &[Value], secs: u64| {
+            let p = dir.join(name);
+            std::fs::write(&p, lines.iter().map(Value::to_string).collect::<Vec<_>>().join("\n")).unwrap();
+            let f = std::fs::OpenOptions::new().write(true).open(&p).unwrap();
+            f.set_modified(UNIX_EPOCH + std::time::Duration::from_secs(secs)).unwrap();
+        };
+        let tool = user(json!([{ "type": "tool_result", "tool_use_id": "t", "content": "payment gateway" }]));
+        add("a.jsonl", &[user(json!("First question")), assistant("m", json!([{ "type": "text", "text": "We changed how the big\nPayment   Gateway works" }]))], 1000);
+        add("b.jsonl", &[user(json!("Unrelated")), tool], 3000);
+        add("c.jsonl", &[user(json!("Say \"hello world\" to \u{130}zmir"))], 2000);
+        let run = |q: &str, named: &[&str]| -> Vec<(String, Option<String>)> {
+            let named: Vec<String> = named.iter().map(|s| s.to_string()).collect();
+            search_in(&dir, q, &named, || true).unwrap().into_iter().map(|f| (f.info.id, f.snippet)).collect()
+        };
+        // Any case and spacing, in replies too, but not in tool output.
+        assert_eq!(run(" payment gateway ", &[]), [("a".to_string(), Some("…how the big Payment Gateway works".to_string()))]);
+        assert_eq!(run("\"hello", &[])[0].0, "c");
+        assert_eq!(run("world\" TO", &[])[0].0, "c");
+        // A chat found by its given name has no snippet. Newest first.
+        assert_eq!(run("question", &["b"]), [("b".to_string(), None), ("a".to_string(), Some("First question".to_string()))]);
+        assert!(run("nothing like this", &[]).is_empty());
+        assert!(run("  ", &["b"]).is_empty());
+        assert!(search_in(&dir, "question", &[], || false).is_none());
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

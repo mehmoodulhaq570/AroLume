@@ -24,6 +24,8 @@ interface Props {
   resumedTokens?: number;
   onCompact?: () => void;
   onNewChat?: () => void;
+  /** Start Claude again after it stopped or could not start. */
+  onRetry?: () => Promise<void>;
 }
 
 const STARTERS = [
@@ -57,13 +59,14 @@ export function lastPlanFile(items: Item[]): string {
 /** Resumed chats at least this big get a notice about the cost of the next message. */
 const BIG_CHAT_TOKENS = 100_000;
 
-export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStarter, shown = true, onOpenChanges, resumedTokens = 0, onCompact, onNewChat }: Props) {
+export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStarter, shown = true, onOpenChanges, resumedTokens = 0, onCompact, onNewChat, onRetry }: Props) {
   const scroller = useRef<HTMLElement>(null);
   const stick = useRef(true);
   // Scrolled away from the end, and whether more arrived since.
   const [away, setAway] = useState(false);
   const [fresh, setFresh] = useState(false);
   const [bigClosed, setBigClosed] = useState(false);
+  const [retrying, setRetrying] = useState(false);
 
   // Follow new output, unless the user scrolled up to read.
   const onScroll = () => {
@@ -203,6 +206,13 @@ export function Chat({ items, status, pending, onAnswer, folderName, cwd, onStar
             {b.node}
           </div>
         ))}
+        {status === "exited" && onRetry ? (
+          <div>
+            <button type="button" className="perm-btn" disabled={retrying} onClick={() => { setRetrying(true); onRetry().finally(() => setRetrying(false)); }}>
+              {retrying ? "Starting…" : "Try again"}
+            </button>
+          </div>
+        ) : null}
         {pending.map((req) => (
           req.toolName === "AskUserQuestion" ? (
             <QuestionCard key={req.requestId} req={req} onAnswer={onAnswer} />

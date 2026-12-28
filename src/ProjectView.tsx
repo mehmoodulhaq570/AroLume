@@ -16,6 +16,9 @@ import { relPath } from "./components/DiffView";
 import { FileView, type AskContext, type LeaveGuard } from "./components/FileView";
 import { QuickOpen } from "./components/QuickOpen";
 import { ResumePicker } from "./components/ResumePicker";
+import { ChatMenu } from "./components/ChatMenu";
+import { RenameChat } from "./components/RenameChat";
+import { loadNames, namesMatching, saveName } from "./chatNames";
 import { OpenFileContext } from "./components/OpenFile";
 import { parseSlash, withAppCommands } from "./components/slash";
 import { ThemeSwitch } from "./components/ThemeSwitch";
@@ -29,6 +32,10 @@ function shortAgo(secs: number): string {
   if (m < 60 * 24) return `${Math.round(m / 60)}h`;
   return new Date(secs * 1000).toLocaleDateString("en", { month: "short", day: "numeric" });
 }
+
+type PastChat = { id: string; title: string; modified: number };
+/** A chat found by the search box; `snippet` is the text around the match. */
+type FoundChat = PastChat & { snippet: string | null };
 
 const isToday = (secs: number) => new Date(secs * 1000).toDateString() === new Date().toDateString();
 
@@ -231,7 +238,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
     }
   }, [folder, start, onFolder, leave]);
 
-  const [past, setPast] = useState<{ id: string; title: string; modified: number }[]>([]);
+  const [past, setPast] = useState<PastChat[]>([]);
   // Refresh the list when a folder opens and after each turn, once the CLI has written the file.
   useEffect(() => {
     if (!folder || (state.status !== "ready" && state.status !== "exited")) return;
@@ -340,6 +347,11 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
       /* storage blocked */
     }
   };
+  /** After Claude stopped or could not start. The check first re-reads PATH, so a Claude installed just now is found. */
+  const retry = useCallback(async () => {
+    await invoke("env_check").catch(() => {});
+    restartKeepingChat();
+  }, [restartKeepingChat]);
   const pickEffort = useCallback(
     (e: string) => {
       if (e === picks.current.effort) return;
@@ -455,22 +467,44 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
     return () => void un.then((f) => f());
   }, []);
 
-  // Menu on the current chat row in the sidebar.
-  const [chatMenu, setChatMenu] = useState(false);
-  const [askDelete, setAskDelete] = useState(false);
+  // Names given to chats, and the rename and delete questions of the sidebar menus.
+  const [names, setNames] = useState(loadNames);
+  const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
+  const [askDelete, setAskDelete] = useState<{ id: string; title: string } | null>(null);
+  const copyId = (sid: string) => void navigator.clipboard.writeText(sid).catch(() => {});
+  // Search over all chats of this folder, also those too old for the list. Null while nothing is searched.
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<FoundChat[] | null>(null);
+  const searching = query.trim().length >= 2;
   useEffect(() => {
-    if (!chatMenu) return;
-    const close = (e: Event) => {
-      if (!(e.target as HTMLElement | null)?.closest?.(".sess-menu-wrap")) setChatMenu(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setChatMenu(false);
-    window.addEventListener("mousedown", close);
-    window.addEventListener("keydown", esc);
+    setFound(null);
+    if (!searching) return;
+    let old = false;
+    const t = setTimeout(() => {
+      invoke<FoundChat[] | null>("search_sessions", { cwd: folder, account, query, named: namesMatching(names, query) })
+        .catch(() => [])
+        .then((l) => { if (!old && l) setFound(l); });
+    }, 250);
     return () => {
-      window.removeEventListener("mousedown", close);
-      window.removeEventListener("keydown", esc);
+      old = true;
+      clearTimeout(t);
     };
-  }, [chatMenu]);
+  }, [searching, query, folder, account, names]);
+  useEffect(() => setQuery(""), [folder, account]);
+
+  /** Delete a chat that is not open. */
+  const deletePast = useCallback(
+    async (sid: string) => {
+      try {
+        await invoke("delete_session", { cwd: folder, id: sid, account });
+        setPast((p) => p.filter((x) => x.id !== sid));
+        setNames(saveName(sid, ""));
+      } catch (e) {
+        notice(String(e), "error");
+      }
+    },
+    [folder, account, notice],
+  );
   // Start a new chat first, so the old process lets go of the file, then delete it.
   const deleteChat = useCallback(
     (sid: string) =>
@@ -481,14 +515,9 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
         await start(folder);
         // A working chat was only moved aside: stop it before its file is removed.
         if (isWorking(state)) await close(old);
-        try {
-          await invoke("delete_session", { cwd: folder, id: sid, account });
-          setPast((p) => p.filter((x) => x.id !== sid));
-        } catch (e) {
-          notice(String(e), "error");
-        }
+        await deletePast(sid);
       }),
-    [folder, account, start, leave, notice, chatKey, state, close],
+    [folder, start, leave, chatKey, state, close, deletePast],
   );
 
   const commands = useMemo(() => withAppCommands(state.commands), [state.commands]);
@@ -598,7 +627,35 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   for (const c of changes) if (!seen.has(c.path) && shownFiles.length < 6) (seen.add(c.path), shownFiles.push({ path: c.path, status: c.status }));
   for (const r of recent) if (!seen.has(r) && shownFiles.length < 9) (seen.add(r), shownFiles.push({ path: r }));
   const firstUser = state.items.find((i) => i.kind === "user");
-  const title = firstUser && firstUser.kind === "user" ? firstUser.text : "New session";
+  const firstText = firstUser && firstUser.kind === "user" ? firstUser.text : "New session";
+  const title = names[state.sessionId ?? ""] ?? firstText;
+  const nameOf = (p: PastChat) => names[p.id] ?? p.title;
+  const isOpen = (sid: string) => sid === state.sessionId || background.some((b) => b.state.sessionId === sid);
+  const openPast = (sid: string) => {
+    if (sid === state.sessionId) return leave(() => setOpenFile(null)); // already shown: do not restart it
+    const running = background.find((b) => b.state.sessionId === sid);
+    if (running) openRunning(running.key);
+    else resume(sid);
+  };
+  const pastRow = (p: PastChat, snippet?: string | null) => (
+    <div key={p.id} className="sess-row">
+      <button className="session past" onClick={() => openPast(p.id)} title={nameOf(p)}>
+        <span className="session-text">
+          <span className="session-title">{nameOf(p)}</span>
+          {snippet ? <span className="session-snip">{snippet}</span> : null}
+        </span>
+        <span className="session-sub">{isOpen(p.id) ? "open" : shortAgo(p.modified)}</span>
+      </button>
+      <ChatMenu
+        actions={[
+          { label: "Rename", run: () => setRenaming({ id: p.id, title: p.title }) },
+          { label: "Copy session ID", run: () => copyId(p.id) },
+          // An open chat is deleted from its own row, which stops it first.
+          ...(isOpen(p.id) ? [] : [{ label: "Delete chat", danger: true, run: () => setAskDelete({ id: p.id, title: nameOf(p) }) }]),
+        ]}
+      />
+    </div>
+  );
 
   return (
     <div className="project" ref={root} hidden={!active}>
@@ -659,18 +716,14 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
                 <span className="sdot" aria-hidden="true" />
                 <span className="session-title">{title}</span>
                 {state.sessionId && firstUser ? (
-                  <span className="sess-menu-wrap">
-                    <button className="sess-more" onClick={() => setChatMenu((o) => !o)} aria-haspopup="menu" aria-expanded={chatMenu} title="Chat options" aria-label="Chat options">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
-                    </button>
-                    {chatMenu ? (
-                      <div className="chip-menu sess-menu" role="menu">
-                        <button role="menuitem" onClick={() => (setChatMenu(false), newSession())}>New chat</button>
-                        <button role="menuitem" onClick={() => (setChatMenu(false), navigator.clipboard.writeText(state.sessionId ?? "").catch(() => {}))}>Copy session ID</button>
-                        <button role="menuitem" className="danger" onClick={() => (setChatMenu(false), setAskDelete(true))}>Delete chat</button>
-                      </div>
-                    ) : null}
-                  </span>
+                  <ChatMenu
+                    actions={[
+                      { label: "New chat", run: newSession },
+                      { label: "Rename", run: () => setRenaming({ id: state.sessionId!, title: firstText }) },
+                      { label: "Copy session ID", run: () => copyId(state.sessionId!) },
+                      { label: "Delete chat", danger: true, run: () => setAskDelete({ id: state.sessionId!, title }) },
+                    ]}
+                  />
                 ) : null}
               </div>
               {background.length ? (
@@ -678,7 +731,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
                   <div className="side-label">Still open</div>
                   {background.map((b) => {
                     const said = b.state.items.find((i) => i.kind === "user");
-                    const name = said?.kind === "user" ? said.text : "New session";
+                    const name = names[b.state.sessionId ?? ""] ?? (said?.kind === "user" ? said.text : "New session");
                     return (
                       <button key={b.key} className="session past" onClick={() => openRunning(b.key)} title={name}>
                         <span className="session-title">{name}</span>
@@ -688,21 +741,39 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
                   })}
                 </div>
               ) : null}
-              {[
-                { label: "Today", rows: others.filter((p) => isToday(p.modified)) },
-                { label: "Earlier", rows: others.filter((p) => !isToday(p.modified)) },
-              ].map((g) =>
-                g.rows.length ? (
-                  <div key={g.label} className="side-group">
-                    <div className="side-label">{g.label}</div>
-                    {g.rows.map((p) => (
-                      <button key={p.id} className="session past" onClick={() => resume(p.id)} title={p.title}>
-                        <span className="session-title">{p.title}</span>
-                        <span className="session-sub">{shortAgo(p.modified)}</span>
-                      </button>
-                    ))}
-                  </div>
-                ) : null,
+              <div className="side-search">
+                <input
+                  type="search"
+                  value={query}
+                  placeholder="Search chats"
+                  aria-label="Search chats in this folder"
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Escape" || !query) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setQuery("");
+                  }}
+                />
+              </div>
+              {searching ? (
+                <div className="side-group" aria-live="polite">
+                  <div className="side-label">{found ? `${found.length === 50 ? "First 50" : found.length} found` : "Searching…"}</div>
+                  {found?.map((p) => pastRow(p, p.snippet))}
+                  {found?.length === 0 ? <div className="side-hint">No chat in this folder has these words.</div> : null}
+                </div>
+              ) : (
+                [
+                  { label: "Today", rows: others.filter((p) => isToday(p.modified)) },
+                  { label: "Earlier", rows: others.filter((p) => !isToday(p.modified)) },
+                ].map((g) =>
+                  g.rows.length ? (
+                    <div key={g.label} className="side-group">
+                      <div className="side-label">{g.label}</div>
+                      {g.rows.map((p) => pastRow(p))}
+                    </div>
+                  ) : null,
+                )
               )}
               {shownFiles.length ? (
                 <div className="side-group">
@@ -725,7 +796,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
             <OpenFileContext.Provider value={open_}>
               {/* The chat stays mounted behind the file, so it keeps its place and keeps running. */}
               <div style={{ display: openFile ? "none" : "contents" }}>
-                <Chat items={state.items} status={state.status} pending={state.pending} onAnswer={respond} folderName={folderName(folder)} cwd={folder} onStarter={send} shown={!openFile} resumedTokens={state.contextEstimated ? state.contextTokens : 0} onCompact={() => send("/compact")} onNewChat={newSession} onOpenChanges={git ? () => setChangesOpen(true) : undefined} />
+                <Chat items={state.items} status={state.status} pending={state.pending} onAnswer={respond} folderName={folderName(folder)} cwd={folder} onStarter={send} shown={!openFile} resumedTokens={state.contextEstimated ? state.contextTokens : 0} onCompact={() => send("/compact")} onNewChat={newSession} onRetry={retry} onOpenChanges={git ? () => setChangesOpen(true) : undefined} />
               </div>
               {openFile ? (
                 <FileView
@@ -823,17 +894,31 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
           onNo={() => setAskBypass(false)}
         />
       ) : null}
-      {askDelete && state.sessionId ? (
+      {renaming ? (
+        <RenameChat
+          name={names[renaming.id] ?? ""}
+          original={renaming.title.slice(0, 80)}
+          onSave={(n) => {
+            setNames(saveName(renaming.id, n));
+            setRenaming(null);
+          }}
+          onClose={() => setRenaming(null)}
+        />
+      ) : null}
+      {askDelete ? (
         <Confirm
           title="Delete this chat?"
-          body={<>"{title.slice(0, 80)}" is removed from disk and cannot be resumed again. Files Claude changed stay as they are.</>}
+          body={<>"{askDelete.title.slice(0, 80)}" is removed from disk and cannot be resumed again. Files Claude changed stay as they are.</>}
           yes="Delete"
           danger
           onYes={() => {
-            setAskDelete(false);
-            deleteChat(state.sessionId!);
+            const { id: sid } = askDelete;
+            setAskDelete(null);
+            setFound((l) => l?.filter((x) => x.id !== sid) ?? l);
+            if (sid === state.sessionId) deleteChat(sid);
+            else deletePast(sid);
           }}
-          onNo={() => setAskDelete(false)}
+          onNo={() => setAskDelete(null)}
         />
       ) : null}
       {askFast ? (
@@ -851,7 +936,7 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
       ) : null}
       {resumeOpen && folder ? (
         <ResumePicker
-          sessions={others.map((p) => ({ id: p.id, title: p.title, ago: shortAgo(p.modified) }))}
+          sessions={others.map((p) => ({ id: p.id, title: nameOf(p), ago: shortAgo(p.modified) }))}
           onPick={(id) => {
             setResumeOpen(false);
             resume(id);
