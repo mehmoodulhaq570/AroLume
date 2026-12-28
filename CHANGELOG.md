@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+- Search box above the chat list. It looks through the names and messages of every chat in the folder, not only the newest 30.
+- A ⋯ menu on past chats: Rename, Copy session ID and Delete chat. The current chat can be renamed too. Names show in AroLume only.
+- A "Try again" button when Claude stops or can't start. It keeps the chat, and finds Claude Code if you installed it in the meantime.
+
+### Fixed
+- The New session button keeps its size when the chat list is long.
+
 ## [0.6.1] - 2026-12-28
 
 ### Added

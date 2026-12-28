@@ -49,6 +49,7 @@ pub fn run() {
             files::read_image,
             files::open_in_editor,
             sessions::list_sessions,
+            sessions::search_sessions,
             sessions::load_session,
             sessions::delete_session,
             sessions::save_thinking,

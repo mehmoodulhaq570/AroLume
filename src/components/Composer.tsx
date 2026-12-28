@@ -371,7 +371,7 @@ export function Composer({ status, model, modelPick, canPickModel, onModel, mode
           ref={ref}
           rows={2}
           value={text}
-          placeholder={status === "exited" ? "Session ended. Start a new session." : status === "asleep" ? "Waking up…" : queueing ? "Add to the queue…  (Enter to queue, Ctrl+Enter to stop Claude and send this now)" : "Ask Claude…  (Enter to send, Shift+Enter for a new line, / for commands)"}
+          placeholder={status === "exited" ? "Claude is not running. Press Try again, or start a new session." : status === "asleep" ? "Waking up…" : queueing ? "Add to the queue…  (Enter to queue, Ctrl+Enter to stop Claude and send this now)" : "Ask Claude…  (Enter to send, Shift+Enter for a new line, / for commands)"}
           disabled={status === "exited" || status === "idle" || status === "asleep"}
           onChange={(e) => {
             setText(e.target.value);

@@ -4,12 +4,25 @@
 AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code extension. Light on RAM, unlike Electron apps.
 
 ## Start here next time
-- **PR #7** (branch `claude/adoring-albattani-zqq7uj`, opened 2026-12-28, not merged when this was written): the four worst findings of a code review. All tests pass on Windows CI. Next: try it in the real app (below), merge, then take the "Code review" list under Left to do. Not released; notes are under [Unreleased] in CHANGELOG.
-- Check live before merging PR #7: the trust question shows once per already open project; Undo in the Changes panel, in a project that is a subfolder of a repo, changes only the picked file.
-- PR #7 was tried in the real app on Linux (2026-12-28): trust question, Undo in a subfolder project, a chat with a permission prompt. Still to try on Windows.
-- Published release: **0.6.0** (2026-12-27). Tests on PR #7: 119 Vitest, 42 Rust.
-- 0.6.0 published 2026-12-27. Store: submission 1 (MSIX 1.6.0.0) sent for certification 2026-12-27. Next: wait for the result (1-3 business days), fix anything it reports. Store images in Downloads\AroLume-0.6.0-msix; privacy policy is PRIVACY.md.
-- Store package: `scripts/make_msix.py` + `.github/workflows/store.yml`, MSIX is the `msix` run artifact (unsigned, version 1.6.0.0, updater off). First run not verified yet. Then: upload in Partner Center, `PRIVACY.md`, Store text, screenshots. Store ID `9MXSBRLXTWSF`. Untested in MSIX: notifications, AppData redirection for the `claude` child process.
+State on 2026-12-28. Do these in order:
+1. **Publish 0.6.1.** The draft release is built from tag `v0.6.1` (f84e7da, all 12 code review fixes, PR #7 and #8). Its four files, checksum and update signature are checked. The user installs the draft's `AroLume_0.6.1_x64-setup.exe` on Windows, tries the list below, then presses Publish on GitHub. Until then installed apps stay on 0.6.0.
+   - The trust question appears once for each project already open.
+   - Undo in a project that is a subfolder of a repo changes only the picked file.
+   - Claude installed with npm starts.
+   - "Open in editor" on a `.bat`, on a PC without VS Code, opens Notepad.
+   - A big project does not freeze the window.
+2. **Merge PR #9** (branch `claude/0.7.0-chats`): chat search, menu on past chats (Rename, Copy session ID, Delete), Try again. All Windows tests pass (48 Rust, 124 Vitest). Tried in the real app on Linux only. Better after 0.6.1 is published, so a fix for 0.6.1 does not carry new features. If 0.6.1 needs a fix, use 0.6.2 or ask the user before moving the tag.
+3. **Finish 0.7.0**: the version is not bumped. Ask the user if anything else goes in. Ideas not started: load a web image on click, winget, a Linux version (large).
+4. **Microsoft Store**: submission 1 (0.6.0, MSIX 1.6.0.0) was sent for certification 2026-12-27, result expected in 1-3 business days. Check Partner Center and fix anything it reports. The 0.6.1 package (1.6.1.0) is the `msix` artifact of Actions run 52285386355, kept until 2027-03-28; send it with `/store-submit`.
+
+Cloud sessions:
+- They cannot push tags (403). The user pushes the tag from the PC: `git fetch origin main`, `git tag -a v<version> <commit> -m "AroLume <version>"`, `git push origin v<version>`. Check with `git ls-remote --tags` that it arrived.
+- The app runs on Linux for checks: install `libwebkit2gtk-4.1-dev` and `webkit2gtk-driver`; in a throwaway copy replace `notify.rs` with a stub and remove `tauri-winrt-notification`; then `npx tauri build --debug --no-bundle`, and drive it with WebKitWebDriver under Xvfb.
+- Two Rust tests always fail on Linux (`safe_paths`, `default_meta_file_sits_in_home`): they check Windows paths.
+
+- The user's local `main` was behind on 2026-12-28: pull before working on the PC.
+- Published release: **0.6.0** (2026-12-27). Store images in Downloads\AroLume-0.6.0-msix; privacy policy is PRIVACY.md.
+- Store package: `scripts/make_msix.py` + `.github/workflows/store.yml`, MSIX is the `msix` run artifact (unsigned, app 0.6.1 becomes 1.6.1.0, updater off). Store ID `9MXSBRLXTWSF`. Untested in MSIX: notifications, AppData redirection for the `claude` child process.
 - Builds happen on GitHub, not on this PC (global rule).
 - Claude setup (2026-12-27): skills `drive-app` (live checks, `qa.py`, `ram.ps1`) and `/store-submit` (Store updates, text in `listing.md`); hooks in `.claude/hooks` (tsc after TS edits, ~10 s; block edits to latest.json, lock files, src-tauri/gen); agent `ipc-checker`; context7 MCP (local scope).
 - Release with `/release <version>` (`.claude/skills/release/SKILL.md`). GitHub builds it (`release.yml`, needs the two `TAURI_SIGNING_*` repo secrets).
@@ -17,13 +30,12 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 - Older release and feature notes: `.claude/history.md` (not needed at session start).
 
 ## Left to do
-- Code review 2026-12-28: the other 8 findings are fixed on branch `claude/review-fixes` (on top of PR #7), not merged. Run on Linux only. Check on Windows: Claude from an npm install (`claude_exe.rs`), "Open in editor" on a `.bat` without VS Code, no freezes in a big project.
 - Notifications: installed build (id `com.arolume.app`) and a background chat's permission prompt are not checked live.
 - Issue #1 (terminal) stays open until the user confirms the PowerShell crash is gone.
 - Microsoft Store: account and name done. Store text must say Claude Code CLI is required.
 - Later: winget, Scoop, ARM64 build, macOS, Linux, UI translations (details in history.md).
 - Code signing and login handling.
-- Background chats: permission prompts and queued messages in a hidden chat are not checked live. Past chats in the sidebar have no menu.
+- Background chats: permission prompts and queued messages in a hidden chat are not checked live.
 - The user asked for an alternative to the account chip.
 - Rename the local folder to D:\Projects\arolume (from outside a session; Claude's memory path follows the folder).
 - Can be deleted: old `com.local.claudeterminal` folders in %APPDATA% and %LOCALAPPDATA%, `D:\Projects\todo-demo`.
@@ -43,6 +55,7 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 - Ctrl+P: `QuickOpen.tsx` (`rank`, `marks` for highlights, `ago`), All/Docs filter in localStorage `ct.qoFilter`, styles scoped to `.qo-p` (the /resume picker shares `.qo`). Docs: `list_docs` in claude.rs (markdown files, newest first); `DocsPanel.tsx` (`groupDocs`, sort in `ct.docsSort`) opens from the Changes | Docs switch in the right panel (`panel` state in ProjectView.tsx).
 - Folder trust: `src/trust.ts` (localStorage `ct.trusted:<folder>`, lower case), `TrustGate.tsx` in place of the project, a confirm box in App.tsx when a project changes folder. Needed because `claude -p` skips the CLI's trust question and runs the folder's hooks at start.
 - Changes panel: paths are relative to the project folder (`from_project` in gitinfo.rs), and only files inside it are listed. `git_changes` and `git_file_action` (stage = `git add`, unstage = `git reset HEAD`, discard = `git checkout HEAD`; path checked by `safe_rel`) in gitinfo.rs; `ChangesPanel.tsx` with Working tree / This session tabs. Summary card after each finished reply: `SummaryCard.tsx` (`editsByTurn`), rendered in Chat.tsx. Left out on purpose: "Undo all" and a commit box.
+- Chat search: `search_sessions` in sessions.rs (user and Claude text, not tool output; a newer search stops the older). Chat names: `src/chatNames.ts` (localStorage `ct.chatNames`), kept out of the CLI's files. Sidebar menu: `ChatMenu.tsx`, `RenameChat.tsx`.
 - Diffs: `DiffView.tsx`; `patchHunks` uses the Edit result's `structuredPatch` for real line numbers.
 - MCP switch: chip in the composer, `ct.mcp:<folder>` in localStorage, off by default. Switching restarts Claude with `--resume`, so the chat stays.
 - Multi-project: `App.tsx` (rail, banners, Ctrl+1..9, project list in localStorage), `ProjectView.tsx` (one project, stays mounted). Background projects sleep after 10 idle min (`SLEEP_AFTER_MS`) and wake by resuming the session.
