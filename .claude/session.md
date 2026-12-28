@@ -4,13 +4,25 @@
 AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code extension. Light on RAM, unlike Electron apps.
 
 ## Start here next time
-- **0.6.1** (all 12 code review fixes, PR #7 and #8) is on `main` as `Release 0.6.1` (f84e7da). The tag `v0.6.1` must be pushed from the user's PC: cloud sessions get a 403 for tags. Then: check the draft, try the installer, publish.
-- Check in the 0.6.1 installer: trust question once per open project; Undo in a subfolder project; Claude from an npm install; "Open in editor" on a `.bat` without VS Code; a big project does not freeze.
-- **0.7.0** (branch `claude/0.7.0-chats`): chat search, menu on past chats, Try again. Version not bumped yet. Tried on Linux only.
-- More ideas for later: load a web image on click, winget, a Linux build (it runs with `notify.rs` stubbed and webkit2gtk installed).
-- Published release: **0.6.0** (2026-12-27). Tests on PR #7: 119 Vitest, 42 Rust.
-- 0.6.0 published 2026-12-27. Store: submission 1 (MSIX 1.6.0.0) sent for certification 2026-12-27. Next: wait for the result (1-3 business days), fix anything it reports. Store images in Downloads\AroLume-0.6.0-msix; privacy policy is PRIVACY.md.
-- Store package: `scripts/make_msix.py` + `.github/workflows/store.yml`, MSIX is the `msix` run artifact (unsigned, version 1.6.0.0, updater off). First run not verified yet. Then: upload in Partner Center, `PRIVACY.md`, Store text, screenshots. Store ID `9MXSBRLXTWSF`. Untested in MSIX: notifications, AppData redirection for the `claude` child process.
+State on 2026-12-28. Do these in order:
+1. **Publish 0.6.1.** The draft release is built from tag `v0.6.1` (f84e7da, all 12 code review fixes, PR #7 and #8). Its four files, checksum and update signature are checked. The user installs the draft's `AroLume_0.6.1_x64-setup.exe` on Windows, tries the list below, then presses Publish on GitHub. Until then installed apps stay on 0.6.0.
+   - The trust question appears once for each project already open.
+   - Undo in a project that is a subfolder of a repo changes only the picked file.
+   - Claude installed with npm starts.
+   - "Open in editor" on a `.bat`, on a PC without VS Code, opens Notepad.
+   - A big project does not freeze the window.
+2. **Merge PR #9** (branch `claude/0.7.0-chats`): chat search, menu on past chats (Rename, Copy session ID, Delete), Try again. All Windows tests pass (48 Rust, 124 Vitest). Tried in the real app on Linux only. Better after 0.6.1 is published, so a fix for 0.6.1 does not carry new features. If 0.6.1 needs a fix, use 0.6.2 or ask the user before moving the tag.
+3. **Finish 0.7.0**: the version is not bumped. Ask the user if anything else goes in. Ideas not started: load a web image on click, winget, a Linux version (large).
+4. **Microsoft Store**: submission 1 (0.6.0, MSIX 1.6.0.0) was sent for certification 2026-12-27, result expected in 1-3 business days. Check Partner Center and fix anything it reports. The 0.6.1 package (1.6.1.0) is the `msix` artifact of Actions run 52285386355, kept until 2027-03-28; send it with `/store-submit`.
+
+Cloud sessions:
+- They cannot push tags (403). The user pushes the tag from the PC: `git fetch origin main`, `git tag -a v<version> <commit> -m "AroLume <version>"`, `git push origin v<version>`. Check with `git ls-remote --tags` that it arrived.
+- The app runs on Linux for checks: install `libwebkit2gtk-4.1-dev` and `webkit2gtk-driver`; in a throwaway copy replace `notify.rs` with a stub and remove `tauri-winrt-notification`; then `npx tauri build --debug --no-bundle`, and drive it with WebKitWebDriver under Xvfb.
+- Two Rust tests always fail on Linux (`safe_paths`, `default_meta_file_sits_in_home`): they check Windows paths.
+
+- The user's local `main` was behind on 2026-12-28: pull before working on the PC.
+- Published release: **0.6.0** (2026-12-27). Store images in Downloads\AroLume-0.6.0-msix; privacy policy is PRIVACY.md.
+- Store package: `scripts/make_msix.py` + `.github/workflows/store.yml`, MSIX is the `msix` run artifact (unsigned, app 0.6.1 becomes 1.6.1.0, updater off). Store ID `9MXSBRLXTWSF`. Untested in MSIX: notifications, AppData redirection for the `claude` child process.
 - Builds happen on GitHub, not on this PC (global rule).
 - Claude setup (2026-12-27): skills `drive-app` (live checks, `qa.py`, `ram.ps1`) and `/store-submit` (Store updates, text in `listing.md`); hooks in `.claude/hooks` (tsc after TS edits, ~10 s; block edits to latest.json, lock files, src-tauri/gen); agent `ipc-checker`; context7 MCP (local scope).
 - Release with `/release <version>` (`.claude/skills/release/SKILL.md`). GitHub builds it (`release.yml`, needs the two `TAURI_SIGNING_*` repo secrets).
