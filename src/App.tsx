@@ -8,6 +8,8 @@ import { ProjectView, folderName } from "./ProjectView";
 import { AppIcon } from "./components/AppIcon";
 import { Confirm } from "./components/Confirm";
 import { Welcome, rememberRecent } from "./components/Welcome";
+import { TrustGate, TRUST_TEXT } from "./components/TrustGate";
+import { isTrusted, trustFolder } from "./trust";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { closeText, type Overview, type Project, type ProjectSummary } from "./projects";
 
@@ -85,6 +87,10 @@ export default function App() {
   const [memoryMb, setMemoryMb] = useState<number | null>(null);
   // Project whose close button was clicked, waiting for the user to confirm.
   const [closing, setClosing] = useState<string | null>(null);
+  // A project is switching to a folder the user has not trusted yet.
+  const [askTrust, setAskTrust] = useState<{ id: string; folder: string } | null>(null);
+  // Trust is kept in storage; this only draws the page again after it changes.
+  const [, setTrustTick] = useState(0);
   const [setupHelp, setSetupHelp] = useState(false);
   // Files with unsaved edits, shown when the window is being closed.
   const [quitting, setQuitting] = useState<string[] | null>(null);
@@ -159,6 +165,7 @@ export default function App() {
   }, []);
 
   const changeFolder = useCallback((id: string, folder: string) => {
+    if (!isTrusted(folder)) return setAskTrust({ id, folder });
     setProjects((l) => l.map((p) => (p.id === id ? { ...p, folder } : p)));
   }, []);
 
@@ -222,6 +229,7 @@ export default function App() {
         {projects.map((p, i) => {
           const s = summaries[p.id];
           const isActive = p.id === active?.id;
+          const status = isTrusted(p.folder) ? statusText(s) : "Not opened: asks if you trust the folder";
           const state = s?.pending ? "warn" : s?.status === "busy" || s?.status === "starting" ? "busy" : s?.status === "ready" ? "ready" : "off";
           return (
             <div key={p.id} className={`rail-item${isActive ? " active" : ""}`}>
@@ -229,8 +237,8 @@ export default function App() {
                 className="rail-btn"
                 onClick={() => setActiveId(p.id)}
                 aria-current={isActive ? "true" : undefined}
-                aria-label={`${folderName(p.folder)}: ${statusText(s)}${i < 9 ? `. Ctrl+${i + 1}` : ""}`}
-                title={`${folderName(p.folder)}\n${p.folder}\n${statusText(s)}${i < 9 ? `\nCtrl+${i + 1}` : ""}`}
+                aria-label={`${folderName(p.folder)}: ${status}${i < 9 ? `. Ctrl+${i + 1}` : ""}`}
+                title={`${folderName(p.folder)}\n${p.folder}\n${status}${i < 9 ? `\nCtrl+${i + 1}` : ""}`}
               >
                 {initials(p.folder)}
                 {s?.pending ? <span className="rail-badge">{s.pending}</span> : <span className={`rail-dot ${state}`} />}
@@ -269,7 +277,19 @@ export default function App() {
           </div>
         ) : null}
 
-        {projects.map((p) => (
+        {projects.map((p) => !isTrusted(p.folder) ? (
+          p.id === active?.id ? (
+            <TrustGate
+              key={p.id}
+              folder={p.folder}
+              onTrust={() => {
+                trustFolder(p.folder);
+                setTrustTick((t) => t + 1);
+              }}
+              onClose={() => setProjects((l) => l.filter((x) => x.id !== p.id))}
+            />
+          ) : null
+        ) : (
           <ProjectView
             key={p.id}
             id={p.id}
@@ -308,6 +328,20 @@ export default function App() {
           danger
           onYes={() => void getCurrentWindow().destroy()}
           onNo={() => setQuitting(null)}
+        />
+      ) : null}
+
+      {askTrust ? (
+        <Confirm
+          title={`Do you trust ${folderName(askTrust.folder)}?`}
+          body={<><p className="mono">{askTrust.folder}</p>{TRUST_TEXT}</>}
+          yes="Trust and open"
+          onYes={() => {
+            trustFolder(askTrust.folder);
+            setAskTrust(null);
+            changeFolder(askTrust.id, askTrust.folder);
+          }}
+          onNo={() => setAskTrust(null)}
         />
       ) : null}
 
