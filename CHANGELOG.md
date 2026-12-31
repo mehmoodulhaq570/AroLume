@@ -7,6 +7,7 @@
 
 ### Fixed
 - Narrow table columns no longer split numbers and short words over two lines.
+- Bold text next to punctuation, like `3**,**000` or `**Note:**text`, no longer shows raw stars.
 
 ## [0.6.0] - 2026-12-26
 

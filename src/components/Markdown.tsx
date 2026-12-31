@@ -6,6 +6,19 @@ import { useTheme } from "../theme";
 
 marked.setOptions({ gfm: true, breaks: false });
 
+/** Standard Markdown leaves the stars in `3**,**000` and `**Note:**text` (punctuation next to a letter).
+ *  Claude writes these, so pair such stars anyway. Not after an open bracket: `f(**a) g(**b)` is code. */
+const BOLD = /^\*\*(?![\s*])((?:\\[^]|`[^`]*`|[^*`\\]|\*(?!\*))+)(?<![\s([{])\*\*(?!\*)/;
+marked.use({
+  tokenizer: {
+    emStrong(src) {
+      const m = BOLD.exec(src);
+      // false = use the standard rules (italics, nested bold).
+      return m ? { type: "strong", raw: m[0], text: m[1], tokens: this.lexer.inlineTokens(m[1]) } : false;
+    },
+  },
+});
+
 /** Images with a relative path keep it in data-local-src instead of src, so the page does not try
  *  to fetch them from the app's own server. The file view loads them from disk (see loadImage). */
 const LOCAL = /^(?![a-z][a-z0-9+.-]*:|\/\/|#)/i;
