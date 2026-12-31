@@ -83,6 +83,7 @@ To start in a folder directly: `npm run tauri dev -- -- D:\path\to\project`. To 
 | `Ctrl+F` | Find in the open file |
 | `` Ctrl+` `` | Show or hide the terminal |
 | `Ctrl+1` to `Ctrl+9` | Switch project |
+| `Alt+Up` / `Alt+Down` | Move the selected project in the left bar (or drag it) |
 | `Alt+Left` | Back to the previous file, then the chat |
 
 ## RAM use

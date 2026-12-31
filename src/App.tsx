@@ -9,7 +9,7 @@ import { AppIcon } from "./components/AppIcon";
 import { Confirm } from "./components/Confirm";
 import { Welcome, rememberRecent } from "./components/Welcome";
 import { UpdateBanner } from "./components/UpdateBanner";
-import { closeText, type Overview, type Project, type ProjectSummary } from "./projects";
+import { closeText, moveProject, type Overview, type Project, type ProjectSummary } from "./projects";
 
 const PROJECTS_KEY = "projects";
 const ACTIVE_KEY = "activeProject";
@@ -85,6 +85,9 @@ export default function App() {
   const [memoryMb, setMemoryMb] = useState<number | null>(null);
   // Project whose close button was clicked, waiting for the user to confirm.
   const [closing, setClosing] = useState<string | null>(null);
+  // Rail item being dragged, and the item it is over.
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
   const [setupHelp, setSetupHelp] = useState(false);
   // Files with unsaved edits, shown when the window is being closed.
   const [quitting, setQuitting] = useState<string[] | null>(null);
@@ -224,13 +227,45 @@ export default function App() {
           const isActive = p.id === active?.id;
           const state = s?.pending ? "warn" : s?.status === "busy" || s?.status === "starting" ? "busy" : s?.status === "ready" ? "ready" : "off";
           return (
-            <div key={p.id} className={`rail-item${isActive ? " active" : ""}`}>
+            <div
+              key={p.id}
+              className={`rail-item${isActive ? " active" : ""}${p.id === dragId ? " dragging" : ""}${dragId && p.id === overId && p.id !== dragId ? (projects.findIndex((x) => x.id === dragId) > i ? " drop-above" : " drop-below") : ""}`}
+              draggable
+              onDragStart={(e) => {
+                e.dataTransfer.effectAllowed = "move";
+                setDragId(p.id);
+              }}
+              onDragOver={(e) => {
+                if (!dragId) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                setOverId(p.id);
+              }}
+              onDrop={(e) => {
+                if (!dragId) return;
+                e.preventDefault();
+                setProjects((l) => moveProject(l, dragId, i));
+              }}
+              onDragEnd={() => {
+                setDragId(null);
+                setOverId(null);
+              }}
+            >
               <button
                 className="rail-btn"
                 onClick={() => setActiveId(p.id)}
+                onKeyDown={(e) => {
+                  if (!e.altKey || e.ctrlKey || e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+                  e.preventDefault();
+                  setProjects((l) => moveProject(l, p.id, i + (e.key === "ArrowUp" ? -1 : 1)));
+                  // Moving the element in the page can drop its focus.
+                  const btn = e.currentTarget;
+                  requestAnimationFrame(() => btn.focus());
+                }}
+                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                 aria-current={isActive ? "true" : undefined}
                 aria-label={`${folderName(p.folder)}: ${statusText(s)}${i < 9 ? `. Ctrl+${i + 1}` : ""}`}
-                title={`${folderName(p.folder)}\n${p.folder}\n${statusText(s)}${i < 9 ? `\nCtrl+${i + 1}` : ""}`}
+                title={`${folderName(p.folder)}\n${p.folder}\n${statusText(s)}${i < 9 ? `\nCtrl+${i + 1}` : ""}${projects.length > 1 ? "\nDrag to move, or Alt+Up / Alt+Down" : ""}`}
               >
                 {initials(p.folder)}
                 {s?.pending ? <span className="rail-badge">{s.pending}</span> : <span className={`rail-dot ${state}`} />}
@@ -269,7 +304,8 @@ export default function App() {
           </div>
         ) : null}
 
-        {projects.map((p) => (
+        {/* Fixed order: moving a view in the page would reset its scroll positions. */}
+        {[...projects].sort((a, b) => (a.id < b.id ? -1 : 1)).map((p) => (
           <ProjectView
             key={p.id}
             id={p.id}

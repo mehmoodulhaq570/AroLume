@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Change the order of projects in the left bar: drag one up or down, or select it and press Alt+Up or Alt+Down. Ctrl+1 to 9 follow the new order.
+
 ### Fixed
 - Narrow table columns no longer split numbers and short words over two lines.
 

@@ -25,6 +25,15 @@ export interface Project {
   folder: string;
 }
 
+/** Puts a project at position `to` in the rail. Returns the same list when nothing moves. */
+export function moveProject(list: Project[], id: string, to: number): Project[] {
+  const from = list.findIndex((p) => p.id === id);
+  if (from < 0 || to < 0 || to >= list.length || from === to) return list;
+  const next = list.filter((p) => p.id !== id);
+  next.splice(to, 0, list[from]);
+  return next;
+}
+
 /** What closing a project does, for the confirm box. */
 export function closeText(s: ProjectSummary | undefined): string {
   const after = "You can open the chat again later with /resume.";
