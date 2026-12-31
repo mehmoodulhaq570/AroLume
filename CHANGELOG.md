@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Narrow table columns no longer split numbers and short words over two lines.
+
 ## [0.6.0] - 2026-12-26
 
 ### Added

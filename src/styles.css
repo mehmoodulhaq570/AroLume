@@ -252,7 +252,8 @@ button { font: inherit; color: inherit; }
 .md pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
 .md pre code { background: none; border: 0; padding: 0; font-size: 12.5px; line-height: 1.6; }
 .md table { border-collapse: collapse; display: block; overflow-x: auto; }
-.md th, .md td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; }
+/* break-word, not anywhere: anywhere lets a narrow column shrink to one character ("10" on two lines) */
+.md th, .md td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; overflow-wrap: break-word; }
 .md blockquote { margin: 0 0 10px; padding-left: 12px; border-left: 3px solid var(--border-strong); color: var(--muted); }
 
 /* Tool rows */
