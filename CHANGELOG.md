@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- AroLume is now on the [Microsoft Store](https://apps.microsoft.com/detail/9MXSBRLXTWSF).
 - Change the order of projects in the left bar: drag one up or down, or select it and press Alt+Up or Alt+Down. Ctrl+1 to 9 follow the new order.
 
 ### Fixed

@@ -5,7 +5,7 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 
 ## Start here next time
 - Published release: **0.6.0** (2026-12-27). Tests: 117 Vitest, 40 Rust.
-- 0.6.0 published 2026-12-27. Store: submission 1 (MSIX 1.6.0.0) sent for certification 2026-12-27. Next: wait for the result (1-3 business days), fix anything it reports. Store images in Downloads\AroLume-0.6.0-msix; privacy policy is PRIVACY.md.
+- 0.6.0 published 2026-12-27. Store: live since 2027-01-01 at https://apps.microsoft.com/detail/9MXSBRLXTWSF (linked in the README). Next: the winget steps under Install options. Store images in Downloads\AroLume-0.6.0-msix; privacy policy is PRIVACY.md.
 - Store package: `scripts/make_msix.py` + `.github/workflows/store.yml`, MSIX is the `msix` run artifact (unsigned, version 1.6.0.0, updater off). First run not verified yet. Then: upload in Partner Center, `PRIVACY.md`, Store text, screenshots. Store ID `9MXSBRLXTWSF`. Untested in MSIX: notifications, AppData redirection for the `claude` child process.
 - Builds happen on GitHub, not on this PC (global rule).
 - Claude setup (2026-12-27): skills `drive-app` (live checks, `qa.py`, `ram.ps1`) and `/store-submit` (Store updates, text in `listing.md`); hooks in `.claude/hooks` (tsc after TS edits, ~10 s; block edits to latest.json, lock files, src-tauri/gen); agent `ipc-checker`; context7 MCP (local scope).
@@ -16,7 +16,6 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 ## Left to do
 - Notifications: installed build (id `com.arolume.app`) and a background chat's permission prompt are not checked live.
 - Issue #1 (terminal) stays open until the user confirms the PowerShell crash is gone.
-- Microsoft Store: account and name done. Store text must say Claude Code CLI is required.
 - Later: winget, ARM64 build, macOS, Linux, UI translations (details in history.md).
 - Install options (decided 2026-12-27): after Store certification, check `winget install 9MXSBRLXTWSF` (msstore source). Then a winget-pkgs listing for the GitHub .exe: Claude writes it and opens the PR; the user only approves sending and posts the CLA "agree" comment once. Updates: `wingetcreate update --token $(gh auth token) --submit` as a `/release` step (no PAT, no Action). Skip the local install test (needs admin; winget's bots test in a sandbox). ARM64 only if users ask (x64 runs emulated; can't test here). Scoop: not doing (fights the in-app updater, needs its own bucket).
 - Code signing and login handling.

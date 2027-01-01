@@ -10,6 +10,7 @@
 [![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%202-24C8DB?logo=tauri&logoColor=white)](https://tauri.app)
 [![Rust](https://img.shields.io/badge/backend-Rust-DEA584?logo=rust&logoColor=white)](src-tauri/Cargo.toml)
 [![React](https://img.shields.io/badge/UI-React%20%2B%20TypeScript-3178C6?logo=typescript&logoColor=white)](package.json)
+[![Microsoft Store](https://img.shields.io/badge/Microsoft%20Store-Get%20AroLume-0078D6)](https://apps.microsoft.com/detail/9MXSBRLXTWSF)
 [![Release](https://img.shields.io/github/v/release/mehmoodulhaq570/AroLume?color=blue)](https://github.com/mehmoodulhaq570/AroLume/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -51,11 +52,11 @@ You need:
 
 Then:
 
-1. Download **`AroLume_x.y.z_x64-setup.exe`** from the [latest release](https://github.com/mehmoodulhaq570/AroLume/releases/latest) and run it.
+1. Install AroLume from the [**Microsoft Store**](https://apps.microsoft.com/detail/9MXSBRLXTWSF). Or download **`AroLume_x.y.z_x64-setup.exe`** from the [latest release](https://github.com/mehmoodulhaq570/AroLume/releases/latest) and run it.
 2. Open AroLume. The welcome screen checks that Claude Code and git are found and that you are signed in.
 3. Click **Open folder** and pick a project.
 
-AroLume isn't code-signed yet, so Windows may show **"Windows protected your PC"** the first time. Click **More info**, then **Run anyway**.
+The Store updates its version for you. The downloaded version checks GitHub for updates itself. Its installer isn't code-signed yet, so Windows may show **"Windows protected your PC"** the first time. Click **More info**, then **Run anyway**.
 
 **Build it yourself** (needs [Node.js](https://nodejs.org) 20+ and [Rust](https://rustup.rs)):
 
@@ -114,7 +115,7 @@ Tests: `npm test` (Vitest) and `cargo test` in `src-tauri`.
 
 ## Privacy
 
-AroLume collects no usage data. On its own it only asks GitHub whether a newer release exists, at start and every 6 hours; that request carries no personal data. Your messages and the files Claude reads go to Anthropic through your installed Claude Code, with your own account, as they would in a terminal.
+AroLume collects no usage data. On its own it only asks GitHub whether a newer release exists, at start and every 6 hours; that request carries no personal data. The Microsoft Store version skips this check, because the Store handles updates. Your messages and the files Claude reads go to Anthropic through your installed Claude Code, with your own account, as they would in a terminal.
 
 AroLume keeps its settings and open projects in `%LOCALAPPDATA%\com.arolume.app`, and summaries of Claude's thinking in `%APPDATA%\com.arolume.app`. Chats are Claude Code's own session files. Undo in the Changes panel runs `git checkout` on that one file, after asking.
 
