@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn memory_mb() -> u64 {
     let Ok(mut sys) = System::new() else { return 0 };
     sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing().with_memory());

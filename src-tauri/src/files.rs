@@ -28,7 +28,7 @@ fn inside(cwd: &str, path: &str) -> Result<PathBuf, String> {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn read_file(cwd: String, path: String) -> Result<FileData, String> {
     use std::io::Read;
     let full = inside(&cwd, &path)?;
@@ -56,7 +56,7 @@ const CHANGED: &str = "CHANGED_ON_DISK";
 
 /// Save edited text over an existing file in the project. With `expected`, nothing is written
 /// if the file on disk no longer holds that text (Claude or another program changed it).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn write_file(cwd: String, path: String, text: String, expected: Option<String>) -> Result<(), String> {
     let full = inside(&cwd, &path)?;
     let meta = std::fs::metadata(&full).map_err(|e| e.to_string())?;
@@ -76,7 +76,8 @@ pub fn write_file(cwd: String, path: String, text: String, expected: Option<Stri
 
 fn git(cwd: &str, args: &[&str]) -> Option<(bool, String)> {
     let mut cmd = Command::new("git");
-    cmd.args(["-C", cwd, "-c", "core.quotepath=off"]).args(args);
+    // Reading must not hold the index lock: a Stage at the same moment would fail.
+    cmd.args(["--no-optional-locks", "--literal-pathspecs", "-C", cwd, "-c", "core.quotepath=off"]).args(args);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -87,7 +88,7 @@ fn git(cwd: &str, args: &[&str]) -> Option<(bool, String)> {
 }
 
 /// Unified diff of one file against HEAD. A new untracked file shows as all added.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_file_diff(cwd: String, path: String) -> Option<String> {
     let full = inside(&cwd, &path).ok()?;
     let rel = full.strip_prefix(Path::new(&cwd).canonicalize().ok()?).ok()?.to_string_lossy().replace('\\', "/");
@@ -135,7 +136,7 @@ fn base64(bytes: &[u8]) -> String {
 }
 
 /// An image inside the project as a `data:` URL (the page may show data: images, not files).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn read_image(cwd: String, path: String) -> Result<String, String> {
     let full = inside(&cwd, &path)?;
     let mime = image_mime(&path).ok_or("Not an image")?;
@@ -157,7 +158,19 @@ fn on_path(exe: &str) -> Option<PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH")?).map(|d| d.join(exe)).find(|p| p.is_file())
 }
 
-/// Open a project file in VS Code at `line` if it is installed, else in the default app for its type.
+/// Types whose default app shows the file. Anything else (.bat, .js, .py, .lnk, no extension...) may be run
+/// by its default app, so it is opened as text instead.
+fn opens_safely(path: &str) -> bool {
+    const SHOWN: [&str; 38] = [
+        "md", "markdown", "mdx", "txt", "log", "csv", "tsv", "json", "jsonc", "yaml", "yml", "toml", "ini", "xml", "css", "scss", "less",
+        "ts", "tsx", "jsx", "rs", "go", "c", "h", "cpp", "hpp", "cs", "java", "sql", "pdf", "png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "avif",
+    ];
+    let ext = Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    SHOWN.contains(&ext.as_str())
+}
+
+/// Open a project file in VS Code at `line` if it is installed. Without it, use the default app for
+/// types that are only shown, and Notepad for the rest, so opening a file never runs it.
 #[tauri::command]
 pub fn open_in_editor(cwd: String, path: String, line: Option<u32>) -> Result<(), String> {
     let full = plain(&inside(&cwd, &path)?);
@@ -172,6 +185,9 @@ pub fn open_in_editor(cwd: String, path: String, line: Option<u32>) -> Result<()
         if cmd.spawn().is_ok() {
             return Ok(());
         }
+    }
+    if cfg!(windows) && !opens_safely(&full) {
+        return Command::new("notepad.exe").arg(&full).spawn().map(|_| ()).map_err(|e| e.to_string());
     }
     tauri_plugin_opener::open_path(&full, None::<&str>).map_err(|e| e.to_string())
 }
@@ -196,6 +212,16 @@ mod tests {
         assert_eq!(image_mime("logo.svg"), Some("image/svg+xml"));
         assert_eq!(image_mime("notes.md"), None);
         assert_eq!(image_mime("Makefile"), None);
+    }
+
+    #[test]
+    fn files_that_could_run_are_not_opened_by_their_default_app() {
+        for f in ["README.md", r"C:\a\b.TXT", "a.ts", "logo.png"] {
+            assert!(opens_safely(f), "{f}");
+        }
+        for f in ["run.bat", "a.CMD", "a.ps1", "a.vbs", "a.js", "a.py", "a.exe", "a.lnk", "a.reg", "a.hta", "a.html", "a.svg", "Makefile", "notes.txt.bat"] {
+            assert!(!opens_safely(f), "{f}");
+        }
     }
 
     #[test]

@@ -59,6 +59,13 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
   const { state, chatKey, background, show, close, start: startRaw, sleep, send: sendRaw, interrupt, respond: respondRaw, setMode: setModeLive, notice } = useClaude(id);
   const [modelPick, setModelPick] = useState("");
   const [mode, setMode] = useState<PermissionMode>("default");
+  // "Allow everything" was confirmed for one folder only, so it never follows the project to another.
+  // Done while rendering, so the start in the new folder already sees the safe mode.
+  const [modeFolder, setModeFolder] = useState(folder);
+  if (modeFolder !== folder) {
+    setModeFolder(folder);
+    if (mode === "bypassPermissions") setMode("default");
+  }
   // MCP servers per project, off unless turned on: each one can hold hundreds of MB of RAM.
   const mcpKey = `ct.mcp:${folder}`;
   const [mcpSaved, setMcpSaved] = useState(() => ({ key: mcpKey, on: localStorage.getItem(mcpKey) === "on" }));
@@ -215,26 +222,37 @@ export function ProjectView({ id, folder, active, overview, onFolder, onSummary 
     const picked = await open({ directory: true, multiple: false, defaultPath: folder });
     if (typeof picked === "string") {
       if (picked === folder) start(picked);
-      else onFolder(picked);
+      // The open file belongs to the old folder: ask about unsaved edits, then close it.
+      else
+        leave(() => {
+          setOpenFile(null);
+          onFolder(picked);
+        });
     }
-  }, [folder, start, onFolder]);
+  }, [folder, start, onFolder, leave]);
 
   const [past, setPast] = useState<{ id: string; title: string; modified: number }[]>([]);
   // Refresh the list when a folder opens and after each turn, once the CLI has written the file.
   useEffect(() => {
     if (!folder || (state.status !== "ready" && state.status !== "exited")) return;
-    invoke<typeof past>("list_sessions", { cwd: folder, account }).then(setPast).catch(() => setPast([]));
+    let old = false; // answers can come back out of order
+    invoke<typeof past>("list_sessions", { cwd: folder, account }).catch(() => []).then((l) => { if (!old) setPast(l); });
+    return () => { old = true; };
   }, [folder, account, state.status, chatKey, background.length]);
 
   // Branch and changed files for the status bar, refreshed after each turn.
   useEffect(() => {
     if (!folder || (state.status !== "ready" && state.status !== "exited")) return;
-    invoke<{ branch: string; changed: number } | null>("git_info", { cwd: folder }).then(setGit).catch(() => setGit(null));
+    let old = false;
+    invoke<{ branch: string; changed: number } | null>("git_info", { cwd: folder }).catch(() => null).then((g) => { if (!old) setGit(g); });
+    return () => { old = true; };
   }, [folder, state.status]);
 
+  const changesSeq = useRef(0);
   const refreshChanges = useCallback(() => {
     if (!folder) return;
-    invoke<Change[] | null>("git_changes", { cwd: folder }).then((c) => setChanges(c ?? [])).catch(() => setChanges([]));
+    const n = ++changesSeq.current; // only the newest answer counts
+    invoke<Change[] | null>("git_changes", { cwd: folder }).catch(() => null).then((c) => { if (n === changesSeq.current) setChanges(c ?? []); });
   }, [folder]);
   // Stage, unstage or undo from the Changes panel. `gitTick` reloads an open file the action changed.
   const [gitTick, setGitTick] = useState(0);

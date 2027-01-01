@@ -215,6 +215,7 @@ export const initial: ClaudeState = {
 
 export type Action =
   | { type: "starting"; gen: number }
+  | { type: "failed"; gen: number; text: string }
   | { type: "spawned"; gen: number }
   | { type: "asleep"; gen: number }
   | { type: "events"; events: { gen: number; data: any }[] }
@@ -636,6 +637,9 @@ export function reducer(s: ClaudeState, a: Action): ClaudeState {
       // The CLI sends its init event only after the first message, so the
       // session is ready as soon as the process is running.
       return a.gen === s.gen && s.status === "starting" ? { ...s, status: "ready" } : s;
+    case "failed":
+      // Claude could not be started, so no exit event follows. Leave "starting", or the chat waits forever.
+      return a.gen === s.gen ? { ...s, status: "exited", pending: [], items: [...s.items, { kind: "notice", key: nextKey("n"), text: a.text, tone: "error" }] } : s;
     case "events": {
       let next = s;
       for (const e of a.events) if (e.gen === s.gen) next = applyEvent(next, e.data);
@@ -862,7 +866,7 @@ export function useClaude(project: string) {
       invoke("list_commands", { project: key }).catch(() => {});
       invoke("get_usage", { project: key }).catch(() => {});
     } catch (e) {
-      dispatch({ type: "notice", text: String(e), tone: "error" }, key);
+      dispatch({ type: "failed", gen, text: String(e) }, key);
     }
   }, [project, close, show, dispatch]);
 

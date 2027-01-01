@@ -22,12 +22,33 @@ marked.use({
 /** Images with a relative path keep it in data-local-src instead of src, so the page does not try
  *  to fetch them from the app's own server. The file view loads them from disk (see loadImage). */
 const LOCAL = /^(?![a-z][a-z0-9+.-]*:|\/\/|#)/i;
+/** Images from the web are not loaded: text Claude was tricked into writing could send data out in the
+ *  address. The page's CSP blocks them everywhere; here they become links the user can open. */
+const REMOTE = /^(https?:)?\/\//i;
+
+function linkRemoteImages(root: HTMLElement) {
+  for (const img of Array.from(root.querySelectorAll<HTMLImageElement>("img[data-remote-src]"))) {
+    const src = img.getAttribute("data-remote-src")!.replace(/^\/\//, "https://");
+    if (!REMOTE.test(src)) continue; // the text can hold this attribute itself, with any value
+    // An image that is already a link (a README badge) keeps that link.
+    const el = document.createElement(img.closest("a") ? "span" : "a");
+    if (el instanceof HTMLAnchorElement) el.href = src;
+    el.className = "md-img";
+    el.textContent = img.alt.trim() || "Image";
+    el.title = `Image from the web, not loaded: ${src}`;
+    img.replaceWith(el);
+  }
+}
+
 // addHook is missing where there is no DOM (unit tests); the app always has one.
 DOMPurify.addHook?.("afterSanitizeAttributes", (node) => {
   if (node.nodeName === "IMG") {
     const src = node.getAttribute("src");
     if (src && LOCAL.test(src)) {
       node.setAttribute("data-local-src", src);
+      node.removeAttribute("src");
+    } else if (src && REMOTE.test(src)) {
+      node.setAttribute("data-remote-src", src);
       node.removeAttribute("src");
     }
   }
@@ -80,6 +101,7 @@ export const Markdown = memo(function Markdown({
     const root = box.current;
     if (!root) return;
     let gone = false;
+    linkRemoteImages(root);
     drawCharts(root, theme === "dark").catch(() => {});
     if (loadImage) {
       for (const img of Array.from(root.querySelectorAll<HTMLImageElement>("img[data-local-src]"))) {

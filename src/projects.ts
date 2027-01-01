@@ -34,6 +34,11 @@ export function moveProject(list: Project[], id: string, to: number): Project[] 
   return next;
 }
 
+/** Projects that closing the window would stop in the middle of something. */
+export function workingProjects(projects: Project[], summaries: Record<string, ProjectSummary>): Project[] {
+  return projects.filter((p) => summaries[p.id]?.status === "busy" || (summaries[p.id]?.pending ?? 0) > 0);
+}
+
 /** What closing a project does, for the confirm box. */
 export function closeText(s: ProjectSummary | undefined): string {
   const after = "You can open the chat again later with /resume.";

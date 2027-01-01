@@ -1,5 +1,6 @@
 mod accounts;
 mod claude;
+mod claude_exe;
 mod envcheck;
 mod files;
 mod gitinfo;
@@ -19,6 +20,8 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .manage(claude::ClaudeState::default())
         .manage(pty::PtyState::default())
+        // Commands that read files or run git are `command(async)`, so they never block the window.
+        // The ones that write to Claude or a terminal stay plain: they must run in the order they were sent.
         .invoke_handler(tauri::generate_handler![
             claude::start_session,
             accounts::list_accounts,

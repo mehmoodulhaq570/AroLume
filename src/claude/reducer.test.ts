@@ -17,6 +17,17 @@ function busy(): ClaudeState {
   return feed(s, stream({ type: "message_start", message: { id: "m1", usage: { input_tokens: 100, cache_read_input_tokens: 50 } } }));
 }
 
+describe("reducer: start", () => {
+  it("leaves starting when Claude can't start", () => {
+    const s = reducer(initial, { type: "starting", gen: 1 });
+    const f = reducer(s, { type: "failed", gen: 1, text: "Could not start claude" });
+    expect(f.status).toBe("exited");
+    expect(f.items).toMatchObject([{ kind: "notice", tone: "error", text: "Could not start claude" }]);
+    // A failure of an older start does not touch the one that replaced it.
+    expect(reducer(reducer(s, { type: "starting", gen: 2 }), { type: "failed", gen: 1, text: "x" }).status).toBe("starting");
+  });
+});
+
 describe("reducer: live events", () => {
   it("builds streamed text from deltas", () => {
     let s = busy();

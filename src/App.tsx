@@ -8,8 +8,10 @@ import { ProjectView, folderName } from "./ProjectView";
 import { AppIcon } from "./components/AppIcon";
 import { Confirm } from "./components/Confirm";
 import { Welcome, rememberRecent } from "./components/Welcome";
+import { TrustGate, TRUST_TEXT } from "./components/TrustGate";
+import { isTrusted, trustFolder } from "./trust";
 import { UpdateBanner } from "./components/UpdateBanner";
-import { closeText, moveProject, type Overview, type Project, type ProjectSummary } from "./projects";
+import { closeText, moveProject, workingProjects, type Overview, type Project, type ProjectSummary } from "./projects";
 
 const PROJECTS_KEY = "projects";
 const ACTIVE_KEY = "activeProject";
@@ -88,16 +90,23 @@ export default function App() {
   // Rail item being dragged, and the item it is over.
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
+  // A project is switching to a folder the user has not trusted yet.
+  const [askTrust, setAskTrust] = useState<{ id: string; folder: string } | null>(null);
+  // Trust is kept in storage; this only draws the page again after it changes.
+  const [, setTrustTick] = useState(0);
   const [setupHelp, setSetupHelp] = useState(false);
-  // Files with unsaved edits, shown when the window is being closed.
-  const [quitting, setQuitting] = useState<string[] | null>(null);
+  // What closing the window would lose: files with unsaved edits and projects where Claude is working.
+  const [quitting, setQuitting] = useState<{ files: string[]; working: string[] } | null>(null);
+  const summariesRef = useRef(summaries);
+  summariesRef.current = summaries;
   useEffect(() => {
     const win = getCurrentWindow();
     const off = win.onCloseRequested((e) => {
       const files = unsavedFiles();
-      if (!files.length) return;
+      const working = workingProjects(projectsRef.current, summariesRef.current).map((p) => folderName(p.folder));
+      if (!files.length && !working.length) return;
       e.preventDefault();
-      setQuitting(files);
+      setQuitting({ files, working });
     });
     return () => void off.then((f) => f());
   }, []);
@@ -162,6 +171,7 @@ export default function App() {
   }, []);
 
   const changeFolder = useCallback((id: string, folder: string) => {
+    if (!isTrusted(folder)) return setAskTrust({ id, folder });
     setProjects((l) => l.map((p) => (p.id === id ? { ...p, folder } : p)));
   }, []);
 
@@ -225,6 +235,7 @@ export default function App() {
         {projects.map((p, i) => {
           const s = summaries[p.id];
           const isActive = p.id === active?.id;
+          const status = isTrusted(p.folder) ? statusText(s) : "Not opened: asks if you trust the folder";
           const state = s?.pending ? "warn" : s?.status === "busy" || s?.status === "starting" ? "busy" : s?.status === "ready" ? "ready" : "off";
           return (
             <div
@@ -264,8 +275,8 @@ export default function App() {
                 }}
                 aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                 aria-current={isActive ? "true" : undefined}
-                aria-label={`${folderName(p.folder)}: ${statusText(s)}${i < 9 ? `. Ctrl+${i + 1}` : ""}`}
-                title={`${folderName(p.folder)}\n${p.folder}\n${statusText(s)}${i < 9 ? `\nCtrl+${i + 1}` : ""}${projects.length > 1 ? "\nDrag to move, or Alt+Up / Alt+Down" : ""}`}
+                aria-label={`${folderName(p.folder)}: ${status}${i < 9 ? `. Ctrl+${i + 1}` : ""}`}
+                title={`${folderName(p.folder)}\n${p.folder}\n${status}${i < 9 ? `\nCtrl+${i + 1}` : ""}${projects.length > 1 ? "\nDrag to move, or Alt+Up / Alt+Down" : ""}`}
               >
                 {initials(p.folder)}
                 {s?.pending ? <span className="rail-badge">{s.pending}</span> : <span className={`rail-dot ${state}`} />}
@@ -305,7 +316,19 @@ export default function App() {
         ) : null}
 
         {/* Fixed order: moving a view in the page would reset its scroll positions. */}
-        {[...projects].sort((a, b) => (a.id < b.id ? -1 : 1)).map((p) => (
+        {[...projects].sort((a, b) => (a.id < b.id ? -1 : 1)).map((p) => !isTrusted(p.folder) ? (
+          p.id === active?.id ? (
+            <TrustGate
+              key={p.id}
+              folder={p.folder}
+              onTrust={() => {
+                trustFolder(p.folder);
+                setTrustTick((t) => t + 1);
+              }}
+              onClose={() => setProjects((l) => l.filter((x) => x.id !== p.id))}
+            />
+          ) : null
+        ) : (
           <ProjectView
             key={p.id}
             id={p.id}
@@ -335,15 +358,38 @@ export default function App() {
           title="Close AroLume?"
           body={
             <>
-              {quitting.length === 1 ? "This file has unsaved changes:" : `${quitting.length} files have unsaved changes:`}
-              <ul className="confirm-files">{quitting.slice(0, 6).map((f, i) => <li key={i}>{f}</li>)}</ul>
-              {quitting.length > 6 ? `and ${quitting.length - 6} more. ` : null}Closing loses them.
+              {quitting.working.length ? (
+                <p>
+                  Claude is still working or waiting for you in <b>{quitting.working.join(", ")}</b>. Closing stops it in the middle of the task. You can open the chat again later with /resume.
+                </p>
+              ) : null}
+              {quitting.files.length ? (
+                <>
+                  {quitting.files.length === 1 ? "This file has unsaved changes:" : `${quitting.files.length} files have unsaved changes:`}
+                  <ul className="confirm-files">{quitting.files.slice(0, 6).map((f, i) => <li key={i}>{f}</li>)}</ul>
+                  {quitting.files.length > 6 ? `and ${quitting.files.length - 6} more. ` : null}Closing loses them.
+                </>
+              ) : null}
             </>
           }
-          yes="Close without saving"
+          yes={quitting.files.length ? "Close without saving" : "Close anyway"}
           danger
           onYes={() => void getCurrentWindow().destroy()}
           onNo={() => setQuitting(null)}
+        />
+      ) : null}
+
+      {askTrust ? (
+        <Confirm
+          title={`Do you trust ${folderName(askTrust.folder)}?`}
+          body={<><p className="mono">{askTrust.folder}</p>{TRUST_TEXT}</>}
+          yes="Trust and open"
+          onYes={() => {
+            trustFolder(askTrust.folder);
+            setAskTrust(null);
+            changeFolder(askTrust.id, askTrust.folder);
+          }}
+          onNo={() => setAskTrust(null)}
         />
       ) : null}
 

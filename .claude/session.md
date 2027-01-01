@@ -4,7 +4,7 @@
 AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code extension. Light on RAM, unlike Electron apps.
 
 ## Start here next time
-- Published release: **0.6.0** (2026-12-27). Tests: 117 Vitest, 40 Rust.
+- Version on main: **0.6.1** (2026-12-28, PRs #7 and #8: trust question, code review fixes). Still to try on Windows: the trust question shows once per already open project; Undo in a project that is a subfolder of a repo changes only the picked file.
 - 0.6.0 published 2026-12-27. Store: live since 2027-01-01 at https://apps.microsoft.com/detail/9MXSBRLXTWSF (linked in the README). Next: the winget steps under Install options. Store images in Downloads\AroLume-0.6.0-msix; privacy policy is PRIVACY.md.
 - Store package: `scripts/make_msix.py` + `.github/workflows/store.yml`, MSIX is the `msix` run artifact (unsigned, version 1.6.0.0, updater off). First run not verified yet. Then: upload in Partner Center, `PRIVACY.md`, Store text, screenshots. Store ID `9MXSBRLXTWSF`. Untested in MSIX: notifications, AppData redirection for the `claude` child process.
 - Builds happen on GitHub, not on this PC (global rule).
@@ -14,6 +14,7 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 - Older release and feature notes: `.claude/history.md` (not needed at session start).
 
 ## Left to do
+- Code review 2026-12-28: the other 8 findings are fixed and merged (PR #8). Run on Linux only. Check on Windows: Claude from an npm install (`claude_exe.rs`), "Open in editor" on a `.bat` without VS Code, no freezes in a big project.
 - Notifications: installed build (id `com.arolume.app`) and a background chat's permission prompt are not checked live.
 - Issue #1 (terminal) stays open until the user confirms the PowerShell crash is gone.
 - Later: winget, ARM64 build, macOS, Linux, UI translations (details in history.md).
@@ -37,7 +38,8 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 - Thinking: summaries saved to `%APPDATA%/com.arolume.app/thinking/<session>.jsonl`; `load_session` puts them back by message id.
 - File view: `files.rs`, `FileView.tsx`, `QuickOpen.tsx`, `FindBar.tsx`. Esc order: find box, then file, then stop turn.
 - Ctrl+P: `QuickOpen.tsx` (`rank`, `marks` for highlights, `ago`), All/Docs filter in localStorage `ct.qoFilter`, styles scoped to `.qo-p` (the /resume picker shares `.qo`). Docs: `list_docs` in claude.rs (markdown files, newest first); `DocsPanel.tsx` (`groupDocs`, sort in `ct.docsSort`) opens from the Changes | Docs switch in the right panel (`panel` state in ProjectView.tsx).
-- Changes panel: `git_changes` and `git_file_action` (stage = `git add`, unstage = `git reset HEAD`, discard = `git checkout HEAD`; path checked by `safe_rel`) in gitinfo.rs; `ChangesPanel.tsx` with Working tree / This session tabs. Summary card after each finished reply: `SummaryCard.tsx` (`editsByTurn`), rendered in Chat.tsx. Left out on purpose: "Undo all" and a commit box.
+- Folder trust: `src/trust.ts` (localStorage `ct.trusted:<folder>`, lower case), `TrustGate.tsx` in place of the project, a confirm box in App.tsx when a project changes folder. Needed because `claude -p` skips the CLI's trust question and runs the folder's hooks at start.
+- Changes panel: paths are relative to the project folder (`from_project` in gitinfo.rs), and only files inside it are listed. `git_changes` and `git_file_action` (stage = `git add`, unstage = `git reset HEAD`, discard = `git checkout HEAD`; path checked by `safe_rel`) in gitinfo.rs; `ChangesPanel.tsx` with Working tree / This session tabs. Summary card after each finished reply: `SummaryCard.tsx` (`editsByTurn`), rendered in Chat.tsx. Left out on purpose: "Undo all" and a commit box.
 - Diffs: `DiffView.tsx`; `patchHunks` uses the Edit result's `structuredPatch` for real line numbers.
 - MCP switch: chip in the composer, `ct.mcp:<folder>` in localStorage, off by default. Switching restarts Claude with `--resume`, so the chat stays.
 - Multi-project: `App.tsx` (rail, banners, Ctrl+1..9, project list in localStorage), `ProjectView.tsx` (one project, stays mounted). Background projects sleep after 10 idle min (`SLEEP_AFTER_MS`) and wake by resuming the session.
@@ -64,6 +66,8 @@ AroLume: a light Windows desktop app for Claude Code with a UI like the VS Code 
 - Git Bash turns a leading `/word` argument into a Windows path; use `MSYS_NO_PATHCONV=1`. Python defaults to cp1252: set `PYTHONIOENCODING=utf-8` / `PYTHONUTF8=1`.
 
 ## Decisions
+- Web images are blocked by the CSP (`img-src 'self' data:`), not only in `Markdown.tsx`: styles and charts can load images too. README badges show as links.
+- Commands that read files or run git are `#[tauri::command(async)]`. Commands that write to Claude or a terminal stay sync, so they keep their order.
 - Tauri 2 (Rust) + React + TypeScript; Electron dropped for RAM. No Node sidecar.
 - One Claude process per project; idle ones sleep. The UI tags each process with a generation number so late events from an old process are ignored.
 - Closing a project calls `stop_session` from App, not from an unmount cleanup (StrictMode runs cleanups in dev).

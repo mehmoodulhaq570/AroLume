@@ -7,7 +7,7 @@
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Stdio};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, State};
@@ -72,7 +72,7 @@ pub fn start_session(
     let mut map = state.running.lock().map_err(|e| e.to_string())?;
     map.remove(&project); // drops and kills the old process of this project
 
-    let mut cmd = Command::new("claude");
+    let mut cmd = crate::claude_exe::command();
     cmd.args([
         "-p",
         "--input-format",
@@ -298,7 +298,7 @@ pub fn set_permission_mode(state: State<'_, ClaudeState>, project: String, mode:
 
 /// Files under `root` for the @ menu, as relative paths with forward slashes.
 /// Skips build and dependency folders. Stops at 5000 files.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_files(root: String) -> Vec<String> {
     const SKIP: [&str; 8] = [".git", "node_modules", "target", "dist", "build", ".next", "__pycache__", ".venv"];
     let root = std::path::PathBuf::from(root);
@@ -334,7 +334,7 @@ fn is_doc(path: &str) -> bool {
 }
 
 /// Markdown files under `root` with their last-modified time (Unix seconds), newest first.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_docs(root: String) -> Vec<(String, u64)> {
     let base = std::path::PathBuf::from(&root);
     let mut out: Vec<(String, u64)> = list_files(root)
