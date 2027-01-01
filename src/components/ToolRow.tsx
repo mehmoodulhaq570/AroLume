@@ -94,6 +94,7 @@ export function ToolRow({ tool, awaiting = false, cwd }: { tool: Tool; awaiting?
         <span className="tool-meta">{meta(tool, awaiting)}</span>
       </summary>
       {tool.result ? <pre className="tool-out">{tool.result}</pre> : null}
+      {tool.images?.map((src, n) => <img key={n} className="tool-img" src={src} alt={`Image ${n + 1} from ${summary(tool, cwd) || tool.name}`} />)}
     </details>
   );
   return tool.steps?.length ? <div className="tool-with-steps">{row}<SubSteps steps={tool.steps} cwd={cwd} /></div> : row;

@@ -57,6 +57,16 @@ describe("reducer: live events", () => {
     expect(tools(s)[0]).toMatchObject({ status: "done", result: "line 1\nline 2" });
   });
 
+  it("keeps the image a tool returned", () => {
+    const img = { type: "image", source: { type: "base64", media_type: "image/png", data: "AAAA" } };
+    const s = feed(
+      busy(),
+      stream({ type: "content_block_start", index: 0, content_block: { type: "tool_use", id: "t1", name: "Read" } }),
+      { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t1", content: [img] }] } },
+    );
+    expect(tools(s)[0]).toMatchObject({ status: "done", result: "", images: ["data:image/png;base64,AAAA"] });
+  });
+
   it("lists a helper agent's tool calls under the Agent call and marks them done", () => {
     let s = busy();
     s = feed(

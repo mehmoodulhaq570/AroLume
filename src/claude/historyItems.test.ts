@@ -32,6 +32,15 @@ describe("historyItems", () => {
     expect(items.filter((i) => i.kind === "user")).toHaveLength(0);
   });
 
+  it("keeps the images in a tool result apart from its text", () => {
+    const img = { type: "image", source: { type: "base64", media_type: "image/png", data: "AAAA" } };
+    const items = historyItems([
+      assistant([{ type: "tool_use", id: "t1", name: "Read", input: { file_path: "a.png" } }]),
+      user([{ type: "tool_result", tool_use_id: "t1", content: [{ type: "text", text: "a picture" }, img] }]),
+    ]);
+    expect(items[0]).toMatchObject({ kind: "tool", result: "a picture", images: ["data:image/png;base64,AAAA"] });
+  });
+
   it("shows thinking that has text, and skips thinking stored without it", () => {
     const items = historyItems([
       assistant([{ type: "thinking", thinking: "hmm" }, { type: "text", text: "done" }]),

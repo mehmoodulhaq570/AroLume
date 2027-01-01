@@ -7,6 +7,7 @@
 - Change the order of projects in the left bar: drag one up or down, or select it and press Alt+Up or Alt+Down. Ctrl+1 to 9 follow the new order.
 
 ### Fixed
+- Opening a tool row whose result is an image, like a PNG Claude read, now shows the image instead of `[image]`.
 - Narrow table columns no longer split numbers and short words over two lines.
 - Bold text next to punctuation, like `3**,**000` or `**Note:**text`, no longer shows raw stars.
 

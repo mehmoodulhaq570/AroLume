@@ -20,6 +20,8 @@ export type Item =
       input: Record<string, any> | null;
       status: ToolStatus;
       result: string | null;
+      /** Data URLs of the images in the result, e.g. from reading a PNG. */
+      images?: string[];
       /** Tool calls made by a helper agent this call started (Agent/Task tool). */
       steps?: SubStep[];
       /** Edit/Write result's structuredPatch: the hunks with real line numbers. */
@@ -235,6 +237,7 @@ function toolResultText(content: any): string {
   if (typeof content === "string") return content;
   if (Array.isArray(content)) {
     return content
+      .filter((c) => !blockImages([c]).length)
       .map((c) => (c?.type === "text" ? c.text : c?.type === "image" ? "[image]" : ""))
       .join("\n");
   }
@@ -252,8 +255,8 @@ export function compactText(meta: any): string {
   return "Conversation compacted.";
 }
 
-/** Data URLs of the base64 image blocks in a user message. */
-function userImages(blocks: any[]): string[] {
+/** Data URLs of the base64 image blocks in a user message or a tool result. */
+function blockImages(blocks: any[]): string[] {
   return blocks
     .filter((b) => b?.type === "image" && b.source?.type === "base64" && typeof b.source.data === "string" && typeof b.source.media_type === "string")
     .map((b) => `data:${b.source.media_type};base64,${b.source.data}`);
@@ -308,7 +311,7 @@ export function historyItems(lines: any[]): Item[] {
     }
     const blocks: any[] = typeof content === "string" ? [{ type: "text", text: content }] : Array.isArray(content) ? content : [];
     // Images the user attached sit next to the prompt's text in the same message.
-    const images = line?.type === "user" ? userImages(blocks) : [];
+    const images = line?.type === "user" ? blockImages(blocks) : [];
     if (images.length && !blocks.some((b) => b?.type === "text" && typeof b.text === "string" && b.text.trim())) {
       queued = null;
       items.push({ kind: "user", key: nextKey("u"), text: "", images });
@@ -358,6 +361,7 @@ export function historyItems(lines: any[]): Item[] {
         const t = tools.get(String(b.tool_use_id ?? ""));
         if (t) {
           t.result = toolResultText(b.content) || null;
+          if (Array.isArray(b.content)) t.images = blockImages(b.content);
           if (b.is_error) t.status = "error";
           const patch = patchOf(line.toolUseResult, content);
           if (patch) t.patch = patch;
@@ -552,6 +556,7 @@ function applyEvent(s: ClaudeState, data: any): ClaudeState {
             ...x,
             status: x.status === "denied" ? "denied" : b.is_error ? "error" : "done",
             result: toolResultText(b.content),
+            images: Array.isArray(b.content) ? blockImages(b.content) : undefined,
             ...(patch ? { patch } : {}),
           }));
         }
